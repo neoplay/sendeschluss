@@ -77,6 +77,9 @@ const ub = S.newGame(5), q = ub.stations[0]; assert.equal(S.dailyCost(ub, q), 40
 while (ub.phase === 'run') S.tick(ub); S.nextDay(ub); assert.equal(q.up.strom, 1); assert.equal(q.build, null); assert.equal(S.dailyCost(ub, q), 34_000); assert(v0 > 0);
 q.up.werbung = 2; const of = ub.offers[0]; S.sign(ub, q, of.id); assert(q.contracts[0].pay > of.pay * 1.08); const fv = () => [...S.forecast(ub, q, 2).values()][0].viewers; S.place(ub, q, 2, 'p', q.library[0].id, 1200); const before = fv(); q.up.mast = 3; assert(Math.abs(fv() / before - 1.24) < 0.001); q.up.mast = 3; q.cash = 1e6; assert(S.order(q, 'mast'), 'höchstens Stufe 3');
 if (only === '0') { builds = false; report('Normal ohne Ausbau', 'gut', 1, [0]); builds = true; }
+// Drei Tage vorausplanen: Übermorgen rückt nach und wird genau so gesendet
+{ const g = S.newGame(6), q = g.stations[0], id = q.library[1].id; S.sign(g, q, g.offers.sort((x, y) => y.days - x.days)[0].id); const c = q.contracts[0], due = c.due >= 3; assert.equal(S.place(g, q, 3, 'p', id, 1205), null); assert.equal(S.place(g, q, 3, 'w', c.id, 1235) === null, due, 'Spots nur bis Vertragsende');
+  for (let d = 0; d < 2; d++) { while (g.phase === 'run') S.tick(g); S.nextDay(g); } assert.equal(g.day, 3); assert(S.planOf(q, 3).some(x => x.k === 'p' && x.id === id && x.at === 1205)); while (g.phase === 'run') S.tick(g); assert(S.planOf(q, 3).find(x => x.k === 'p')!.n! > 0, 'wurde gesendet'); }
 // Serien
 const sr = S.newGame(3), z = sr.stations[0], pr = S.PROGRAMMES.find(p => p.eps === 3)!; z.library = [{ id: pr.id, fresh: 1, ep: 0, fans: 0, last: 0 }]; z.plan = {};
 assert(new Set(S.PROGRAMMES.map(p => p.eps)).size > 10, 'unterschiedlich viele Folgen'); assert(S.PROGRAMMES.some(p => p.eps === 1));

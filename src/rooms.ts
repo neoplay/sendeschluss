@@ -153,7 +153,8 @@ export class Rooms {
     const s = this.g.s, st = s.stations[0]; if (this.date > S.lastDay(s)) this.day = 0;
     const day = this.date, plan = S.planOf(st, day), f = S.forecast(s, st, day), g = new Graphics();
     this.add(text('SENDEPLAN', 40, 30, 36, YOU, { title: true })); [0, 1, 2, 3].forEach(i => this.add(this.who(i, 33 + i * 13, 80, 0.8)));
-    [0, 1].forEach(d => { if (s.day + d <= S.lastDay(s)) { const b = button(d ? `Morgen, Tag ${s.day + 1}` : `Heute, Tag ${s.day}`, 330 + d * 250, 28, 240, () => { this.day = d; this.pick = null; this.render(); }, true, 38); if (d !== this.day) b.alpha = 0.55; b.on('pointerout', () => { b.alpha = d !== this.day ? 0.55 : 1; }); this.add(b); } });
+    // Reiter für heute und die nächsten zwei Tage
+    [['Heute', 268, 160], ['Morgen', 436, 172], ['Übermorgen', 616, 214]].forEach(([label, x, w], d) => { if (s.day + d > S.lastDay(s)) return; const on = d === this.day, b = button(`${label}, Tag ${s.day + d}`, x as number, 28, w as number, () => { this.day = d; this.pick = null; this.said = ''; this.render(); }, true, 38); if (!on) { b.alpha = 0.55; b.on('pointerout', () => { b.alpha = 0.55; }); } this.add(b); });
     for (let c = 0; c < 12; c += 3) this.add(text(':' + String(c * 5).padStart(2, '0'), PX + c * CELL + 2, 74, 22, 0xc9a6c4));
     const past = day === s.day ? s.minute : 0;
     for (let row = 0; row < 6; row++) { this.add(text(String(18 + row), 58, PY + row * PH + 1, 32, PAPER, { center: true, title: true })); S.GROUPS.forEach((q, i) => { const v = S.awake(i, S.OPEN + row * 60 + 30) / q.size; g.rect(33 + i * 13, PY + row * PH + 40, 11, 26).fill(0x1c0d26).rect(33 + i * 13, PY + row * PH + 66 - v * 26, 11, v * 26).fill(GROUP_COLOR[i]); }); for (let c = 0; c < 12; c++) g.rect(PX + c * CELL, PY + row * PH, CELL - 1, PH - 6).fill(S.OPEN + row * 60 + c * 5 <= past ? 0x35203d : c % 3 ? 0x4a2a52 : 0x5b3562); }
