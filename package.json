@@ -3,9 +3,10 @@
   "version": "0.1.0",
   "description": "Sendeschluss: TV-Sender-Simulation in Pixelgrafik für Tastatur und Maus",
   "scripts": {
-    "build": "tsc && esbuild src/main.ts --bundle --format=iife --target=es2022 --minify-syntax --minify-whitespace --loader:.woff2=dataurl --outfile=dist/game.js && cp src/index.html dist/",
+    "build": "tsc && esbuild src/main.ts --bundle --format=iife --target=es2022 --minify-syntax --minify-whitespace --loader:.woff2=dataurl --outfile=dist/game.js --metafile=node_modules/.sendeschluss-meta.json && cp src/index.html dist/ && node scripts/lizenzen.mjs",
     "test": "tsx test/balance.ts",
     "start": "npm run build && esbuild --servedir=dist --serve=8080",
+    "test:start": "node test/start.cjs",
     "test:layout": "node test/layout.cjs echt && node test/layout.cjs lang"
   },
   "dependencies": {

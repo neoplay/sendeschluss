@@ -4,6 +4,11 @@
 - Jedes fertige Feature und jede Korrektur wird sofort committet und nach `main` gepusht, außer es wird ausdrücklich etwas anderes verlangt (zum Beispiel „noch nicht committen“ oder „erst Vorschlag“).
 - Vorher müssen Build und passende Tests durchlaufen: `npm run build`, `npm test`, `npm run test:layout`, bei Änderungen an der Bedienung auch `node test/touch.cjs`.
 
+## Spielstand
+- Laufende Partien sollen Updates überstehen. Neue Felder in `State` deshalb möglichst so ergänzen, dass alte Stände weiter passen.
+- Geht das nicht: `FORMAT` in `src/sim.ts` erhöhen und in `src/save.ts` einen kleinen Umbauschritt ergänzen. Keine Sonderfälle für alte Stände im übrigen Code.
+- Passt ein Stand trotzdem nicht, legt das Spiel ihn beiseite und startet normal. `npm run test:start` prüft das.
+
 ## Gehostete Version auf GitHub Pages
 - Adresse: https://neoplay.github.io/sendeschluss/, ausgeliefert vom Zweig `gh-pages`.
 - Nur veröffentlichen, wenn ausdrücklich darum gebeten wird. Ein Commit allein ist kein Grund.

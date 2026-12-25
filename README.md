@@ -68,6 +68,7 @@ Danach läuft das Spiel auf `http://localhost:8080`. `npm run build` legt es fer
 | `src/texts.ts` | Schlagzeilen, Sprüche, Gerüchte |
 | `src/art.ts`, `src/detail.ts`, `src/shows.ts` | Pixelgrafik, im Code gemalt |
 | `src/sound.ts` | Musik und Geräusche |
+| `src/save.ts` | Spielstand laden, prüfen und sichern |
 | `src/touch.ts` | Erkennung von Finger und Maus |
 | `src/eggs.ts` | kleine Überraschungen, bitte nicht spicken |
 | `src/data/*.json` | Filme und Serien, Genres, Zielgruppen, Werbekunden, Meldungen |
@@ -75,10 +76,13 @@ Danach läuft das Spiel auf `http://localhost:8080`. `npm run build` legt es fer
 
 Aller Zufall kommt aus dem Startcode (`dice` in `src/sim.ts`), Neuladen ändert also nichts.
 
+Die Lizenztexte von PixiJS, den Schriften und den übrigen Bibliotheken landen beim Bauen in `dist/LIZENZEN.txt` und liegen neben dem gehosteten Spiel.
+
 <details>
 <summary>Tests</summary>
 
 - `npm test`: Regeln, Startcode, Texte und Balance in simulierten Partien
+- `npm run test:start`: startet mit guten, alten und kaputten Spielständen
 - `npm run test:layout`: sucht Überlappungen auf allen Bildschirmen, braucht Playwright mit Chromium und vorher `npm run build`
 - `node test/touch.cjs`: spielt alle Fingergesten durch, braucht ebenfalls Playwright
 - `npx tsx test/lang.ts 0|1|2`: Schwierigkeit langer Partien

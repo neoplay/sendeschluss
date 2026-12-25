@@ -3,6 +3,7 @@ import { Application, Container, Graphics, Rectangle, Sprite, TextureSource } fr
 import vt from '@fontsource/vt323/files/vt323-latin-400-normal.woff2';
 import px from '@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2';
 import * as S from './sim';
+import * as disk from './save';
 import { input, tiny, watchInput } from './touch';
 import { TAGLINES, keepPaper, paperOf } from './texts';
 import { sound, SONGS, Synth, type Sfx } from './sound';
@@ -14,7 +15,7 @@ import { createCursor } from './cursor';
 import { GROUP_COLOR, groupFaces } from './detail';
 
 const NAME = /^[\p{L}\p{N} .!&-]$/u; // erlaubte Zeichen im Sendernamen
-const KEY = 'sendeschluss', W = 1280, H = 720;
+const W = 1280, H = 720;
 /** Spielminuten je Sekunde. Figuren und Aufzug laufen im Haus immer in Echtzeit, egal wie schnell die Uhr geht. */
 const TEMPO = { haus: 2, raum: 1, nickerchen: 20, sendeschluss: 60 };
 const newCode = () => 1 + Math.floor(Math.random() * 999_999); // nur der Startcode selbst ist wirklich zufällig
@@ -27,15 +28,14 @@ async function boot(d: { s?: S.State }) {
   document.getElementById('wait')?.remove(); document.body.append(app.canvas); app.canvas.setAttribute('aria-label', 'Sendeschluss, Spiel für Tastatur und Maus');
   addEventListener('contextmenu', e => e.preventDefault());
 
-  let old = d?.s; if (!old) try { old = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? undefined; } catch { /* leer */ }
-  let saved = old && old.phase !== 'over' ? old : null;
+  const handed = d?.s && d.s.phase !== 'over' ? disk.check(d.s) : null, found = handed ? { s: handed, lost: false } : disk.load(); let saved = found.s, lost = found.lost;
   let page: 'start' | 'wahl' = 'start', level = saved?.level ?? 1, rivals = saved ? saved.stations.slice(1).map(st => S.slotOf(st) - 1) : [0], hint = '', code = String(newCode()), typing: '' | 'code' | 'name' = '', days = saved?.days ?? 10, name = saved?.stations[0].name ?? 'Kanal Kurbel'; // Auswahl vor Spielbeginn
   let mode: 'titel' | 'spiel' | 'pause' = 'titel', acc = 0, until = 0, moved = false, t = 0;
   let tagline = ''; const nextLine = () => { const l = TAGLINES.filter(t2 => t2 !== tagline); return l[Math.floor(Math.random() * l.length)]; }; tagline = nextLine(); // bei jedem Titelbild eine andere
   const stage = new Container(); const pointerLayer = new Container(); app.stage.addChild(stage, pointerLayer); // der Zeiger liegt über allem, auch über den schwarzen Rändern
   const fit = () => { const z = Math.min(app.screen.width / W, app.screen.height / H); stage.scale.set(z); pointerLayer.scale.set(z); stage.position.set(Math.round((app.screen.width - W * z) / 2), Math.round((app.screen.height - H * z) / 2)); }; fit(); app.renderer.on('resize', fit);
   const world = new World(app.renderer), view = new Container(), clip = new Graphics().rect(0, 0, W, H).fill(0xffffff), hud = new Container(), top = new Container(); stage.addChild(clip); stage.mask = clip;
-  const save = () => { if (mode === 'titel') return; if (g.s.phase === 'run') g.s.house = world.store(); try { localStorage.setItem(KEY, JSON.stringify(g.s)); } catch { /* ohne Speichern weiter */ } };
+  const save = () => { if (mode === 'titel') return; if (g.s.phase === 'run') g.s.house = world.store(); disk.store(g.s); };
   /** Neue Meldungen im Pult hörbar machen */
   let heard: S.State | null = null, top1: string | undefined;
   const NEWS_SFX: [RegExp, Sfx][] = [[/^Tagesziel geschafft|^Auszeichnung/, 'fanfare'], [/zahlt nicht|geplatzt/, 'flop'], [/ zahlt /, 'muenze'], [/^Neue Meldung/, 'ticker'], [/^Fertig ausgebaut/, 'bau']];
@@ -148,6 +148,7 @@ async function boot(d: { s?: S.State }) {
       top.addChild(text(tagline, x, 286, 38, PAPER, { center: true }));
       let y = 370; const sv = saved; if (sv) { top.addChild(button(`Weiterspielen, Tag ${sv.day}`, 460, y, 360, () => begin(sv))); y += 58; }
       top.addChild(button('Neues Spiel', 460, y, 360, () => { page = 'wahl'; hint = ''; code = String(newCode()); typing = ''; drawTop(); }), button('Optionen', 460, y + 58, 308, () => open('optionen')), button('?', 776, y + 58, 44, () => open('hilfe')));
+      if (lost) top.addChild(text('Dein letzter Spielstand passt nicht mehr zu dieser Fassung. Bitte beginne ein neues Spiel.', x, y + 122, 26, 0xffb3a8, { center: true }));
     } else if (mode === 'pause') {
       top.addChild(shade(0.78), text('SENDEPAUSE', 640, 130, 96, YOU, { title: true, center: true }), text(`${S.LEVELS[s.level].name}, ${s.stations.slice(1).map(q => q.name).join(' und ')}, Startcode ${s.seed}`, 640, 244, 28, PAPER, { center: true }),
         button('Weiter (Esc)', 460, 290, 360, pause), button('Optionen', 460, 348, 308, () => open('optionen')), button('?', 776, 348, 44, () => open('hilfe')), button('Beenden', 460, 406, 360, leave),
@@ -271,4 +272,9 @@ async function boot(d: { s?: S.State }) {
   (window as any).sendeschluss = { TEMPO, sound, SONGS, Synth, S, sheet: open, top, hud, note, pointer, g, world, rooms, stage, begin };
 }
 const hotApi = (window as any).claude?.hot;
-hotApi?.ready ? hotApi.ready(boot) : boot(hotApi?.data ?? {});
+/** Letztes Netz: Startet das Spiel nicht, liegt es vielleicht am Spielstand. Dann ohne ihn neu laden, sonst eine Erklärung statt eines schwarzen Bildes zeigen. */
+const start = (d: { s?: S.State }) => boot(d).catch(e => {
+  console.error(e); if (disk.setAside()) { location.reload(); return; }
+  document.querySelector('canvas')?.remove(); const p = document.getElementById('wait') ?? document.body.appendChild(document.createElement('p')); p.id = 'wait'; p.textContent = 'Sendeschluss konnte nicht starten. Bitte lade die Seite neu oder versuche einen aktuellen Browser.';
+});
+hotApi?.ready ? hotApi.ready(start) : start(hotApi?.data ?? {});

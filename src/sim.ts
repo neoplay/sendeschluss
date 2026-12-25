@@ -59,12 +59,14 @@ export interface State {
   last?: { failed: number; paid: number; win: boolean };
   /** Schlagzeile von heute, damit morgen eine andere kommt */
   press?: { day: number; head: string; sub: string }; papers: Paper[];
-  diary: Diary[]; pulls: number[][]; days: number; goal: Goal; stats: Stats; awards: AwardId[]; level: number; seed: number; day: number; minute: number; stations: Station[]; market: number[]; offers: Offer[]; signed: number[];
+  v: number; diary: Diary[]; pulls: number[][]; days: number; goal: Goal; stats: Stats; awards: AwardId[]; level: number; seed: number; day: number; minute: number; stations: Station[]; market: number[]; offers: Offer[]; signed: number[];
   curve: number[][]; errands: number[]; wire: Report[]; house: House | null; news: string[]; phase: 'run' | 'report' | 'over';
 }
 
 export const GENRES = genresJson as Record<GenreId, Genre>;
 export const GROUPS = groupsJson;
+/** Format des Spielstands. Nur erhöhen, wenn alte Stände nicht mehr passen, dann einen Umbauschritt in save.ts ergänzen. */
+export const FORMAT = 1;
 export const STEP = 5, OPEN = 18 * 60, LAST_START = 23 * 60 + 55, DAY_START = 12 * 60, SPOT = 5;
 /** Wählbare Spieldauer in Tagen, 0 heißt endlos */
 export const DURATIONS = [10, 30, 0];
@@ -530,7 +532,7 @@ export function newGame(seed: number, level = 1, rivals: number[] = [0], days = 
     slot, name: n, cash, library: tapes.map(id => ({ id, ...NEW })), contracts: [], plan: {}, clips: [], desk: [], aired: {}, habit: null, up: { mast: 0, werbung: 0, strom: 0, lager: 0 }, build: null, air: null, now: null, dayLog: emptyLog(),
   });
   const s: State = {
-    log: [], trend: [], papers: [], diary: [], pulls: [], days, goal: null as unknown as Goal, stats: newStats(), awards: [], level, seed, day: 1, minute: DAY_START, market: [], offers: [], signed: [], curve: [], errands: rivals.map(() => 0), wire: [], house: null, news: [], phase: 'run',
+    v: FORMAT, log: [], trend: [], papers: [], diary: [], pulls: [], days, goal: null as unknown as Goal, stats: newStats(), awards: [], level, seed, day: 1, minute: DAY_START, market: [], offers: [], signed: [], curve: [], errands: rivals.map(() => 0), wire: [], house: null, news: [], phase: 'run',
     stations: [
       mk(0, name, LEVELS[level].cash, starters(seed, 0, MY_START, used)),
       ...rivals.map(i => mk(i + 1, RIVALS[i].name, LEVELS[level].rival, starters(seed, i + 1, RIVALS[i].start, used, RIVALS[i].fav))),
