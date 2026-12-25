@@ -15,14 +15,14 @@ Danach läuft das Spiel auf http://localhost:8080. `npm run build` legt es ferti
 
 ## Steuerung
 
-Im Spiel steht sie unter „Hilfe“, auf dem Titelbild und in der Pause.
+Im Spiel steht sie hinter dem Fragezeichen auf dem Titelbild und in der Pause.
 
 | Taste | Wirkung |
 |---|---|
 | Pfeil links/rechts | laufen |
 | Pfeil hoch/runter, Mausrad | umsehen |
 | Am Aufzug: Pfeil hoch/runter, 0 bis 4 | Aufzug rufen und fahren |
-| E | Raum betreten |
+| Enter | Raum betreten |
 | Esc | Raum verlassen, Pause |
 | F | Vollbild |
 | Maus | Raum anklicken, Dinge bedienen und ziehen |

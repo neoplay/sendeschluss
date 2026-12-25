@@ -94,23 +94,18 @@ async function boot(d: { s?: S.State }) {
     const on = !!document.fullscreenElement;
     top.addChild(shade(0.86), text('OPTIONEN', 640, 96, 72, YOU, { title: true, center: true }), bevel(new Graphics(), 340, 220, 600, 92, 0x3a2544, 0x6d4a78, 0x24122f), text('Vollbild (F)', 370, 252, 32, PAPER), button(on ? 'An' : 'Aus', 760, 244, 150, full), button('Zurück (Esc)', 500, 560, 280, () => open('')));
   }
+  /** Kompaktes Hilfefenster: Die Größe ergibt sich aus dem Inhalt. */
   function help() {
-    top.addChild(shade(0.86), text('HILFE', 640, 26, 64, YOU, { title: true, center: true }), button('Zurück (Esc)', 500, 652, 280, () => open('')));
-    // Gemalte Tasten; Pfeile als Dreiecke
+    const box2 = new Container(), back = new Graphics(), pad = 24, rowH = 46, split = 150; box2.addChild(back, text('HILFE', pad, 14, 36, YOU, { title: true }));
+    const arrow: Record<string, number[]> = { '>links': [25, 11, 25, 27, 12, 19], '>rechts': [14, 11, 14, 27, 27, 19], '>hoch': [11, 24, 28, 24, 19, 12], '>runter': [11, 14, 28, 14, 19, 26] };
     const cap = (k: string, x: number, y: number) => {
-      const w = k.length > 1 && !k.startsWith('>') ? 26 + k.length * 12 : 42, c2 = new Container(); c2.position.set(x, y); const g2 = bevel(new Graphics(), 0, 0, w, 42, 0xfff4e6, 0xffffff, 0xb8a898, 3); c2.addChild(g2);
-      const arrow: Record<string, number[]> = { '>links': [27, 12, 27, 30, 13, 21], '>rechts': [15, 12, 15, 30, 29, 21], '>hoch': [12, 26, 30, 26, 21, 13], '>runter': [12, 16, 30, 16, 21, 29] };
-      if (arrow[k]) g2.poly(arrow[k]).fill(INK); else c2.addChild(text(k, w / 2, 6, 28, INK, { center: true })); top.addChild(c2); return w;
+      const w = arrow[k] ? 38 : Math.max(38, 20 + k.length * 11), c2 = new Container(), g2 = bevel(new Graphics(), 0, 0, w, 38, 0xfff4e6, 0xffffff, 0xb8a898, 3); c2.position.set(x, y); c2.addChild(g2);
+      if (arrow[k]) g2.poly(arrow[k]).fill(INK); else c2.addChild(text(k, w / 2, 5, 25, INK, { center: true })); box2.addChild(c2); return w;
     };
-    const block = (title: string, x: number, y: number, rows: [string[], string][]) => {
-      top.addChild(bevel(new Graphics(), x, y, 570, 52 + rows.length * 52, 0x3a2544, 0x6d4a78, 0x24122f), text(title, x + 20, y + 10, 30, YOU, { title: true }));
-      rows.forEach(([keys, what], i) => { const cy = y + 48 + i * 52; let cx = x + 20; for (const k of keys) cx += cap(k, cx, cy) + 8; top.addChild(text(what, x + 220, cy + 9, 26, PAPER, { max: 336 })); });
-    };
-    block('Im Haus', 60, 104, [[['>links', '>rechts'], 'laufen'], [['>hoch', '>runter'], 'umsehen'], [['E'], 'Raum betreten'], [['Esc'], 'Raum verlassen, Pause']]);
-    block('Am Aufzug', 60, 388, [[['>hoch', '>runter'], 'rufen, ein Stock weiter'], [['0', '1', '2', '3'], 'direkt zum Stockwerk'], [['4'], 'direkt aufs Dach']]);
-    block('Mit der Maus', 650, 104, [[['Klick'], 'Raum: Figur geht hin'], [['Ziehen'], 'Sendung oder Spot einplanen'], [['Rechts'], 'aus dem Plan nehmen'], [['Rad'], 'im Haus umsehen']]);
-    block('Überall', 650, 388, [[['F'], 'Vollbild an und aus']]);
-    top.addChild(text('Der Aufzug fährt immer nur eine Person. Rotes Licht heißt besetzt, dann warte davor, bis du dran bist.', 654, 508, 26, 0xe3c5d6, { w: 560 }));
+    const rows: [string[], string][] = [[['>links', '>rechts'], 'laufen'], [['>hoch', '>runter'], 'umsehen, am Aufzug fahren'], [['0 bis 4'], 'Aufzug direkt zum Stockwerk'], [['Enter'], 'Raum betreten'], [['Esc'], 'Raum verlassen, Pause'], [['F'], 'Vollbild'],
+      [['Klick'], 'hingehen und bedienen'], [['Ziehen'], 'Sendung oder Spot einplanen'], [['Rechtsklick'], 'aus dem Plan nehmen'], [['Mausrad'], 'umsehen']];
+    let wide = 0; rows.forEach(([keys, what], r) => { const y = 62 + r * rowH; let x = pad; for (const k of keys) x += cap(k, x, y) + 6; const l = text(what, pad + split + 14, y + 7, 26, PAPER); box2.addChild(l); wide = Math.max(wide, l.x + l.width); });
+    const w = Math.ceil(wide + pad), h = 62 + rows.length * rowH + 14; bevel(back, 0, 0, w, h, 0x3a2544, 0x6d4a78, 0x24122f); box2.addChild(button('X (Esc)', w - 118, 14, 100, () => open(''), true, 38)); box2.position.set(Math.round((W - w) / 2), Math.round((H - h) / 2)); top.addChild(shade(0.6), box2);
   }
   let escAt = 0;
   /** Esc: erst den Raum verlassen, sonst Pause an und aus */
@@ -124,11 +119,11 @@ async function boot(d: { s?: S.State }) {
       for (const [o, c] of [[8, INK], [4, 0xd6455d], [0, YOU]]) top.addChild(text('SENDESCHLUSS', x + o, 130 + o, 128, c, { title: true, center: true }));
       top.addChild(text('Eine Stadt. Ein Aufzug. Und Quote, Quote, Quote.', x, 286, 38, PAPER, { center: true }));
       let y = 370; const sv = saved; if (sv) { top.addChild(button(`Weiterspielen, Tag ${sv.day}`, 460, y, 360, () => begin(sv))); y += 58; }
-      top.addChild(button('Neues Spiel', 460, y, 360, () => { page = 'wahl'; hint = ''; code = String(newCode()); typing = ''; drawTop(); }), button('Optionen', 460, y + 58, 360, () => open('optionen')), button('Hilfe', 460, y + 116, 360, () => open('hilfe')));
+      top.addChild(button('Neues Spiel', 460, y, 360, () => { page = 'wahl'; hint = ''; code = String(newCode()); typing = ''; drawTop(); }), button('Optionen', 460, y + 58, 308, () => open('optionen')), button('?', 776, y + 58, 44, () => open('hilfe')));
     } else if (mode === 'pause') {
       top.addChild(shade(0.78), text('SENDEPAUSE', 640, 130, 96, YOU, { title: true, center: true }), text(`${S.LEVELS[s.level].name}, ${s.stations.slice(1).map(q => q.name).join(' und ')}, Startcode ${s.seed}`, 640, 244, 28, PAPER, { center: true }),
-        button('Weiter (Esc)', 460, 290, 360, pause), button('Optionen', 460, 346, 360, () => open('optionen')), button('Hilfe', 460, 402, 360, () => open('hilfe')), button('Neues Spiel', 460, 458, 360, () => leave('wahl')), button('Beenden', 460, 514, 360, () => leave('start')),
-        text('Dein Spielstand ist gespeichert. Beenden führt zum Titelbild, dort geht es jederzeit weiter.', 640, 576, 25, 0xe3c5d6, { center: true }));
+        button('Weiter (Esc)', 460, 290, 360, pause), button('Optionen', 460, 348, 308, () => open('optionen')), button('?', 776, 348, 44, () => open('hilfe')), button('Neues Spiel', 460, 406, 360, () => leave('wahl')), button('Beenden', 460, 464, 360, () => leave('start')),
+        text('Dein Spielstand ist gespeichert. Beenden führt zum Titelbild, dort geht es jederzeit weiter.', 640, 530, 25, 0xe3c5d6, { center: true }));
     }
     else if (s.phase !== 'run') paper(s, me);
     else if (until) top.addChild(new Graphics().rect(0, 0, W, 640).fill({ color: INK, alpha: 0.7 }), text('Zzz ...', 640, 230, 100, PAPER, { title: true, center: true }), button('Aufwachen', 540, 380, 200, () => { until = 0; drawTop(); }));
@@ -180,7 +175,7 @@ async function boot(d: { s?: S.State }) {
   // ---------- Tastatur und Hauptschleife ----------
   const down = new Set<string>();
   addEventListener('keydown', e => {
-    // Nur Tasten, die das Spiel auch anzeigt: Pfeile, E, 0 bis 4, Esc, F und in der Auswahl Enter
+    // Nur Tasten, die das Spiel auch anzeigt: Pfeile, Enter, 0 bis 4, Esc und F
     if (/^Arrow/.test(e.code)) e.preventDefault(); if (e.repeat) return; down.add(e.code); const key = e.key.toLowerCase();
     if (mode === 'titel' && page === 'wahl' && typing === 'name' && key !== 'enter') { // Sendername: Buchstaben gehören dem Feld
       if (key === 'backspace') name = name.slice(0, -1); else if (/^[\p{L}\p{N} .!&-]$/u.test(e.key) && name.length < 14) name += e.key; else return; e.preventDefault(); drawTop(); return;
@@ -199,7 +194,7 @@ async function boot(d: { s?: S.State }) {
     if (mode === 'pause' || g.s.phase !== 'run' || until) return;
     if (rooms.open) return;
     if (/^[0-4]$/.test(key)) world.press(Number(key));
-    else if (key === 'e') { const n = world.near(); if (n) { world.p.goal = null; rooms.enter(n.id); } }
+    else if (key === 'enter') { const n = world.near(); if (n) { world.p.goal = null; rooms.enter(n.id); } }
   });
   addEventListener('wheel', e => { e.preventDefault(); if (mode === 'spiel' && g.s.phase === 'run' && !rooms.open && !until) world.peek(Math.sign(e.deltaY) * Math.min(60, Math.abs(e.deltaY) * 0.5)); }, { passive: false });
   addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
