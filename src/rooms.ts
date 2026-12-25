@@ -1,0 +1,277 @@
+// Räume von innen: gemalte Kulissen mit bedienbaren Dingen (1280 × 640).
+import { Container, Graphics, Sprite, Texture, type FederatedPointerEvent } from 'pixi.js';
+import * as S from './sim';
+import type { Item } from './sim';
+import * as T from './texts';
+import { CAST, R, bust, disc, dither, tex, type C } from './art';
+import { GROUP_COLOR, GROUP_SHORT, finishScene, groupFaces } from './detail';
+import type { World } from './world';
+import { COLORS, INK, PAPER, YOU, bevel, bubble, button, hot, text } from './ui';
+
+export interface Host { s: S.State; world: World; changed(): void; close(): void; sleep(until: number): void; restart(): void }
+interface Carry { kind: S.Kind; id: number; from: Item | null; node: Container; sx: number; sy: number; sticky: boolean }
+const PX = 92, PY = 98, PH = 73, CELL = 61; // Raster des Sendeplans
+const num = (c: string) => parseInt(c.slice(1), 16), cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '.' : s);
+const k = (n: number) => Math.round(n) + ' Tsd.';
+const planks = (c: C, a: string, b: string, y0: number) => { R(c, a, 0, y0, 640, 320); for (let y = y0; y < 320; y += 14) { R(c, b, 0, y, 640, 1); for (let x = (y * 7) % 90; x < 640; x += 90) R(c, b, x, y, 1, 14); } };
+const paper = (c: C, a: string, b: string, h = 320) => { R(c, a, 0, 0, 640, h); for (let x = 0; x < 640; x += 24) R(c, b, x, 0, 10, h); for (let y = 12; y < h; y += 30) for (let x = 16; x < 640; x += 24) R(c, b, x, y, 3, 3); dither(c, '#1c0d26', 0, 0, 640, 5); };
+const counter = (c: C, y: number, a: string, hi: string, lo: string, w = 640) => { R(c, hi, 0, y, w, 6); R(c, a, 0, y + 6, w, 320); R(c, lo, 0, y + 6, w, 3); for (let x = 10; x < w; x += 70) { R(c, lo, x, y + 18, 54, 60); R(c, a, x + 2, y + 20, 52, 58); } };
+const wood = (c: C, x: number, y: number, w: number, h: number) => { R(c, '#3a1d22', x, y, w, h); R(c, '#9c5a34', x + 2, y + 2, w - 4, h - 4); R(c, '#c97c4a', x + 2, y + 2, w - 4, 2); R(c, '#5f3320', x + 6, y + 6, w - 12, h - 12); };
+const chef = (c: C, day: boolean) => { paper(c, '#82354a', '#772d42', 220); planks(c, '#8a5a34', '#64401f', 220); R(c, '#e3b98a', 40, 24, 180, 120); R(c, day ? '#7cc5de' : '#1f1033', 46, 30, 168, 108); if (day) { for (const [x, y] of [[80, 52], [168, 44]]) { disc(c, '#ffffff', x, y, 12, 5); disc(c, '#ffffff', x + 8, y - 4, 7, 5); } } else for (let i = 0; i < 40; i++) R(c, '#e3c5d6', 48 + (i * i * 31) % 160, 32 + (i * 47 + i * i) % 70, 1, 1); for (let i = 0; i < 9; i++) { const h = 24 + (i * 17) % 40; R(c, day ? '#8d4c72' : '#54294b', 46 + i * 19, 138 - h, 17, h); R(c, day ? '#4a2457' : '#ffe14d', 51 + i * 19, 142 - h, 3, 4); } R(c, '#e3b98a', 127, 24, 5, 120); disc(c, '#5e2338', 320, 288, 250, 20); R(c, '#3f7d6a', 60, 176, 280, 60); R(c, '#5aa58c', 60, 176, 280, 6); R(c, '#4f9580', 40, 222, 320, 40); R(c, '#6bb89d', 60, 222, 280, 4); R(c, '#2f6454', 30, 200, 32, 70); R(c, '#2f6454', 338, 200, 32, 70); R(c, '#3f7d6a', 30, 200, 32, 6); R(c, '#3f7d6a', 338, 200, 32, 6); R(c, '#ffd23f', 72, 192, 50, 32); R(c, '#d99a1f', 112, 192, 10, 32); };
+const roof = (c: C, day: boolean) => {
+  const sky = day ? ['#4a9fc9', '#62b3d6', '#7cc5de', '#9bd6e2', '#bfe4e0'] : ['#150a26', '#1f1033', '#2a1640', '#4a2457', '#80395f'];
+  sky.forEach((k2, i) => { R(c, k2, 0, i * 52, 640, 53); if (i) dither(c, sky[i - 1], 0, i * 52, 640, 5); }); if (!day) for (let i = 0; i < 90; i++) R(c, '#e3c5d6', (i * i * 37) % 640, (i * 53 + i * i) % 150, 1, 1);
+  for (let i = 0; i < 26; i++) { const h = 40 + (i * 37) % 70, x = i * 26 - 8; R(c, day ? '#8d4c72' : '#432148', x, 262 - h, 24, h); R(c, day ? '#7b3f66' : '#35183b', x + 20, 262 - h, 4, h); for (let k3 = 0; k3 < 8; k3++) if ((i + k3 * 3) % 4) R(c, day ? '#54294b' : k3 % 3 ? '#ffe14d' : '#4fd8d2', x + 4 + (k3 % 2) * 8, 268 - h + Math.floor(k3 / 2) * 11, 4, 5); }
+  R(c, '#a9764f', 0, 262, 640, 58); R(c, '#e3b98a', 0, 262, 640, 3); for (let x = 0; x < 640; x += 40) R(c, '#8d5a3c', x, 265, 1, 55); R(c, '#8d5a3c', 0, 290, 640, 1);
+};
+const SCENES: Record<string, (c: C) => void> = {
+  boerse: c => { paper(c, '#5f9680', '#558a75'); wood(c, 206, 14, 424, 220); R(c, '#9c5a34', 210, 120, 416, 6); R(c, '#c97c4a', 210, 120, 416, 2); for (let i = 0; i < 9; i++) R(c, i % 2 ? '#fff4e6' : '#d6455d', i * 22, 0, 22, 24); counter(c, 250, '#7a4a8a', '#a06fb0', '#5a3268'); },
+  werbung: c => { paper(c, '#e79ab0', '#de8ca5'); R(c, '#5f3320', 154, 10, 480, 212); R(c, '#c98a52', 159, 15, 470, 202); dither(c, '#b57740', 159, 15, 470, 202, 5); counter(c, 226, '#f4efe6', '#ffffff', '#cbbfc4'); },
+  redaktion: c => { paper(c, '#8296b8', '#788cad'); R(c, '#2b3440', 12, 14, 420, 226); R(c, '#10201c', 16, 18, 412, 218); counter(c, 244, '#9c5a34', '#c97c4a', '#5f3320'); },
+  labor: c => { paper(c, '#a9cac8', '#9dc0be'); R(c, '#2b3440', 168, 8, 466, 250); R(c, '#54606e', 170, 10, 462, 246); R(c, '#2b3440', 178, 18, 446, 226); R(c, '#10201c', 182, 22, 438, 218); for (let i = 0; i < 14; i++) disc(c, ['#e8736a', '#ffe14d', '#4fd8d2'][i % 3], 200 + i * 30, 250, 3); counter(c, 262, '#8fb0b8', '#d9eef0', '#6b8e97'); },
+  kantine: c => { paper(c, '#f2d58a', '#ebca78'); for (let y = 90; y < 240; y += 14) for (let x = (y / 14 % 2) * 14; x < 640; x += 28) { R(c, '#fff4e6', x, y, 26, 12); R(c, '#d9c9b0', x, y + 11, 26, 1); } R(c, '#5f3320', 330, 18, 290, 200); R(c, '#2f4a42', 336, 24, 278, 188); for (const [x, h] of [[210, 34], [262, 26]]) { R(c, '#54606e', x, 226 - h, 40, h); R(c, '#dfe9ec', x - 3, 223 - h, 46, 4); } counter(c, 226, '#9fb2bb', '#dfe9ec', '#74888f'); },
+  chef: c => chef(c, false), chefTag: c => chef(c, true),
+  dach: c => roof(c, false), dachTag: c => roof(c, true),
+  foyer: c => { paper(c, '#d9a066', '#d09559', 230); for (let y = 230; y < 320; y += 18) for (let x = 0; x < 640; x += 36) R(c, ((x / 36 + (y - 230) / 18) % 2) ? '#3a1d3f' : '#e6d5c0', x, y, 36, 18); R(c, '#5f3320', 330, 16, 296, 206); R(c, '#fff4e6', 336, 22, 284, 194); R(c, '#c25060', 0, 224, 300, 6); R(c, '#8a2f3e', 0, 230, 300, 90); R(c, '#61202c', 0, 230, 300, 3); },
+  programm: c => { paper(c, '#5183a9', '#48789c'); R(c, '#5f3320', 10, 8, 410, 306); R(c, '#2a1636', 14, 12, 402, 298); wood(c, 428, 8, 206, 306); },
+};
+
+export class Rooms {
+  root = new Container(); id = ''; private body = new Container(); private over = new Container(); private face: Sprite | null = null; private faces: Texture[] = [];
+  private bg: Record<string, Texture> = {}; private busts: Record<string, Texture[]> = {}; private carry: Carry | null = null; private mode = ''; private when = 0; private day = 0; private pick: { day: number; at: number } | null = null; private press: { x: Item; sx: number; sy: number } | null = null; private ghost = new Graphics();
+  private said = ''; private talk = 0; private t = 0; private sel = -1; private page = 0; private tip = 0;
+  constructor(private g: Host) {
+    this.root.visible = false; this.root.addChild(this.body, this.over); this.root.eventMode = 'static';
+    this.over.addChild(this.ghost);
+    this.root.on('pointermove', e => {
+      const q = e.getLocalPosition(this.root), b = this.press, c = this.carry;
+      if (b && Math.hypot(q.x - b.sx, q.y - b.sy) > 9) { this.press = null; const st = this.g.s.stations[0]; if (S.remove(this.g.s, st, this.date, b.x)) { this.take(b.x.k, b.x.id, q.x, q.y, b.x); this.g.changed(); } }
+      else if (c) { c.node.position.set(q.x + 12, q.y + 10); this.aim(q.x, q.y); }
+    });
+    this.root.on('pointerdown', e => { if (e.button === 2) { this.cancel(); return; } if (this.carry?.sticky) this.drop(e); });
+    this.root.on('pointerup', e => {
+      if (this.press) { this.pick = { day: this.date, at: this.press.x.at }; this.press = null; this.said = ''; this.render(); return; }
+      const c = this.carry; if (!c || c.sticky) return; const q = e.getLocalPosition(this.root); if (Math.hypot(q.x - c.sx, q.y - c.sy) > 14) this.drop(e); else c.sticky = true;
+    });
+    this.root.on('pointerupoutside', () => { this.press = null; this.cancel(); });
+  }
+  get open() { return this.root.visible; }
+  enter(id: string) { this.id = id; this.sel = -1; this.page = 0; this.mode = ''; this.when = 0; this.day = 0; this.pick = null; this.root.visible = true; this.say(this.hello()); this.render(); }
+  leave() { this.cancel(); this.root.visible = false; this.id = ''; }
+  private say(t: string) { this.said = t; this.talk = Math.min(3, t.length / 28); }
+  private act(err: string | null, ok: string) { this.say(err ?? ok); this.g.changed(); }
+  update(dt: number) { this.t += dt; this.talk -= dt; if (this.face) this.face.texture = this.faces[this.talk > 0 ? Math.floor(this.t * 8) % 2 : this.t % 3.4 < 0.13 ? 2 : 0]; }
+
+  private hello() { return T.greeting(this.g.s, this.id); }
+  render() {
+    const old = this.body.removeChildren(); old.forEach(n => n.destroy({ children: true })); this.face = null;
+    if (!this.id) return;
+    const key = this.id + (/^(chef|dach)$/.test(this.id) && this.g.s.minute < 1080 ? 'Tag' : ''); this.bg[key] ??= tex(640, 320, c => { SCENES[key](c); finishScene(c, key); }); const b = new Sprite(this.bg[key]); b.scale.set(2); this.body.addChild(b);
+    (this as any)['r_' + this.id]();
+    this.body.addChild(button('Raus (Esc)', 1118, 590, 150, () => this.g.close()));
+  }
+  private add(...n: Container[]) { this.body.addChild(...n); }
+  private npc(who: string, y: number, w = 380) { // Porträt steht hinter dem Tresen
+    this.busts[who] ??= [0, 1, 2].map(m => tex(150, 200, c => bust(c, CAST[who], m))); this.faces = this.busts[who];
+    const f = this.face = new Sprite(this.faces[0]); f.scale.set(2); f.position.set(20, y - 330); const m = new Graphics().rect(0, 0, 400, y).fill(0xffffff); f.mask = m; this.add(m, f, bubble(this.said, 14, 14, w));
+  }
+  /** Gesicht einer Zielgruppe */
+  private who(g: number, x: number, y: number, z = 2) { const f = new Sprite(groupFaces()[g]); f.scale.set(z); f.position.set(x, y); return f; }
+  /** Vier Gesichter mit Balken; v zwischen 0 und 1 */
+  private crowd(x: number, y: number, v: number[], w = 56, label?: string[], z = 2) { v.forEach((q, g) => { const X = x + g * (w + 44); this.add(this.who(g, X, y, z), new Graphics().rect(X + 32, y + 4, w, 9).fill(INK).rect(X + 32, y + 4, Math.max(2, Math.min(1, q) * w), 9).fill(GROUP_COLOR[g])); if (label) this.add(text(label[g], X + 32, y + 13, 18, PAPER)); }); }
+  private info(id: number, fresh?: number) { const p = S.PROGRAMMES[id]; return `${S.GENRES[p.genre].name}, ${p.eps > 1 ? `${p.eps} Folgen je ` : ''}${p.len} Min, Qualität ${p.quality}${fresh === undefined ? '' : `, Aktualität ${Math.round(fresh * 100)} %`}`; }
+
+  r_boerse() {
+    const s = this.g.s, st = s.stations[0], sell = this.mode === 'verkauf'; this.npc('rollo', 500, 384);
+    const all = sell ? [...st.library].sort((a, b) => S.resale(b) - S.resale(a)).map(o => o.id) : s.market; if (this.page * 8 >= all.length) this.page = 0;
+    const own = (id: number) => st.library.find(o => o.id === id), price = (id: number) => (sell ? S.resale(own(id)!) : S.PROGRAMMES[id].price);
+    all.slice(this.page * 8, this.page * 8 + 8).forEach((id, i) => {
+      const p = S.PROGRAMMES[id], n = new Container(), x = 430 + (i % 4) * 205, y = 42 + Math.floor(i / 4) * 214;
+      n.addChild(bevel(new Graphics(), 0, 0, 190, 196, num(S.GENRES[p.genre].color), 0xfff4e6, this.sel === id ? 0xffffff : 0x59324f, this.sel === id ? 6 : 4));
+      const pic = new Sprite(this.g.world.covers[p.genre]); pic.position.set(15, 14); pic.scale.set(1.6); n.addChild(pic, text(p.title, 12, 104, 22, INK, { w: 170, lines: 3 }), text(p.eps > 1 ? `${p.eps}x${p.len} Min` : `${p.len} Min`, 12, 162, p.eps > 1 ? 19 : 22, INK), text(S.euro(price(id)), 178, 160, 24, INK, { right: true }));
+      if (p.eps > 1) n.addChild(new Graphics().rect(15, 14, 62, 20).fill(INK), text('Serie', 46, 15, 21, YOU, { center: true }));
+      n.position.set(x, y); hot(n, () => { this.sel = id; this.say(T.opinion(s, id, sell)); this.render(); }); this.add(n);
+    });
+    this.add(button(sell ? 'Kaufen' : 'Verkaufen', 1118, 536, 150, () => { this.mode = sell ? '' : 'verkauf'; this.sel = -1; this.page = 0; this.say(sell ? 'Zurück zur Neuware!' : 'Zeig mal, was du loswerden willst.'); this.render(); }));
+    if (all.length > 8) this.add(button('Mehr', 300, 580, 100, () => { this.page++; this.render(); }));
+    if (all.includes(this.sel)) {
+      const p = S.PROGRAMMES[this.sel]; this.add(bevel(new Graphics(), 420, 516, 680, 110, 0xfff4e6, 0xffffff, 0xb8a898), text(p.title, 440, 528, 32, INK, { max: 385 }), text(this.info(p.id, sell ? own(p.id)?.fresh : undefined), 440, 562, 21, 0x59324f),
+        button(sell ? 'Weg damit' : 'Kaufen', 940, 570, 140, () => { const e = sell ? S.sell(s, st, p.id) : S.buy(s, st, p.id); if (!e) this.sel = -1; this.act(e, sell ? 'Abgemacht, das Geld ist auf deinem Konto.' : 'Gute Wahl! Liegt schon im Programmbüro.'); }, sell || st.cash >= p.price));
+      this.crowd(440, 590, S.GENRES[p.genre].groups.map(q => q / 1.7), 66); this.add(text(`Beste Zeit: ${this.best(p.genre)}`, 1082, 532, 24, INK, { right: true }));
+    } else this.add(text(sell ? 'Klick auf eine deiner Kassetten, um sie zu verkaufen.' : 'Klick auf eine Hülle, um sie dir anzusehen.', 440, 552, 28, PAPER));
+  }
+  /** Nachrichtenredaktion: links der Ticker, unten die 15 Sendeminuten von „Nachrichten“ */
+  r_redaktion() {
+    const s = this.g.s, st = s.stations[0], G = 0x9be08f, list = S.ticker(s), g = new Graphics(); this.npcRight('band');
+    this.add(g, text('TICKER', 46, 44, 26, YOU, { title: true }), text('Zugkraft', 566, 50, 20, G), text('Länge', 668, 50, 20, G), text('Preis', 842, 50, 20, G, { right: true }));
+    list.forEach((r, i) => {
+      const y = 74 + i * 32, own = st.clips.includes(r.id), on = st.desk.includes(r.id), tp = S.topicOf(r), n = new Container(), f = S.reportFresh(r, s.minute, st.aired[r.id] ?? 0), top = tp.groups.indexOf(Math.max(...tp.groups));
+      n.addChild(new Graphics().rect(0, 0, 808, 30).fill(on ? 0x3d5a2f : own ? 0x2f4a42 : 0x1b3029).rect(0, 0, 8, 30).fill(num(tp.color)).rect(530, 10, 80, 10).fill(INK).rect(530, 10, 80 * r.power / 100, 10).fill(0x5a6f66).rect(530, 10, 80 * r.power / 100 * f, 10).fill(num(tp.color)),
+        text(S.clock(r.at), 16, 4, 21, G), text(S.REPORTS[r.text][0], 72, 4, 21, PAPER, { max: 418 }), this.who(top, 498, 5, 1.4), text(`${r.len} Min`, 634, 4, 21, PAPER), text(on ? 'in Sendung' : own ? 'gekauft' : S.euro(r.price), 800, 4, 21, on ? YOU : own ? G : st.cash < r.price ? 0xff9d93 : PAPER, { right: true }));
+      n.position.set(38, y); hot(n, () => { const e = own ? null : S.buyReport(s, st, r.id), e2 = e ?? S.toggleReport(s, st, r.id); this.act(e2, on ? 'Raus damit!' : f < 0.5 ? 'Ganz schön alt, aber bitte.' : r.power > 75 ? 'Das ist ein Knaller! Ab in die Sendung.' : 'Nehmen wir.'); }); this.add(n);
+    });
+    // Die 15 Sendeminuten
+    const X = 40, Y = 548, M = 53, used = S.newsUsed(s, st), plan = S.planOf(st, s.day).filter(x => x.k === 'n'), next = plan.find(x => x.at > s.minute) ?? plan[plan.length - 1]; let m = 0;
+    this.add(text(`${S.NEWS}: ${used} von 15 Minuten gefüllt`, X, 506, 27, YOU)); const bar = new Graphics(); this.add(bar); for (let i = 0; i < 15; i++) bar.rect(X + i * M, Y, M - 2, 56).fill(0x5f3320);
+    st.desk.forEach((id, i) => { const r = s.wire.find(q => q.id === id)!, n = new Container(), w = r.len * M - 2; n.addChild(bevel(new Graphics(), 0, 0, w, 56, num(S.topicOf(r).color), 0xfff0d8, 0x59324f, 3), text(S.REPORTS[r.text][0], 8, 4, 19, INK, { w: w - 14, lines: i ? 2 : 1 }), text(i ? '' : 'Aufmacher', w - 8, 33, 18, INK, { right: true })); n.position.set(X + m * M, Y); m += r.len; hot(n, () => this.act(S.toggleReport(s, st, id), 'Raus damit!')); this.add(n); });
+    // Sendezeit wählen und direkt einplanen
+    const future = plan.find(x => !S.locked(s, s.day, x)); this.when ||= future?.at ?? (st.habit && s.day - st.habit.day <= 1 ? st.habit.at : 1185); this.when = Math.max(S.earliest(s, s.day), Math.min(S.LAST_START, this.when));
+    const go = (by: number) => { this.when += by; this.render(); }, late = S.earliest(s, s.day) > S.LAST_START;
+    this.add(button('-5', 872, 532, 60, () => go(-5), !late, 40), text(S.clock(this.when), 991, 536, 34, YOU, { center: true }), button('+5', 1050, 532, 60, () => go(5), !late, 40),
+      button(future ? 'Verschieben' : 'Einplanen', 872, 584, 238, () => { const old = [...S.planOf(st, s.day)]; if (future) S.remove(s, st, s.day, future); const e = S.place(s, st, s.day, 'n', 0, this.when); if (e) st.plan[s.day] = old; else this.when = S.planOf(st, s.day).filter(x => x.k === 'n' && !S.locked(s, s.day, x)).sort((a, b) => Math.abs(a.at - this.when) - Math.abs(b.at - this.when))[0].at; this.act(e, `Steht im Sendeplan: Nachrichten um ${S.clock(this.when)} Uhr.`); }, !late && (!future || future.at !== this.when), 46));
+    const days = next ? S.habitDays(st, s.day, next.at) : 0, h = st.habit;
+    this.add(text(next ? `Heute um ${S.clock(next.at)} im Plan.${days ? ` Stammpublikum: ${days} ${days === 1 ? 'Tag' : 'Tage'} in Folge, +${days * 8} %.` : ''}` : `Noch nicht im Sendeplan.${h && s.day - h.day <= 1 ? ` Stammzeit ist ${S.clock(h.at)}.` : ' Immer zur gleichen Zeit senden bringt Stammpublikum.'}`, X, 612, 22, PAPER));
+  }
+  private npcRight(who: string) { this.busts[who] ??= [0, 1, 2].map(m => tex(150, 200, c => bust(c, CAST[who], m))); this.faces = this.busts[who]; const f = this.face = new Sprite(this.faces[0]); f.scale.set(2); f.position.set(930, 194); const m = new Graphics().rect(880, 0, 400, 524).fill(0xffffff); f.mask = m; this.add(m, f, bubble(this.said, 890, 14, 376)); }
+  private spine(n: Container, id: number, fresh: number, w: number, h: number, on = false) {
+    const p = S.PROGRAMMES[id], tall = h > 40; n.addChild(bevel(new Graphics(), 0, 0, w, h, num(S.GENRES[p.genre].color), on ? 0xffffff : 0xfff0d8, on ? 0xffffff : 0x59324f, 3).rect(w - 66, 10, 52, 6).fill(INK).rect(w - 66, 10, 52 * p.quality / 100, 6).fill(PAPER).rect(w - 66, h - 15, 52, 6).fill(INK).rect(w - 66, h - 15, 52 * fresh, 6).fill(0x7cc576));
+    n.addChild(text(p.title, 10, tall ? 3 : 4, 23, INK, { max: tall ? w - 90 : p.eps > 1 ? w - 268 : w - 156 })); if (!tall) n.addChild(text(`${p.eps > 1 ? `Folge ${(this.g.s.stations[0].library.find(o => o.id === id)?.ep ?? 0) + 1}/${p.eps}  ` : ''}${p.len} Min`, w - 76, 4, 22, INK, { right: true })); if (tall) n.addChild(text(`${S.GENRES[p.genre].name}, ${p.len} Minuten`, 10, 23, 20, INK));
+  }
+  private best(g: S.GenreId) { const h = S.GENRES[g].hours, i = h.indexOf(Math.max(...h)); return `${18 + i} bis ${(19 + i) % 24} Uhr`; }
+  private offer(o: S.Offer): string { return `ab ${k(o.min)} ${o.group < 0 ? 'Zuschauer' : S.GROUPS[o.group].name}`; }
+  r_werbung() {
+    const s = this.g.s, st = s.stations[0]; this.npc('dita', 452, 288);
+    s.offers.forEach((o, i) => {
+      const n = new Container(), W = 222; n.position.set(332 + (i % 4) * 232, 42 + Math.floor(i / 4) * 198);
+      n.addChild(new Graphics().rect(4, 5, W, 186).fill(0x8a5a34).rect(0, 0, W, 186).fill(PAPER).rect(0, 0, W, 6).fill([0xe8736a, 0xf7b84b, 0x7cc576, 0x79b8e0, 0xf08bb8][i % 5]).rect(W / 2 - 5, -5, 10, 10).fill(0xd6455d),
+        text(o.brand, 10, 13, 24, INK, { w: W - 16, lines: 2 }), text(this.offer(o), 10, 58, 21, 0x59324f, { w: W - 16 }), text(`${o.spots} Spots, ${o.days} Tage`, 10, 78, 21, 0x59324f), text(`Strafe ${S.euro(o.penalty)}`, 10, 97, 21, 0xb03a48), text(`${S.euro(S.payFor(st, o))}/Spot`, 10, 116, 25, INK),
+        button('Unterschreiben', 8, 144, W - 16, () => this.act(S.sign(s, st, o.id), `Abgemacht! ${o.brand} freut sich. Im Programmbüro Spots einplanen.`), st.contracts.length < S.MAX_CONTRACTS, 36)); if (o.group >= 0) n.addChild(this.who(o.group, W - 38, 108)); this.add(n);
+    });
+    this.add(text(`Deine Verträge, ${st.contracts.length} von ${S.MAX_CONTRACTS}`, 24, 470, 30, INK));
+    st.contracts.forEach((c, i) => { const x = 24 + i * 270; this.add(new Graphics().rect(x + 4, 508, 258, 116).fill(0xcbbfc4).rect(x, 504, 258, 116).fill(YOU), text(c.brand, x + 10, 510, 24, INK, { max: 238 }), text(this.offer(c), x + 10, 534, 21, INK), text(`noch ${c.left} Spots bis Tag ${c.due}`, x + 10, 554, 21, INK), text(`${S.plannedSpots(s, st, c.id)} eingeplant`, x + 10, 574, 21, INK), text(`${S.euro(c.pay)}/Spot`, x + 10, 593, 24, INK)); if (c.group >= 0) this.add(this.who(c.group, x + 220, 584)); });
+    if (!st.contracts.length) this.add(text('Noch keine. Such dir oben etwas aus, das deine Quote schafft.', 24, 520, 26, 0x59324f));
+  }
+  private get date() { return this.g.s.day + this.day; }
+  /** Bildpunkt auf dem Plan in Sendeminute: je Zeile eine Stunde, je Kästchen fünf Minuten. */
+  private minuteAt(x: number, y: number): number | null { const row = Math.floor((y - PY) / PH), col = Math.floor((x - PX) / CELL); return row >= 0 && row < 6 && col >= 0 && col < 12 && x < PX + 12 * CELL ? S.OPEN + row * 60 + col * 5 : null; }
+  /** Farbblöcke eines Programmpunkts, an Stundengrenzen umgebrochen */
+  private spans(at: number, len: number) { const out: { x: number; y: number; w: number }[] = []; for (let m = at, end = Math.min(1440, at + len); m < end;) { const row = Math.floor((m - S.OPEN) / 60), stop = Math.min(end, S.OPEN + row * 60 + 60); out.push({ x: PX + (m - S.OPEN - row * 60) / 5 * CELL, y: PY + row * PH, w: (stop - m) / 5 * CELL }); m = stop; } return out; }
+  r_programm() {
+    const s = this.g.s, st = s.stations[0]; if (this.date > S.lastDay(s)) this.day = 0;
+    const day = this.date, plan = S.planOf(st, day), f = S.forecast(s, st, day), g = new Graphics();
+    this.add(text('SENDEPLAN', 40, 30, 36, YOU, { title: true })); [0, 1, 2, 3].forEach(i => this.add(this.who(i, 33 + i * 13, 80, 0.8)));
+    [0, 1].forEach(d => { if (s.day + d <= S.lastDay(s)) { const b = button(d ? `Morgen, Tag ${s.day + 1}` : `Heute, Tag ${s.day}`, 330 + d * 250, 28, 240, () => { this.day = d; this.pick = null; this.render(); }, true, 38); if (d !== this.day) b.alpha = 0.55; b.on('pointerout', () => { b.alpha = d !== this.day ? 0.55 : 1; }); this.add(b); } });
+    for (let c = 0; c < 12; c += 3) this.add(text(':' + String(c * 5).padStart(2, '0'), PX + c * CELL + 2, 74, 22, 0xc9a6c4));
+    const past = day === s.day ? s.minute : 0;
+    for (let row = 0; row < 6; row++) { this.add(text(String(18 + row), 58, PY + row * PH + 1, 32, PAPER, { center: true, title: true })); S.GROUPS.forEach((q, i) => { const v = S.awake(i, S.OPEN + row * 60 + 30) / q.size; g.rect(33 + i * 13, PY + row * PH + 40, 11, 26).fill(0x1c0d26).rect(33 + i * 13, PY + row * PH + 66 - v * 26, 11, v * 26).fill(GROUP_COLOR[i]); }); for (let c = 0; c < 12; c++) g.rect(PX + c * CELL, PY + row * PH, CELL - 1, PH - 6).fill(S.OPEN + row * 60 + c * 5 <= past ? 0x35203d : c % 3 ? 0x4a2a52 : 0x5b3562); }
+    this.add(g);
+    for (const x of plan) {
+      const lock = S.locked(s, day, x), len = S.dur(x), sp = this.spans(x.at, len), on = this.pick?.day === day && this.pick.at === x.at, r = f.get(x), n = new Container();
+      const con = x.k === 'w' ? st.contracts.find(c => c.id === x.id) : undefined, low = con && r ? S.reached(con, r) < con.min : false;
+      const empty = x.k === 'n' && x.n === undefined && day === s.day && !S.newsUsed(s, st), col = empty ? 0xffb3a8 : x.k !== 'w' ? this.tint(x.k, x.id) : x.paid !== undefined ? (x.paid ? 0x9be08f : 0xff9d93) : low ? 0xffb3a8 : YOU, big = sp.reduce((a, b) => (b.w > a.w + 1 ? b : a)), box = new Graphics(); n.addChild(box);
+      sp.forEach(b => bevel(box, b.x, b.y, b.w - 1, PH - 6, col, on ? 0xffffff : 0xfff0d8, on ? 0xffffff : 0x59324f, on ? 5 : 3));
+      if (x.k !== 'w') {
+        const ep = empty ? 'noch leer!' : this.episode(x), p = { title: S.titleOf(st, { ...x, ep: undefined }) }, v = x.n ? k(S.average(x)) : '~' + k(r?.viewers ?? 0), one = big.w < 200;
+        n.addChild(text(p.title, big.x + 8, big.y + 3, 22, INK, one ? { w: big.w - 12, lines: big.w > 100 ? 1 : 2 } : { max: big.w - 16 })); n.addChild(text(one ? S.clock(x.at) + (empty && big.w > 150 ? ' noch leer!' : '') : `${S.clock(x.at)} bis ${S.clock(S.endOf(x))}${ep && ` ${ep}`}`, big.x + 8, big.y + PH - 35, 21, INK)); if (big.w > (ep ? 340 : 280)) n.addChild(text(v, big.x + big.w - 9, big.y + PH - 35, 21, INK, { right: true }));
+        if (big !== sp[0] && sp[0].w >= 58) n.addChild(text(S.clock(x.at), sp[0].x + 7, sp[0].y + 5, 21, INK));
+      } else n.addChild(text(cut((con?.brand ?? x.brand ?? 'Spot').split(' ')[0], 7), big.x + 30, big.y + 5, 18, INK, { center: true }), text(x.paid !== undefined ? (x.paid ? 'bezahlt' : 'zu leer') : low ? 'knapp' : 'passt', big.x + 30, big.y + 23, 18, INK, { center: true }), ...(con && con.group >= 0 ? [] : [text(S.clock(x.at), big.x + 30, big.y + PH - 31, 18, INK, { center: true })])); if (con && con.group >= 0) n.addChild(this.who(con.group, big.x + 20, big.y + 42, 1.4)); // statt der Uhrzeit, die steht im Raster und in der Auswahl
+      if (lock) n.alpha = 0.62; n.eventMode = 'static'; n.cursor = 'zeigen'; this.add(n);
+      n.on('pointerdown', e => { if (this.carry) return; if (e.button === 2) { if (S.remove(s, st, day, x)) { this.pick = null; this.g.changed(); } return; } const q = e.getLocalPosition(this.root); if (lock) { this.pick = { day, at: x.at }; this.render(); } else this.press = { x, sx: q.x, sy: q.y }; });
+    }
+    if (day === s.day && s.minute >= S.OPEN && s.minute < 1440) { const q = s.minute - S.OPEN; this.add(new Graphics().rect(PX + (q % 60) / 5 * CELL, PY + Math.floor(q / 60) * PH - 3, 4, PH).fill(0xffffff)); }
+    const end = Math.max(S.LAST_START, ...plan.map(S.endOf)), last = plan[plan.length - 1]; this.add(text(`${last && end > 1440 ? `Nach Mitternacht läuft „${cut(S.titleOf(st, { ...last, ep: undefined }), 18)}“ weiter.  ` : ''}Sendeschluss ${S.clock(end)}`, PX, PY + 6 * PH + 1, 24, YOU));
+    const sel = this.pick?.day === day ? plan.find(x => x.at === this.pick!.at) : undefined, y = 564;
+    if (sel) {
+      const go = (by: number) => { const e = S.shift(s, st, day, sel, by); this.said = e ?? ''; if (!e) this.pick = { day, at: sel.at + by }; this.g.changed(); }, free = !S.locked(s, day, sel), r = f.get(sel), c = st.contracts.find(q => q.id === sel.id);
+      this.add(text(this.said || (sel.k !== 'w' ? `${cut(S.titleOf(st, { ...sel, ep: undefined }), 42)}\n${S.clock(sel.at)} bis ${S.clock(S.endOf(sel))}, ${this.episode(sel) && `${this.episode(sel)}, `}${sel.n ? 'gesehen ' + k(S.average(sel)) : (this.episode(sel) ? '~' : 'Prognose ') + k(r?.viewers ?? 0)}` : `Spot ${sel.brand ?? c?.brand ?? ''}\n${S.clock(sel.at)}, ${c && r ? `braucht ${k(c.min)}, Prognose ${k(S.reached(c, r))}` : sel.paid ? 'bezahlt' : 'nicht bezahlt'}`), 40, y - 7, 22, PAPER, { w: 400 })); if (r && !this.said) this.crowd(40, y + 35, r.groups.map((v, g) => v / 160), 56, undefined, 1.5);
+      this.add(button('-5 Min', 450, y, 116, () => go(-5), free, 38), button('+5 Min', 572, y, 116, () => go(5), free, 38), button('Weg', 700, y, 120, () => { S.remove(s, st, day, sel); this.pick = null; this.g.changed(); }, free, 38));
+    } else this.add(text(this.said || 'Kassetten und Spots auf ein 5-Minuten-Kästchen ziehen. Was im Weg ist, rückt nach hinten. Rechtsklick entfernt.', 40, y - 1, 23, 0xe3c5d6, { w: 780 }));
+    const per = 8, lib = [...st.library].sort((a, b) => S.PROGRAMMES[b.id].quality * b.fresh - S.PROGRAMMES[a.id].quality * a.fresh); if (this.page * per >= lib.length) this.page = 0;
+    this.add(text('Kassetten', 874, 30, 28, PAPER), text('Qualität/Aktualität', 1250, 33, 20, 0xe3c5d6, { right: true }));
+    lib.slice(this.page * per, this.page * per + per).forEach((o, i) => { const n = new Container(); this.spine(n, o.id, o.fresh, 384, 34); n.position.set(872, 98 + i * 36); this.add(n); this.grab(n, 'p', o.id); });
+    const nn = new Container(), full = S.newsUsed(s, st); nn.addChild(bevel(new Graphics(), 0, 0, 384, 34, 0xff9a7a, 0xfff0d8, 0x59324f, 3), text(S.NEWS, 10, 4, 23, INK), text(`${full}/15 gefüllt  15 Min`, 374, 4, 22, INK, { right: true })); nn.position.set(872, 62); this.add(nn); this.grab(nn, 'n', 0);
+    if (lib.length > per) this.add(button('Mehr', 1160, 388, 96, () => { this.page++; this.render(); }, true, 32));
+    this.add(text('Werbespots, je 5 Minuten', 874, 392, 26, PAPER));
+    st.contracts.forEach((c, i) => { const n = new Container(), left = c.left - S.plannedSpots(s, st, c.id); n.addChild(new Graphics().rect(0, 0, 384, 38).fill(left ? YOU : 0x8d7c92), text(c.brand, 8, 1, 22, INK, { max: 290 }), text(`${left}x`, 340, 1, 22, INK, { right: true }), text(`${this.offer(c)}, bis Tag ${c.due}`, 8, 18, 20, 0x59324f)); if (c.group >= 0) n.addChild(this.who(c.group, 352, 5)); n.position.set(872, 422 + i * 41); this.add(n); if (left) this.grab(n, 'w', c.id); });
+    if (!st.contracts.length) this.add(text('Keine Verträge. Die gibt es bei Dita in der Werbeagentur.', 876, 428, 24, 0xe3c5d6, { w: 370 }));
+  }
+  /** Greifen per Ziehen oder per Klick und zweitem Klick. */
+  private grab(n: Container, kind: S.Kind, id: number) { n.eventMode = 'static'; n.cursor = 'zeigen'; n.on('pointerdown', e => { if (e.button || this.carry) return; const q = e.getLocalPosition(this.root); this.take(kind, id, q.x, q.y, null); }); }
+  private episode(x: Item) { if (x.k !== 'p' || S.PROGRAMMES[x.id].eps < 2) return ''; const s = this.g.s; return `Folge ${(x.ep ?? S.airing(s, s.stations[0], x.id, this.date, x.at).ep) + 1}/${S.PROGRAMMES[x.id].eps}`; }
+  private tint(kind: S.Kind, id: number) { return kind === 'p' ? num(S.GENRES[S.PROGRAMMES[id].genre].color) : kind === 'n' ? 0xff9a7a : YOU; }
+  private take(kind: S.Kind, id: number, x: number, y: number, from: Item | null) {
+    const node = new Container(), name = kind !== 'w' ? S.titleOf(this.g.s.stations[0], { k: kind, id }) : this.g.s.stations[0].contracts.find(o => o.id === id)?.brand ?? 'Spot';
+    const a = text(name, 10, 5, 23, INK, { max: 330 }), b = text('', 10, 26, 22, INK), w = Math.max(230, a.width + 22); b.label = 'zeit';
+    node.addChild(bevel(new Graphics(), 0, 0, w, 52, this.tint(kind, id), 0xffffff, 0x59324f, 3), a, b); node.position.set(x + 12, y + 10); node.alpha = 0.93;
+    this.over.addChild(node); this.said = ''; this.pick = null; this.carry = { kind, id, from, node, sx: x, sy: y, sticky: false }; this.aim(x, y);
+  }
+  /** Zeigt beim Ziehen, welche Minuten belegt würden. */
+  private aim(x: number, y: number) {
+    const c = this.carry!, at = this.minuteAt(x, y), len = S.dur({ k: c.kind, id: c.id }); this.ghost.clear();
+    if (at !== null) for (const b of this.spans(at, len)) this.ghost.rect(b.x, b.y, b.w - 1, PH - 6).fill({ color: 0xffffff, alpha: 0.25 }).stroke({ width: 3, color: 0xffffff });
+    (c.node.getChildByLabel('zeit') as any).text = at === null ? `${len} Minuten` : `${S.clock(at)} bis ${S.clock(at + len)}`;
+  }
+  cancel() { const c = this.carry; this.ghost.clear(); this.press = null; if (!c) return; c.node.destroy({ children: true }); this.carry = null; if (c.from) { S.place(this.g.s, this.g.s.stations[0], this.date, c.kind, c.id, c.from.at); this.g.changed(); } }
+  private drop(e: FederatedPointerEvent) {
+    const c = this.carry!, q = e.getLocalPosition(this.root), at = this.minuteAt(q.x, q.y), s = this.g.s, st = s.stations[0], from = c.from; c.from = null; this.cancel();
+    if (at !== null) { const err = S.place(s, st, this.date, c.kind, c.id, at); this.said = err ?? ''; if (err && from) S.place(s, st, this.date, c.kind, c.id, from.at); } this.g.changed();
+  }
+  /** Senderausbau auf dem Dach: vier Bereiche mit je drei Stufen */
+  r_dach() {
+    const s = this.g.s, st = s.stations[0]; this.npcRight('toni');
+    this.add(new Graphics().rect(26, 18, 840, 48).fill(INK), text('SENDERAUSBAU', 44, 24, 34, YOU, { title: true }), text(`Dein Geld: ${S.euro(st.cash)}`, 850, 28, 28, 0x9be08f, { right: true }));
+    S.UPGRADE_IDS.forEach((id, i) => {
+      const u = S.UPGRADES[id], l = st.up[id], now = st.build === id, cost = u.costs[l], x = 26 + (i % 2) * 425, y = 78 + Math.floor(i / 2) * 272, n = new Container(); n.position.set(x, y);
+      const g = bevel(new Graphics(), 0, 0, 415, 262, 0xfff4e6, 0xffffff, 0xb8a898); for (let k2 = 0; k2 < 3; k2++) g.rect(286 + k2 * 38, 20, 32, 20).fill(INK).rect(289 + k2 * 38, 23, 26, 14).fill(k2 < l ? 0x5b9a64 : now && k2 === l ? 0xffd23f : 0xd9cdb8);
+      n.addChild(g, text(u.name, 20, 16, 30, INK, { title: true }), text(u.what, 20, 58, 25, 0x59324f, { w: 375 }), text(`Jetzt: ${l || id === 'lager' ? u.effect(l) : 'noch nichts'}`, 20, 106, 25, INK), text(cost === undefined ? 'Höchste Stufe erreicht' : `Stufe ${l + 1}: ${u.effect(l + 1)}`, 20, 134, 27, 0x2f6431));
+      if (now) n.addChild(text('Im Bau, morgen früh fertig', 208, 200, 28, 0xb5532f, { center: true }));
+      else if (cost !== undefined) n.addChild(button(`Ausbauen, ${S.euro(cost)}`, 20, 192, 375, () => this.act(S.order(st, id), 'Wird gemacht! Morgen früh läuft alles.'), !st.build && st.cash >= cost, 50));
+      this.add(n);
+    });
+  }
+  /** Merkblatt: Wer mag was, und wann sitzt er vor dem Fernseher? */
+  private r_groups() {
+    const G = 0x9be08f, X = 560, ids = Object.keys(S.GENRES) as S.GenreId[], g = new Graphics(); this.add(g, text('Wer mag was?', 390, 54, 28, YOU), text('Wann schaut wer zu?', 390, 316, 28, YOU));
+    S.GROUPS.forEach((q, i) => { const x = X + i * 165; this.add(this.who(i, x, 54), text(q.name, x + 34, 52, 22, PAPER), text(`${q.size} Tsd.`, x + 34, 68, 19, G)); });
+    ids.forEach((id, n) => { const y = 94 + n * 27; this.add(text(S.GENRES[id].name, 390, y, 23, PAPER)); g.rect(X - 14, y + 3, 9, 16).fill(num(S.GENRES[id].color)); S.GENRES[id].groups.forEach((v, i) => { const pts = v >= 1.1 ? 5 : v >= 0.95 ? 4 : v >= 0.7 ? 3 : v >= 0.4 ? 2 : 1; for (let k2 = 0; k2 < 5; k2++) g.rect(X + i * 165 + k2 * 25, y + 6, 21, 11).fill(k2 < pts ? GROUP_COLOR[i] : 0x24433a); }); });
+    S.GROUPS.forEach((q, i) => { const y = 350 + i * 28; this.add(this.who(i, 390, y - 4, 1.8), text(q.name, 424, y - 3, 23, PAPER)); for (let b = 0; b < 24; b++) { const v = S.awake(i, S.OPEN + b * 15 + 7) / q.size; g.rect(X + b * 27, y, 24, 18).fill(0x1b3029).rect(X + b * 27, y + 18 - v * 18, 24, v * 18).fill(GROUP_COLOR[i]); } });
+    for (let h = 0; h < 6; h++) this.add(text(`${18 + h} Uhr`, X + h * 108, 460, 19, G));
+  }
+  r_labor() {
+    const s = this.g.s, G = 0x9be08f; this.npc('prozent', 524, 324);
+    this.add(button(this.sel === -5 ? 'Quoten heute Abend' : 'Zielgruppen erklären', 400, 556, 290, () => { this.sel = this.sel === -5 ? -1 : -5; this.say(this.sel === -5 ? 'Merken Sie sich: Der beste Film nützt nichts, wenn die Falschen zuschauen!' : 'Zahlen lügen nie. Fast nie.'); this.render(); }));
+    if (this.sel === -5) { this.r_groups(); return; }
+    const a = s.stations[0], n3 = s.stations.length > 2, px = n3 ? [390, 820, 1040] : [390, 820];
+    s.stations.forEach((st, i) => { const v = new Sprite(this.g.world.lives[S.slotOf(st)]); v.scale.set(1.6); v.position.set(px[i], 116); this.add(v, text(st.name, px[i], 60, 28, COLORS[S.slotOf(st)], { max: 170 }), text(st.now ? k(st.now.viewers) : 'Sendepause', px[i], 84, 26, PAPER)); });
+    if (a.now) S.GROUPS.forEach((g, i) => { const y = 116 + i * 23, x = 690, bar = new Graphics().rect(x, y, 110, 14).fill(0x2b3440); let end = x + 110; s.stations.forEach((st, n) => { const w = 110 * st.now!.shares[i]; if (n) end -= w; bar.rect(n ? end : x, y, w, 14).fill(COLORS[S.slotOf(st)]); }); this.add(this.who(i, 564, y - 4, 1.5), text(g.name, 588, y - 3, 20, G), bar); });
+    if (!a.now) this.add(text('Messung läuft von 18 bis 24 Uhr.', 566, 140, 24, G, { w: 230 }));
+    const c = s.curve, end = Math.max(1440, ...c.map(q => q[0])), top = Math.max(300, ...c.flatMap(q => q.slice(1))), X = (m: number) => 420 + (m - S.OPEN) / (end - S.OPEN) * 800, Y = (v: number) => 430 - v / top * 158, g = new Graphics(); this.add(g);
+    this.add(text(c.length ? 'Zuschauer heute Abend, in Tausend' : 'Noch keine Messwerte vorhanden.', 390, 222, 24, G));
+    for (let m = S.OPEN; m <= end; m += 60) { g.rect(X(m), 262, 2, 170).fill(0x24433a); this.add(text(String(Math.floor(m / 60) % 24), X(m), 456, 20, G, { center: true })); }
+    for (const v of [0, 0.5, 1]) { g.rect(420, Y(top * v), 800, 2).fill(0x24433a); this.add(text(String(Math.round(top * v)), 412, Y(top * v) - 9, 19, G, { right: true })); }
+    s.stations.map((_, i) => i + 1).reverse().forEach(n => c.forEach((q, i) => { const p = c[i - 1], w = X(S.OPEN + 5) - X(S.OPEN); g.rect(X(q[0]), Y(q[n]) - 2, w + 1, 4).fill(COLORS[S.slotOf(s.stations[n - 1])]); if (p) { const a = Y(p[n]), b = Y(q[n]); g.rect(X(q[0]) - 1, Math.min(a, b) - 2, 4, Math.abs(a - b) + 4).fill(COLORS[S.slotOf(s.stations[n - 1])]); } }));
+    if (c.length) s.stations.forEach((st, n) => S.planOf(st, s.day).filter(x => x.at <= s.minute).forEach(x => { const x0 = X(x.at), x1 = X(Math.min(end, S.endOf(x), s.minute + 5)); g.rect(x0, 437 + n * (n3 ? 6 : 9), Math.max(2, x1 - x0 - 1), n3 ? 5 : 7).fill(x.k === 'w' ? PAPER : this.tint(x.k, x.id)); }));
+  }
+  r_kantine() {
+    this.npc('loeffel', 452, 400); this.add(text('HEUTE', 960, 62, 36, PAPER, { center: true, title: true }));
+    ['Eintopf (aus)', 'Eintopf vom Vortag', 'Kartoffelsalat, mutig', 'Pudding, wackelig', 'Gerüchte, frisch'].forEach((t, i) => this.add(text(t, 710, 118 + i * 46, 32, 0xcfe3d2)));
+    this.add(button('Was erzählt man sich?', 710, 366, 300, () => { const l = this.rumours(); this.say(l[this.tip++ % l.length]); this.render(); }));
+  }
+  private rumours() { return T.rumours(this.g.s); }
+  r_foyer() {
+    const s = this.g.s;
+    this.npc('portier', 452, 400); this.add(text('ANSCHLAG', 960, 58, 36, INK, { center: true, title: true }));
+    this.add(text('Filmbörse im Erdgeschoss: Filme kaufen und verkaufen.\n\nWerbeagentur im 1. Stock: Verträge holen.\n\nKantine im 1. Stock: Gerüchte über die Konkurrenz hören.\n\nRedaktion im 2. Stock: 15 Minuten Nachrichten füllen.\n\nProgrammbüro im 3. Stock: alles auf die Minute planen.\n\nAb 18 Uhr wird gesendet. Im Quotenlabor siehst du, wer zuschaut.\n\nAuf dem Dach: den Sender ausbauen.\n\nAufzug: nur eine Person, rotes Licht heißt besetzt.\n\n' + (s.days ? `Nach ${s.days} Tagen gewinnt der wertvollste Sender.` : 'Endlosspiel: Halte dich, so lange du kannst.'), 696, 100, 20, INK, { w: 530 }));
+  }
+  r_chef() {
+    const s = this.g.s, on = s.phase === 'run', next = (Math.floor(s.minute / 60) + 1) * 60, board = this.sel === -7;
+    if (board) this.goals(); else this.add(text('Das Sofa sieht bequem aus.', 780, 40, 36, PAPER), text('Ein Nickerchen lässt die Zeit schneller laufen. Das Geschäft geht dabei weiter.', 780, 84, 26, 0xf0c9d0, { w: 440 }));
+    const x = board ? 890 : 780, w = board ? 360 : 420;
+    this.add(button(board ? 'Tafel schließen' : 'Ziele und Auszeichnungen', x, 160, w, () => { this.sel = board ? -1 : -7; this.render(); }));
+    this.add(button(board ? 'Bis zur vollen Stunde' : 'Bis zur nächsten vollen Stunde', x, 240, w, () => this.g.sleep(next), on), button('Bis Sendebeginn um 18 Uhr', x, 296, w, () => this.g.sleep(1080), on && s.minute < 1080), button('Bis Sendeschluss', x, 352, w, () => this.g.sleep(99999), on));
+    this.add(button(this.sel === -9 ? 'Wirklich neu anfangen?' : 'Neues Spiel', x, 450, w, () => { if (this.sel === -9) this.g.restart(); else { this.sel = -9; this.render(); } }));
+  }
+  /** Tafel mit Tagesziel und Auszeichnungen */
+  private goals() {
+    const s = this.g.s, o = s.goal, have = S.goalHave(s), g = bevel(new Graphics(), 24, 20, 846, 598, 0x2f4a42, 0x9c5a34, 0x5f3320, 10); this.add(g);
+    g.rect(48, 88, 798, 92).fill(0x24382f); this.add(text('TAGESZIEL', 50, 44, 32, YOU, { title: true }), text(`Prämie ${S.euro(o.reward)}`, 842, 48, 28, 0x9be08f, { right: true }), text(S.goalText(o), 64, 98, 30, PAPER));
+    const open = o.state === 'offen', bar = Math.min(1, have / o.need); g.rect(64, 142, 500, 20).fill(INK).rect(64, 142, 500 * (o.state === 'geschafft' ? 1 : bar), 20).fill(o.state === 'verfehlt' ? 0x8d7c92 : YOU);
+    this.add(text(open ? (o.need > 1 ? `${have} von ${o.need}` : 'noch offen') : o.state === 'geschafft' ? 'Geschafft!' : 'Verfehlt', 830, 138, 28, o.state === 'geschafft' ? 0x9be08f : PAPER, { right: true }));
+    this.add(text('AUSZEICHNUNGEN', 50, 196, 32, YOU, { title: true }), text(`${s.awards.length} von ${S.AWARD_IDS.length}`, 842, 200, 28, PAPER, { right: true }));
+    S.AWARD_IDS.forEach((id, i) => {
+      const a = S.AWARDS[id], done = s.awards.includes(id), x = 48 + (i % 2) * 402, y = 240 + Math.floor(i / 2) * 90, v = Math.min(a.need, a.have(s));
+      g.rect(x, y, 396, 82).fill(done ? 0x4a6b3a : 0x24382f).circle(x + 34, y + 34, 20).fill(INK).circle(x + 34, y + 34, 16).fill(done ? YOU : 0x54605a).rect(x + 26, y + 52, 6, 20).rect(x + 36, y + 52, 6, 20).fill(done ? 0xd6455d : 0x3d4a44); if (done) g.star(x + 34, y + 34, 5, 11, 5).fill(0xb87a14);
+      this.add(text(a.name, x + 66, y + 5, 26, done ? YOU : PAPER), text(a.what, x + 66, y + 29, 21, 0xcfe3d2, { w: 326 }), text(done ? 'erhalten' : a.need > 1 && a.need < 1000 ? `${v} von ${a.need}` : a.need > 1000 ? `${Math.floor(v / 10_000)} %` : 'offen', x + 66, y + 55, 21, 0x9be08f), text(S.euro(a.reward), x + 386, y + 55, 21, 0x9be08f, { right: true }));
+    });
+  }
+}

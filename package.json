@@ -1,0 +1,22 @@
+{
+  "name": "sendeschluss",
+  "version": "0.1.0",
+  "description": "Sendeschluss: TV-Sender-Simulation in Pixelgrafik für Tastatur und Maus",
+  "scripts": {
+    "build": "tsc && esbuild src/main.ts --bundle --format=iife --target=es2022 --minify-syntax --minify-whitespace --loader:.woff2=dataurl --outfile=dist/game.js && cp src/index.html dist/",
+    "test": "tsx test/balance.ts",
+    "start": "npm run build && esbuild --servedir=dist --serve=8080",
+    "test:layout": "node test/layout.cjs echt && node test/layout.cjs lang"
+  },
+  "dependencies": {
+    "@fontsource/pixelify-sans": "^5.3.1",
+    "@fontsource/vt323": "^5.3.1",
+    "pixi.js": "^8.24.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  },
+  "private": true
+}

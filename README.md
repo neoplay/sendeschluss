@@ -1,0 +1,47 @@
+# Sendeschluss
+
+Eine eigenständige TV-Sender-Simulation in Pixelgrafik für PC, Tastatur und Maus. Du läufst durch dein Funkhaus, kaufst Filme und Serien, stellst Nachrichten zusammen, verkaufst Werbung und planst den Abend auf fünf Minuten genau, gegen einen oder zwei Konkurrenzsender.
+
+Gebaut mit TypeScript und PixiJS.
+
+## Starten
+
+```bash
+npm install
+npm start
+```
+
+Danach läuft das Spiel auf http://localhost:8080. `npm run build` legt es fertig in `dist/` ab, `dist/index.html` lässt sich auch direkt öffnen.
+
+## Steuerung
+
+| Taste | Wirkung |
+|---|---|
+| Pfeil links/rechts | laufen |
+| Pfeil hoch/runter, Mausrad | umsehen |
+| Am Aufzug: Pfeil hoch/runter, 0 bis 4 | Aufzug rufen und fahren |
+| E | Raum betreten |
+| Esc | Raum verlassen, Pause |
+| F | Vollbild |
+| Maus | Raum anklicken, Dinge bedienen und ziehen |
+
+## Aufbau
+
+| Datei | Inhalt |
+|---|---|
+| `src/sim.ts` | Spielregeln und Simulation, ohne Grafik |
+| `src/world.ts` | begehbares Funkhaus, Aufzug, Stadt |
+| `src/rooms.ts` | Räume von innen |
+| `src/main.ts` | Ablauf, Menüs, Pult, Tastatur |
+| `src/texts.ts` | Schlagzeilen, Sprüche, Gerüchte |
+| `src/art.ts`, `src/detail.ts`, `src/shows.ts` | Pixelgrafik, im Code gemalt |
+| `src/data/*.json` | Filme und Serien, Genres, Zielgruppen, Werbekunden, Meldungen |
+
+Aller Zufall kommt aus dem Startcode (`dice` in `src/sim.ts`): gleicher Code, gleiches Angebot.
+
+## Prüfen
+
+- `npm test`: Regeln, Startcode, Texte und Balance in simulierten Partien
+- `npm run test:layout`: sucht Überlappungen auf allen Bildschirmen, braucht Playwright mit Chromium und vorher `npm run build`
+- `npx tsx test/lang.ts 0|1|2`: Schwierigkeit langer Partien
+- `npx tsx test/ausbau.ts`: ob sich jeder Ausbau lohnt
