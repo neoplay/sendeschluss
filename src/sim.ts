@@ -431,7 +431,7 @@ function fillMarket(s: State) {
 /** Werbekunde Nummer n: für einen Startcode immer derselbe */
 function makeOffer(s: State, n: number): Offer {
   const list = advertisersJson as [string, number][], r = dice(s, 'werbung', n), [brand, group] = list[shuffled(list.length, dice(s, 'kunden', Math.floor(n / list.length)))[n % list.length]];
-  const level = n % 3 === 0 ? 0.2 + r() * 0.25 : 0.4 + r() * 0.6, top = (group < 0 ? 330 : [75, 110, 130, 115][group]) * crowding(s);
+  const level = n % 3 === 0 ? 0.2 + r() * 0.25 : 0.4 + r() * 0.6, top = (group < 0 ? 330 : [62, 110, 130, 115][group]) * crowding(s);
   const more = 1 + Math.min(0.3, Math.max(0, Math.floor(n / DAILY_NEW) - 12) * 0.015); // anspruchsvoller und spendabler, je später der Kunde kommt
   const min = Math.round(top * level * more / 5) * 5, spots = 2 + Math.floor(r() * 3), pay = Math.round((7 + 38 * level ** 1.3) * (group < 0 ? 1 : 1.12) * (0.88 + r() * 0.24) * more) * 1000;
   return { id: OFFER_ID + n, brand, group, min, spots, days: Math.ceil(spots / 2) + 1 + Math.floor(r() * 2), pay, penalty: Math.round(pay * 0.4 / 1000) * 1000 };
@@ -481,7 +481,7 @@ export function aiShop(s: State, me: number) {
   }
 }
 export function aiSign(s: State, me: number) {
-  const st = s.stations[me], crowd = crowding(s), caps = [38, 62, 80, 75].map(v => v * crowd);
+  const st = s.stations[me], crowd = crowding(s), caps = [31, 62, 80, 75].map(v => v * crowd);
   const ok = s.offers.filter(o => o.min <= (o.group < 0 ? 200 * crowd : caps[o.group])).sort((a, b) => b.pay - a.pay);
   for (const o of ok) {
     if (st.contracts.reduce((n, c) => n + c.left, 0) + o.spots > 12) continue;
