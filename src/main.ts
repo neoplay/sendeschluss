@@ -101,7 +101,7 @@ async function boot(d: { s?: S.State }) {
     const on = !!document.fullscreenElement;
     top.addChild(shade(0.86), text('OPTIONEN', 640, 96, 72, YOU, { title: true, center: true }), button('Zurück (Esc)', 500, 560, 280, () => open('')));
     const row = (i: number, label: string) => top.addChild(bevel(new Graphics(), 340, 210 + i * 104, 600, 92, 0x3a2544, 0x6d4a78, 0x24122f), text(label, 370, 242 + i * 104, 32, PAPER));
-    row(0, 'Vollbild (F)'); top.addChild(button(on ? 'An' : 'Aus', 760, 234, 150, full));
+    row(0, 'Vollbild'); top.addChild(button(on ? 'An (F)' : 'Aus (F)', 760, 234, 150, full));
     (['musik', 'toene'] as const).forEach((k, i) => {
       const y = 314 + i * 104, v = sound.level[k], set = (by: number) => { sound.change(k, by); drawTop(); }, bars = new Graphics(); row(i + 1, k === 'musik' ? 'Musik' : 'Töne');
       for (let n = 0; n < 5; n++) bars.rect(664 + n * 34, y + 60 - (14 + n * 7), 26, 14 + n * 7).fill(n < v ? YOU : 0x54305a);
@@ -146,22 +146,24 @@ async function boot(d: { s?: S.State }) {
   /** Schaltet einen Gegner an oder ab; mindestens einer bleibt dabei. */
   function toggle(i: number) { const next = rivals.includes(i) ? rivals.filter(r => r !== i) : [...rivals, i].sort(); hint = next.length ? '' : 'Mindestens ein Gegner muss mitspielen.'; if (next.length) rivals = next; drawTop(); }
   /** Auswahl vor dem Spiel: Gegner und Schwierigkeit */
+  function endTyping() { if (typing === 'name' && !name.trim()) name = 'Kanal Kurbel'; if (typing === 'code' && !code) code = String(newCode()); typing = ''; }
   function setup() {
-    top.addChild(shade(0.78), text('NEUES SPIEL', 150, 10, 50, YOU, { title: true }), text(hint || 'Gegen wen trittst du an?', 640, 72, 30, hint ? 0xffb3a8 : PAPER, { center: true }));
-    const card = (x: number, y: number, w: number, h: number, on: boolean, fn: () => void) => { const c = new Container(); c.position.set(x, y); c.addChild(bevel(new Graphics(), 0, 0, w, h, on ? 0x7b3f6b : 0x3a2544, on ? YOU : 0x6d4a78, on ? YOU : 0x24122f, on ? 5 : 3)); hot(c, fn); top.addChild(c); return c; };
+    const back = shade(0.78); back.on('pointerdown', () => { if (typing) { endTyping(); drawTop(); } }); // Klick daneben beendet die Eingabe
+    top.addChild(back, text('NEUES SPIEL', 150, 10, 50, YOU, { title: true }), text(hint || 'Gegen wen trittst du an?', 640, 72, 30, hint ? 0xffb3a8 : PAPER, { center: true }));
+    const card = (x: number, y: number, w: number, h: number, on: boolean, fn: () => void) => { const c = new Container(); c.position.set(x, y); c.addChild(bevel(new Graphics(), 0, 0, w, h, on ? 0x7b3f6b : 0x3a2544, on ? YOU : 0x6d4a78, on ? YOU : 0x24122f, on ? 5 : 3)); hot(c, () => { endTyping(); fn(); }); top.addChild(c); return c; };
     S.RIVALS.forEach((r, i) => {
       const on = rivals.includes(i), c = card(150 + i * 500, 106, 480, 168, on, () => toggle(i)), f = new Sprite(tex(150, 100, q => bust(q, CAST[r.who], 0))); f.scale.set(1.35); f.position.set(16, 16); if (!on) { f.tint = 0x77667f; }
       const g2 = new Graphics().rect(16, 16, 202, 135).fill(on ? (i ? 0x5c1f4d : 0x1d5f6e) : 0x24122f).rect(234, 114, 230, 38).fill(INK).rect(240, 119, 28, 28).fill(PAPER); if (on) g2.rect(244, 131, 6, 6).rect(248, 136, 6, 6).rect(253, 130, 6, 6).rect(258, 124, 6, 6).fill(0x3d7148);
       c.addChild(g2, f, text(r.name, 236, 14, 32, on ? COLORS[i + 1] : 0x9a7fa3, { title: true }), text(r.text, 236, 56, 23, on ? PAPER : 0x9a7fa3, { w: 230 }), text(on ? 'Spielt mit' : 'Spielt nicht mit', 280, 120, 26, on ? 0x9be08f : 0x9a7fa3));
     });
-    const nameBox = new Container(); nameBox.position.set(650, 12); nameBox.addChild(new Graphics().rect(0, 0, 480, 50).fill(typing === 'name' ? YOU : INK).rect(4, 4, 472, 42).fill(0x10201c), text('Dein Sender', 14, 12, 24, 0xc9a6c4), text(name + (typing === 'name' ? '_' : ''), 150, 8, 30, YOU)); hot(nameBox, () => { typing = typing === 'name' ? '' : 'name'; if (!typing && !name.trim()) name = 'Kanal Kurbel'; drawTop(); }); top.addChild(nameBox);
+    const nameBox = new Container(); nameBox.position.set(650, 12); nameBox.addChild(new Graphics().rect(0, 0, 480, 50).fill(typing === 'name' ? YOU : INK).rect(4, 4, 472, 42).fill(0x10201c), text('Dein Sender', 14, 12, 24, 0xc9a6c4), text(name + (typing === 'name' ? '_' : ''), 150, 8, 30, YOU)); hot(nameBox, () => { const was = typing; endTyping(); if (was !== 'name') typing = 'name'; drawTop(); }); top.addChild(nameBox);
     top.addChild(text('Wie schwer soll es werden?', 640, 284, 30, PAPER, { center: true }));
     S.LEVELS.forEach((l, i) => { const c = card(150 + i * 330, 318, 320, 146, level === i, () => { level = i; drawTop(); }); c.addChild(text(l.name, 160, 10, 32, PAPER, { title: true, center: true }), text(l.text, 160, 50, 23, 0xe3c5d6, { center: true, w: 292 }), text(`Startgeld ${S.euro(l.cash)}`, 160, 94, 23, 0x9be08f, { center: true }), text(`Sendekosten ${S.euro(l.cost)} am Tag`, 160, 114, 21, 0xffb3a8, { center: true })); });
     top.addChild(text('Wie lange willst du spielen?', 640, 474, 30, PAPER, { center: true }));
     S.DURATIONS.forEach((d, i) => { const c = card(150 + i * 330, 508, 320, 76, days === d, () => { days = d; drawTop(); }); c.addChild(text(d ? `${d} Tage` : 'Endlos', 160, 8, 28, PAPER, { title: true, center: true }), text(['Eine schnelle Partie', 'Für große Pläne', 'Bis zur Pleite'][i], 160, 42, 23, 0xe3c5d6, { center: true })); });
-    const field = new Container(); field.position.set(370, 612); field.addChild(new Graphics().rect(0, 0, 290, 52).fill(typing === 'code' ? YOU : INK).rect(4, 4, 282, 44).fill(0x10201c), text('Startcode', 14, 12, 24, 0xc9a6c4), text(code + (typing === 'code' ? '_' : ''), 130, 9, 30, 0x9be08f)); hot(field, () => { typing = typing === 'code' ? '' : 'code'; if (typing) code = ''; else if (!code) code = String(newCode()); drawTop(); });
+    const field = new Container(); field.position.set(370, 612); field.addChild(new Graphics().rect(0, 0, 290, 52).fill(typing === 'code' ? YOU : INK).rect(4, 4, 282, 44).fill(0x10201c), text('Startcode', 14, 12, 24, 0xc9a6c4), text(code + (typing === 'code' ? '_' : ''), 130, 9, 30, 0x9be08f)); hot(field, () => { const was = typing; endTyping(); if (was !== 'code') { typing = 'code'; code = ''; } drawTop(); });
     top.addChild(field, button('Würfeln', 670, 612, 140, () => { code = String(newCode()); typing = ''; drawTop(); }, true, 52));
-    top.addChild(button('Zurück', 150, 612, 200, () => { page = 'start'; drawTop(); }, true, 52), button('Auf Sendung!', 830, 612, 300, () => begin(fresh(level, rivals, Number(code) || newCode(), days, name.trim() || 'Kanal Kurbel')), true, 52), text(typing === 'name' ? 'Namen eintippen    Rücktaste: löschen    Enter: Auf Sendung!' : typing ? 'Ziffern: Startcode eintippen    Rücktaste: löschen    Enter: Auf Sendung!' : 'Pfeil links/rechts: Schwierigkeit    Enter: Auf Sendung!    Gleicher Startcode, gleiche Filme', 640, 682, 22, 0xe3c5d6, { center: true }));
+    top.addChild(button('Zurück', 150, 612, 200, () => { page = 'start'; drawTop(); }, true, 52), button('Auf Sendung!', 830, 612, 300, () => begin(fresh(level, rivals, Number(code) || newCode(), days, name.trim() || 'Kanal Kurbel')), true, 52));
   }
   function paper(s: S.State, me: S.Station) { // Tagesabschluss als Zeitung
     const l = me.dayLog, a = S.worth(me), foes = s.stations.slice(1), lead = foes.reduce((p, q) => (S.worth(q) > S.worth(p) ? q : p)), b = S.worth(lead), over = s.phase === 'over', av = (q: number) => Math.round(s.curve.reduce((n, h) => n + h[q], 0) / Math.max(1, s.curve.length));
@@ -193,18 +195,16 @@ async function boot(d: { s?: S.State }) {
   addEventListener('keydown', e => {
     // Nur Tasten, die das Spiel auch anzeigt: Pfeile, Enter, 0 bis 4, Esc und F
     if (/^Arrow/.test(e.code)) e.preventDefault(); if (e.repeat) return; down.add(e.code); const key = e.key.toLowerCase();
-    if (mode === 'titel' && page === 'wahl' && typing === 'name' && key !== 'enter') { // Sendername: Buchstaben gehören dem Feld
+    if (mode === 'titel' && page === 'wahl' && typing === 'name') { // Sendername: Buchstaben gehören dem Feld
       if (key === 'backspace') name = name.slice(0, -1); else if (/^[\p{L}\p{N} .!&-]$/u.test(e.key) && name.length < 14) name += e.key; else return; e.preventDefault(); drawTop(); return;
     }
     if (key === 'f') { full(); return; }
     if (sheet) { if (key === 'escape') escape(); return; }
     if (mode === 'titel') {
       if (page !== 'wahl') return;
-      if (key === 'enter') { begin(fresh(level, rivals, Number(code) || newCode(), days, name.trim() || 'Kanal Kurbel')); return; }
       if (typing === 'code' && /^[0-9]$/.test(key)) { if (code.length < 6) code += key; drawTop(); return; }
       if (typing === 'code' && key === 'backspace') { code = code.slice(0, -1); drawTop(); return; }
-      hint = ''; if (key === 'arrowleft') level = Math.max(0, level - 1); else if (key === 'arrowright') level = Math.min(2, level + 1); else return;
-      drawTop(); return;
+      return;
     }
     if (key === 'escape') { escape(); return; }
     if (mode === 'pause' || g.s.phase !== 'run' || until) return;

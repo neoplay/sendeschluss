@@ -23,8 +23,10 @@ export function hot(n: Container, fn: (e: FederatedPointerEvent) => void) {
   n.on('pointerdown', e => { if (e.button === 0) { sound.play('klick'); fn(e); } }); return n;
 }
 export function button(label: string, x: number, y: number, w: number, fn: () => void, on = true, h = 44): Container {
+  const [, name, key] = /^(.*?)(?: \((Esc|F)\))?$/.exec(label)!; // Tastenkürzel in Klammern: klein und rechtsbündig
   const n = new Container(); n.label = 'knopf'; n.position.set(x, y);
-  n.addChild(bevel(new Graphics(), 0, 0, w, h, on ? 0xffd23f : 0x8d7c92, on ? 0xfff0a0 : 0xa897ac, on ? 0xb87a14 : 0x66566c), text(label, w / 2, h / 2 - 16, 27, INK, { center: true }));
+  n.addChild(bevel(new Graphics(), 0, 0, w, h, on ? 0xffd23f : 0x8d7c92, on ? 0xfff0a0 : 0xa897ac, on ? 0xb87a14 : 0x66566c), text(name, w / 2, h / 2 - 16, 27, INK, { center: true }));
+  if (key) n.addChild(text(key, w - 12, h / 2 - 10, 19, on ? 0x7a4f0c : INK, { right: true }));
   if (on) hot(n, e => { e.stopPropagation(); fn(); }); return n;
 }
 export function bubble(s: string, x: number, y: number, w: number, tail = true): Container {
