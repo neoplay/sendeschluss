@@ -26,7 +26,7 @@ async function boot(d: { s?: S.State }) {
   addEventListener('contextmenu', e => e.preventDefault());
 
   let old = d?.s; if (!old) try { old = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? undefined; } catch { /* leer */ }
-  old = S.upgrade(old) ?? undefined; let saved = old && old.phase !== 'over' ? old : null;
+  old = S.load(old) ?? undefined; let saved = old && old.phase !== 'over' ? old : null;
   let page: 'start' | 'wahl' = 'start', level = saved?.level ?? 1, rivals = saved ? saved.stations.slice(1).map(st => S.slotOf(st) - 1) : [0], hint = '', code = String(newCode()), typing: '' | 'code' | 'name' = '', days = saved?.days ?? 10, name = saved?.stations[0].name ?? 'Kanal Kurbel'; // Auswahl vor Spielbeginn
   let mode: 'titel' | 'spiel' | 'pause' = 'titel', acc = 0, until = 0, moved = false, t = 0;
   const stage = new Container(); const pointerLayer = new Container(); app.stage.addChild(stage, pointerLayer); // der Zeiger liegt über allem, auch über den schwarzen Rändern
@@ -45,7 +45,7 @@ async function boot(d: { s?: S.State }) {
     changed() { listen(); save(); world.sync(g.s); if (rooms.open) rooms.render(); drawHud(); },
     close() { until = 0; rooms.leave(); },
     sleep(m) { until = m; drawTop(); },
-    papers() { issue = (g.s.papers ?? []).length - 1; if (issue >= 0) { sound.play('papier'); open('zeitung'); } },
+    papers() { issue = g.s.papers.length - 1; if (issue >= 0) { sound.play('papier'); open('zeitung'); } },
   };
   const rooms = new Rooms(g), note = new Container(); view.addChild(world.root, note, rooms.root); stage.addChild(view, hud, top);
   world.onRoom = id => { if (!until) rooms.enter(id); };
@@ -183,7 +183,7 @@ async function boot(d: { s?: S.State }) {
   let issue = 0;
   /** Zeitungsarchiv im Büro: blättern durch alle Ausgaben, die Uhr steht dabei */
   function archive() {
-    const all = g.s.papers ?? [], turn = (by: number) => { issue += by; sound.play('papier'); drawTop(); }; paper(all[issue]);
+    const all = g.s.papers, turn = (by: number) => { issue += by; sound.play('papier'); drawTop(); }; paper(all[issue]);
     top.addChild(button('<', 296, 616, 46, () => turn(-1), issue > 0), text(`${issue + 1} von ${all.length}`, 425, 624, 26, INK, { center: true }), button('>', 508, 616, 46, () => turn(1), issue < all.length - 1), button('Weglegen (Esc)', 764, 616, 220, () => open('')));
   }
   /** Nach der letzten Zeitung geht es zur Auswahl für ein neues Spiel */

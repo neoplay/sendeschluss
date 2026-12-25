@@ -339,11 +339,9 @@ export class Rooms {
     const ARROW = ['...#...', '..###..', '.#####.', '#######'], arrow = (x: number, y: number, dir: 'hoch' | 'runter' | 'rechts') => { ARROW.forEach((line, r) => [...line].forEach((on, q) => { if (on !== '#') return; const [a, b] = dir === 'hoch' ? [q, r] : dir === 'runter' ? [q, 3 - r] : [3 - r, q]; g.rect(x + a * 3, y + b * 3, 3, 3); })); g.fill(dir === 'runter' ? 0xff9d93 : G); };
     // Erklärung beim Drüberfahren, die ganze markierte Stelle reagiert
     const tip = (key: string, x: number, y: number, w: number, h: number, title: string, line: string) => this.spots.push({ x, y, w, h, kind: 'p', id: -1, key: 'stadt' + key, make: () => this.facts(title, [line], 0xf1e6cf) });
-    if (c.more >= 0) {
-      tip('mehr', X + c.more * 165, 50, 150, 42, `Viele ${S.GROUPS[c.more].name}`, 'Diese Gruppe ist hier größer als üblich.'); tip('weniger', X + c.less * 165, 50, 150, 42, `Wenige ${S.GROUPS[c.less].name}`, 'Diese Gruppe ist hier kleiner als üblich.');
-      tip('spaet', 390, 346 + c.late * 28, 816, 26, `${S.GROUPS[c.late].name} bleiben länger wach`, `Hier etwa ${c.shift[c.late]} Minuten länger als üblich.`);
-    }
-    if (c.more >= 0) { arrow(X + c.more * 165 + 100, 76, 'hoch'); arrow(X + c.less * 165 + 100, 76, 'runter'); arrow(X - 20, 349 + c.late * 28, 'rechts'); }
+    tip('mehr', X + c.more * 165, 50, 150, 42, `Viele ${S.GROUPS[c.more].name}`, 'Diese Gruppe ist hier größer als üblich.'); tip('weniger', X + c.less * 165, 50, 150, 42, `Wenige ${S.GROUPS[c.less].name}`, 'Diese Gruppe ist hier kleiner als üblich.');
+    tip('spaet', 390, 346 + c.late * 28, 816, 26, `${S.GROUPS[c.late].name} bleiben länger wach`, `Hier etwa ${c.shift[c.late]} Minuten länger als üblich.`);
+    arrow(X + c.more * 165 + 100, 76, 'hoch'); arrow(X + c.less * 165 + 100, 76, 'runter'); arrow(X - 20, 349 + c.late * 28, 'rechts');
     // Fünf Kästchen; Vorlieben der Stadt machen genau ein Kästchen mehr oder weniger aus
     const boxes = (id: S.GenreId, i: number) => { const v = S.GENRES[id].groups[i], mark = c.marks.find(m => m.genre === id && m.group === i), n = v >= 1.1 ? 5 : v >= 0.95 ? 4 : v >= 0.7 ? 3 : v >= 0.4 ? 2 : 1; return Math.max(1, Math.min(5, n + (mark ? (mark.up ? 1 : -1) : 0))); };
     ids.forEach((id, n) => { const y = 94 + n * 27; this.add(text(S.GENRES[id].name, 390, y, 23, PAPER)); g.rect(X - 14, y + 3, 9, 16).fill(num(S.GENRES[id].color)); S.GROUPS.forEach((_, i) => { const pts = boxes(id, i); for (let b = 0; b < 5; b++) g.rect(X + i * 165 + b * 25, y + 6, 21, 11).fill(b < pts ? GROUP_COLOR[i] : 0x24433a); const m = c.marks.find(q => q.genre === id && q.group === i); if (m) { arrow(X + i * 165 + 129, y + 5, m.up ? 'hoch' : 'runter'); tip(id, X + i * 165, y, 152, 25, `${S.GROUPS[i].name} und ${S.MANY[id]}`, m.up ? 'Kommen hier besser an als üblich.' : 'Kommen hier schlechter an als üblich.'); } }); });
@@ -354,12 +352,12 @@ export class Rooms {
   private tab(b: Container, on: boolean) { if (!on) { b.alpha = 0.55; b.on('pointerout', () => { b.alpha = 0.55; }); } return b; }
   private labDay = 0; // 0 zeigt den neuesten Abend
   r_labor() {
-    const s = this.g.s, live = s.curve.length > 0 && s.phase === 'run', nights = [...(s.log ?? []).filter(e => !live || e.day !== s.day), ...(live ? [{ day: s.day, curve: s.curve, shows: s.stations.map(st => S.shownBy(s, st, s.minute)) }] : [])];
+    const s = this.g.s, live = s.curve.length > 0 && s.phase === 'run', nights = [...s.log.filter(e => !live || e.day !== s.day), ...(live ? [{ day: s.day, curve: s.curve, shows: s.stations.map(st => S.shownBy(s, st, s.minute)) }] : [])];
     this.npc('prozent', 524, 324); let at = nights.findIndex(e => e.day === this.labDay); if (at < 0) at = nights.length - 1; const night = nights[at], view = this.sel === -5 ? 'gruppen' : this.sel === -6 ? 'verlauf' : 'abend';
     // Bedienung auf dem Tresen: Abend wählen, Verlauf, Zielgruppen
     const go = (d: number) => { this.labDay = at + d === nights.length - 1 ? 0 : nights[at + d].day; this.sel = -1; this.render(); }, tab = (id: number, say: string) => { if (this.sel === id) return; this.sel = id; this.say(say); this.render(); };
     if (view === 'abend') this.add(button('<', 838, 556, 46, () => go(-1), at > 0), text(!night ? 'Noch kein Abend' : night.day === s.day && live ? 'Heute, live' : night.day === s.day - 1 ? `Gestern, Tag ${night.day}` : `Tag ${night.day}`, 971, 564, 26, INK, { center: true }), button('>', 1058, 556, 46, () => go(1), at >= 0 && at < nights.length - 1));
-    ([['Abend', 400, 110, 'abend', -1, 'Zahlen lügen nie. Fast nie.'], ['Verlauf', 518, 124, 'verlauf', -6, 'Ein Abend ist Zufall, eine Kurve ist Wissenschaft!'], ['Zielgruppen', 650, 160, 'gruppen', -5, s.city ? 'Jede Stadt ist anders! Die Pfeile zeigen, was unser Publikum vom üblichen unterscheidet.' : 'Merken Sie sich: Der beste Film nützt nichts, wenn die Falschen zuschauen!']] as const).forEach(([label, x, w, v, id, say]) => this.add(this.tab(button(label, x, 556, w, () => tab(id, say)), v === view)));
+    ([['Abend', 400, 110, 'abend', -1, 'Zahlen lügen nie. Fast nie.'], ['Verlauf', 518, 124, 'verlauf', -6, 'Ein Abend ist Zufall, eine Kurve ist Wissenschaft!'], ['Zielgruppen', 650, 160, 'gruppen', -5, 'Jede Stadt ist anders! Die Pfeile zeigen, was unser Publikum vom üblichen unterscheidet.']] as const).forEach(([label, x, w, v, id, say]) => this.add(this.tab(button(label, x, 556, w, () => tab(id, say)), v === view)));
     if (view === 'gruppen') this.r_groups(); else if (view === 'verlauf') this.r_trend(); else if (!night) this.add(text('Noch keine Messwerte vorhanden. Gemessen wird ab 18 Uhr.', 390, 230, 26, 0x9be08f)); else { if (live && night.day === s.day) this.r_live(); else this.r_past(night); this.r_curve(night); }
   }
   /** Oberer Teil am laufenden Abend: Bildschirme und Zielgruppen */
@@ -393,7 +391,7 @@ export class Rooms {
   }
   /** Tagesschnitt aller Sender über die ganze Partie */
   private r_trend() {
-    const s = this.g.s, G = 0x9be08f, all = s.trend ?? [], t2 = all.slice(-30), g = new Graphics(); this.add(g, text('Tagesschnitt aller Sender, in Tausend', 390, 54, 28, YOU)); if (!t2.length) { this.add(text('Der Verlauf beginnt nach dem ersten Sendeschluss.', 390, 230, 26, G)); return; }
+    const s = this.g.s, G = 0x9be08f, all = s.trend, t2 = all.slice(-30), g = new Graphics(); this.add(g, text('Tagesschnitt aller Sender, in Tausend', 390, 54, 28, YOU)); if (!t2.length) { this.add(text('Der Verlauf beginnt nach dem ersten Sendeschluss.', 390, 230, 26, G)); return; }
     const top = Math.max(200, ...t2.flatMap(q => q.avg)), n = Math.max(t2.length, 6), step = 780 / n, X = (i: number) => 440 + (i + 0.5) * step, Y = (v: number) => 420 - v / top * 270, col = s.stations.map(st => COLORS[S.slotOf(st)]), cols = Math.max(2, Math.round(step / 11)), w = step / cols, snap = (v: number) => Math.round(v / 2) * 2, wins = all.filter(q => q.avg.every((v, i) => !i || q.avg[0] > v)).length;
     this.add(text(`Du lagst an ${wins} von ${all.length} Abenden vorn`, 1236, 58, 23, PAPER, { right: true })); let lx = 390; s.stations.forEach((st, i) => { g.rect(lx, 98, 14, 14).fill(col[i]); const l = text(st.name, lx + 22, 93, 23, PAPER); this.add(l); lx += l.width + 56; });
     for (const v of [0, 0.5, 1]) { g.rect(430, Y(top * v), 800, 2).fill(0x24433a); this.add(text(String(Math.round(top * v)), 422, Y(top * v) - 9, 19, G, { right: true })); }
@@ -424,7 +422,7 @@ export class Rooms {
     if (board) this.goals(); else this.add(text('Das Sofa sieht bequem aus.', 780, 40, 36, PAPER), text('Ein Nickerchen lässt die Zeit schneller laufen. Das Geschäft geht dabei weiter.', 780, 84, 26, 0xf0c9d0, { w: 440 }));
     const x = board ? 890 : 780, w = board ? 360 : 420;
     this.add(button(board ? 'Tafel schließen' : 'Ziele und Auszeichnungen', x, 160, w, () => { this.sel = board ? -1 : -7; this.render(); }));
-    const n = (s.papers ?? []).length; this.add(button(n ? 'Alte Zeitungen' : 'Noch keine alten Zeitungen', x, 212, w, () => this.g.papers(), n > 0));
+    const n = s.papers.length; this.add(button(n ? 'Alte Zeitungen' : 'Noch keine alten Zeitungen', x, 212, w, () => this.g.papers(), n > 0));
     this.add(button(board ? 'Bis zur vollen Stunde' : 'Bis zur nächsten vollen Stunde', x, 288, w, () => this.g.sleep(next), on), button('Bis Sendebeginn um 18 Uhr', x, 340, w, () => this.g.sleep(1080), on && s.minute < 1080), button('Bis Sendeschluss', x, 392, w, () => this.g.sleep(99999), on));
   }
   /** Tafel mit Tagesziel und Auszeichnungen */

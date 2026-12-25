@@ -17,7 +17,7 @@ export function paperOf(s: S.State): S.Paper {
     avg: s.stations.map((_, i) => av(i + 1)), log: { ...me.dayLog }, cash: me.cash, worth: s.stations.map(S.worth), prize: s.goal.state === 'geschafft' ? s.goal.reward : 0 };
 }
 /** Legt die heutige Ausgabe ins Archiv, die ältesten fallen nach 60 Tagen heraus */
-export function keepPaper(s: S.State) { s.papers = [...(s.papers ?? []).filter(p => p.day !== s.day), paperOf(s)].slice(-60); }
+export function keepPaper(s: S.State) { s.papers = [...s.papers.filter(p => p.day !== s.day), paperOf(s)].slice(-60); }
 
 /** Schlagzeile und Unterzeile des Funkblatts, nie dieselbe wie am Vortag */
 export function headline(s: S.State): { head: string; sub: string } {
@@ -99,7 +99,7 @@ export function rumours(s: S.State): string[] {
     if (r.build) say('bau', `${r.name} lässt gerade bauen: ${S.UPGRADES[r.build].name}. Hab ich vom Elektriker.`, `Bei ${r.name} wird gebohrt. Es geht um: ${S.UPGRADES[r.build].name}.`);
     say('geld', `${r.name} hat ${euro(r.cash)} auf dem Konto, sagt die Putzkolonne.`, `Kontostand bei ${r.name}: ${euro(r.cash)}. Der Zettel lag im Müll.`);
   });
-  const talk = S.cityOf(s).talk; if (talk.length) out.push(talk[(s.day - 1) % talk.length]); // täglich ein Tipp über die Stadt
+  const talk = S.cityOf(s).talk; out.push(talk[(s.day - 1) % talk.length]); // täglich ein Tipp über die Stadt
   const r = S.dice(s, 'klatsch', s.day), pool = [...GOSSIP]; for (let i = 0; i < 5; i++) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]); return out;
 }
 /** Kommentar beim Ansehen eines Films */

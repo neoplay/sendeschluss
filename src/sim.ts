@@ -27,7 +27,7 @@ export interface Airing { fresh: number; ep: number; boost: number }
 export interface Rating { viewers: number; groups: number[]; shares: number[] }
 interface Air { shares: number[]; lead: number[]; base: number[]; at: number; ads: number; jit: number }
 export interface Station {
-  slot?: number;
+  slot: number;
   name: string; cash: number; library: Owned[]; contracts: Contract[]; plan: Record<number, Item[]>;
   clips: number[]; desk: number[]; aired: Record<number, number>; habit: Habit | null;
   up: Record<UpgradeId, number>; build: UpgradeId | null;
@@ -54,17 +54,19 @@ export interface Shown { title: string; what: GenreId | 'news' | 'spot'; at: num
 export interface Evening { day: number; curve: number[][]; shows: Shown[][] }
 export interface State {
   /** Die letzten sieben Abende und der Tagesschnitt aller Sender über die ganze Partie */
-  city?: boolean; log?: Evening[]; trend?: { day: number; avg: number[] }[];
+  log: Evening[]; trend: { day: number; avg: number[] }[];
   /** Kurzbilanz von gestern für die Sprüche im Haus */
   last?: { failed: number; paid: number; win: boolean };
   /** Schlagzeile von heute, damit morgen eine andere kommt */
-  press?: { day: number; head: string; sub: string }; papers?: Paper[];
-  v: 9; diary: Diary[]; pulls: number[][]; days: number; goal: Goal; stats: Stats; awards: AwardId[]; level: number; seed: number; day: number; minute: number; stations: Station[]; market: number[]; offers: Offer[]; signed: number[];
+  press?: { day: number; head: string; sub: string }; papers: Paper[];
+  v: typeof VERSION; diary: Diary[]; pulls: number[][]; days: number; goal: Goal; stats: Stats; awards: AwardId[]; level: number; seed: number; day: number; minute: number; stations: Station[]; market: number[]; offers: Offer[]; signed: number[];
   curve: number[][]; errands: number[]; wire: Report[]; house: House | null; news: string[]; phase: 'run' | 'report' | 'over';
 }
 
 export const GENRES = genresJson as Record<GenreId, Genre>;
 export const GROUPS = groupsJson;
+/** Format des Spielstands: bei jeder Änderung am Aufbau erhöhen, ältere Stände werden nicht geladen */
+export const VERSION = 10;
 export const STEP = 5, OPEN = 18 * 60, LAST_START = 23 * 60 + 55, DAY_START = 12 * 60, SPOT = 5;
 /** Wählbare Spieldauer in Tagen, 0 heißt endlos */
 export const DURATIONS = [10, 30, 0];
@@ -82,7 +84,7 @@ export const RIVALS: { name: string; who: string; fav: GenreId[]; text: string; 
   { name: 'TV Zickzack', who: 'zickzack', fav: ['grusel', 'komoedie', 'abenteuer', 'show'], text: 'Laut und jung: Grusel, Komödien, Shows', titles: ['Der weiße Hering', 'Nacht-Reiher', 'Stromausfall im Büro', 'How I Met Your Vermieter', 'Drei Fragebögen', 'Super Klein Wir', 'Schlag den Staub'] },
 ];
 /** Kennnummer eines Senders: 0 bist du, 1 Tele Tusch, 2 TV Zickzack. Bestimmt Farbe, Turm und Figur, egal wer mitspielt. */
-export const slotOf = (st: Station) => st.slot ?? RIVALS.findIndex(r => r.name === st.name) + 1;
+export const slotOf = (st: Station) => st.slot;
 /** Bei zwei Gegnern kommt jeden Tag ein anderer zuerst, der zweite 25 Minuten später. */
 export const delay = (s: State, r: number) => (s.errands.length > 1 && (s.day + r) % 2 === 0 ? 25 : 0);
 /** Besorgungen der Konkurrenz: Aufbruch und spätester Zeitpunkt im Schnelldurchlauf */
@@ -127,17 +129,15 @@ function blend(hours: number[], m: number): number {
  */
 export interface City { likes: Record<GenreId, number[]>; size: number[]; shift: number[]; marks: { genre: GenreId; group: number; up: boolean }[]; more: number; less: number; late: number; talk: string[] }
 export const MANY: Record<GenreId, string> = { krimi: 'Krimis', komoedie: 'Komödien', abenteuer: 'Abenteuer', doku: 'Dokus', show: 'Shows', kinder: 'Kindersendungen', romanze: 'Romanzen', grusel: 'Gruselfilme' };
-const cities = new Map<string, City>();
-export function cityOf(s: { seed: number; city?: boolean }): City {
-  const key = s.city ? String(s.seed) : ''; let c = cities.get(key); if (c) return c;
+const cities = new Map<number, City>();
+export function cityOf(s: { seed: number }): City {
+  let c = cities.get(s.seed); if (c) return c;
   const ids = Object.keys(GENRES) as GenreId[]; c = { likes: Object.fromEntries(ids.map(id => [id, [...GENRES[id].groups]])) as Record<GenreId, number[]>, size: GROUPS.map(g => g.size), shift: GROUPS.map(() => 0), marks: [], more: -1, less: -1, late: -1, talk: [] };
-  if (s.city) {
-    const r = dice(s, 'stadt'), pairs = shuffled(ids.length * 4, r).map(n => ({ genre: ids[Math.floor(n / 4)], group: n % 4 })).filter(p => GENRES[p.genre].groups[p.group] >= 0.4), used = new Set<string>();
-    for (const p of pairs) { if (c.marks.length === 6) break; if (used.has(p.genre)) continue; used.add(p.genre); const up = c.marks.length % 2 === 0; c.marks.push({ ...p, up }); c.likes[p.genre][p.group] *= up ? 1.15 : 0.85; c.talk.push(up ? `Die Gruppe ${GROUPS[p.group].name} hat eine Schwäche für ${MANY[p.genre]}.` : `Bei der Gruppe ${GROUPS[p.group].name} ziehen ${MANY[p.genre]} nicht so recht.`); }
-    const [a, b, l] = shuffled(4, r); c.more = a; c.less = b; c.size[a] *= 1.12; c.size[b] *= 0.88; const total = GROUPS.reduce((n, g) => n + g.size, 0) / c.size.reduce((n, v) => n + v, 0); c.size = c.size.map(v => v * total);
-    c.late = l || 1; c.shift[c.late] = 20; c.talk.push(`Hier wohnen ziemlich viele aus der Gruppe ${GROUPS[a].name}.`, `Die Gruppe ${GROUPS[c.late].name} bleibt abends gern länger wach.`);
-  }
-  if (cities.size > 400) cities.clear(); cities.set(key, c); return c;
+  const r = dice(s, 'stadt'), pairs = shuffled(ids.length * 4, r).map(n => ({ genre: ids[Math.floor(n / 4)], group: n % 4 })).filter(p => GENRES[p.genre].groups[p.group] >= 0.4), used = new Set<string>();
+  for (const p of pairs) { if (c.marks.length === 6) break; if (used.has(p.genre)) continue; used.add(p.genre); const up = c.marks.length % 2 === 0; c.marks.push({ ...p, up }); c.likes[p.genre][p.group] *= up ? 1.15 : 0.85; c.talk.push(up ? `Die Gruppe ${GROUPS[p.group].name} hat eine Schwäche für ${MANY[p.genre]}.` : `Bei der Gruppe ${GROUPS[p.group].name} ziehen ${MANY[p.genre]} nicht so recht.`); }
+  const [a, b, l] = shuffled(4, r); c.more = a; c.less = b; c.size[a] *= 1.12; c.size[b] *= 0.88; const total = GROUPS.reduce((n, g) => n + g.size, 0) / c.size.reduce((n, v) => n + v, 0); c.size = c.size.map(v => v * total);
+  c.late = l || 1; c.shift[c.late] = 20; c.talk.push(`Hier wohnen ziemlich viele aus der Gruppe ${GROUPS[a].name}.`, `Die Gruppe ${GROUPS[c.late].name} bleibt abends gern länger wach.`);
+  if (cities.size > 400) cities.clear(); cities.set(s.seed, c); return c;
 }
 /** Wie viele aus einer Zielgruppe (in Tausend) um diese Zeit vor dem Fernseher sitzen könnten */
 export const awake = (s: State, g: number, m: number) => { const c = cityOf(s), t = m - c.shift[g]; return c.size[g] * blend(GROUPS[g].hours, t) * Math.max(0.1, Math.min(1, 1 - (t - 1410) / 150)); };
@@ -504,45 +504,23 @@ export function runErrand(s: State, r: number) { const e = ERRANDS[s.errands[r]+
 
 // ---------- Ablauf ----------
 export function newGame(seed: number, level = 1, rivals: number[] = [0], days = 10, name = 'Kanal Kurbel'): State {
-  const mk = (n: string, cash: number, titles: string[]): Station => ({
-    name: n, cash, library: titles.map(t => ({ id: PROGRAMMES.findIndex(p => p.title === t), ...NEW })), contracts: [], plan: {}, clips: [], desk: [], aired: {}, habit: null, up: { mast: 0, werbung: 0, strom: 0, lager: 0 }, build: null, air: null, now: null, dayLog: emptyLog(),
+  const mk = (slot: number, n: string, cash: number, titles: string[]): Station => ({
+    slot, name: n, cash, library: titles.map(t => ({ id: PROGRAMMES.findIndex(p => p.title === t), ...NEW })), contracts: [], plan: {}, clips: [], desk: [], aired: {}, habit: null, up: { mast: 0, werbung: 0, strom: 0, lager: 0 }, build: null, air: null, now: null, dayLog: emptyLog(),
   });
   const s: State = {
-    city: true, v: 9, diary: [], pulls: [], days, goal: null as unknown as Goal, stats: newStats(), awards: [], level, seed, day: 1, minute: DAY_START, market: [], offers: [], signed: [], curve: [], errands: rivals.map(() => 0), wire: [], house: null, news: [], phase: 'run',
+    v: VERSION, log: [], trend: [], papers: [], diary: [], pulls: [], days, goal: null as unknown as Goal, stats: newStats(), awards: [], level, seed, day: 1, minute: DAY_START, market: [], offers: [], signed: [], curve: [], errands: rivals.map(() => 0), wire: [], house: null, news: [], phase: 'run',
     stations: [
-      mk(name, LEVELS[level].cash, ['Der Pasta-Pate', 'Eine schrecklich nette Hausverwaltung', 'Löwenzahnarzt', 'Stranger Dings', 'Galileoh-weh', 'Deutschland sucht den Superstau', 'Rote Dosen']),
-      ...rivals.map(i => mk(RIVALS[i].name, LEVELS[level].rival, RIVALS[i].titles)),
+      mk(0, name, LEVELS[level].cash, ['Der Pasta-Pate', 'Eine schrecklich nette Hausverwaltung', 'Löwenzahnarzt', 'Stranger Dings', 'Galileoh-weh', 'Deutschland sucht den Superstau', 'Rote Dosen']),
+      ...rivals.map(i => mk(i + 1, RIVALS[i].name, LEVELS[level].rival, RIVALS[i].titles)),
     ],
   };
-  s.stations.forEach((st, i) => { st.slot = i ? rivals[i - 1] + 1 : 0; });
   fillMarket(s); fillOffers(s); fillWire(s); s.goal = makeGoal(s);
   place(s, s.stations[0], 1, 'p', s.stations[0].library[0].id, 1200);
   say(s, 'Willkommen im Sender! Um 18 Uhr geht es auf Sendung.');
   return s;
 }
-/** Ältere Spielstände (volle Stunden) übernehmen: Geld, Archiv und Verträge bleiben, der Plan beginnt leer. */
-const withSeries = (o: any): State => { for (const st of o.stations) for (const q of st.library) { q.ep ??= 0; q.fans ??= 0; q.last ??= 0; } return modern(o); };
-/** Ab Version 6 kommt der Zufall aus dem Startcode; laufende Verträge und das heutige Angebot bleiben. */
-const modern = (o: any): State => { delete o.used; delete o.nextId; return Object.assign(o, { v: 6, seed: Math.abs(o.seed) % 999_999 + 1, signed: [], house: null }) && withUpgrades(o); };
-const withUpgrades = (o: any): State => { for (const st of o.stations) { st.up ??= { mast: 0, werbung: 0, strom: 0, lager: 0 }; st.build ??= null; st.dayLog.built ??= 0; } return withGoals(o); };
-const withGoals = (o: any): State => { for (const st of o.stations) st.dayLog.bonus ??= 0; Object.assign(o, { v: 8, days: 10, stats: newStats(), awards: [] }); o.goal = makeGoal(o); return withDiary(o); };
-const withDiary = (o: any): State => Object.assign(o, { v: 9, diary: [], pulls: [] });
-export function upgrade(o: any): State | null {
-  if (o?.v === 9) return o;
-  if (o?.v === 8) return withDiary(o);
-  if (o?.v === 7) return withGoals(o);
-  if (o?.v === 6) return withUpgrades(o);
-  if (o?.v === 5) return modern(o);
-  if (o?.v === 1) {
-    for (const st of o.stations) { st.plan = {}; st.air = null; st.now = null; delete st.lead; }
-    delete o.history; o = { ...o, v: 2, curve: [], errand: 0, minute: o.phase === 'run' ? DAY_START : o.minute };
-  }
-  if (o?.v === 2) { const { errand, ...rest } = o; o = { ...rest, v: 3, level: 1, errands: [errand] }; }
-  if (o?.v === 4) return withSeries(o);
-  if (o?.v !== 3) return null;
-  for (const st of o.stations) Object.assign(st, { clips: [], desk: [], aired: {}, habit: null });
-  Object.assign(o, { v: 4, wire: [] }); fillWire(o); return withSeries(o);
-}
+/** Nur Spielstände im aktuellen Format laden */
+export const load = (o: any): State | null => (o?.v === VERSION ? o : null);
 /** Alles, was im 5-Minuten-Takt m passiert: erst endet der vorige Takt, dann beginnt der neue. */
 function onAir(s: State, m: number) {
   s.stations.forEach((st, i) => {
@@ -575,8 +553,8 @@ const onAirAfter = (s: State, i: number, m: number) => planOf(s.stations[i], s.d
 /** Was ein Sender bis Minute m gezeigt hat; Künftiges bleibt geheim. */
 export const shownBy = (s: State, st: Station, m: number): Shown[] => planOf(st, s.day).filter(x => x.at <= m && x.n).map(x => ({ title: x.k === 'w' ? x.brand ?? st.contracts.find(c => c.id === x.id)?.brand ?? 'Werbung' : titleOf(st, x), what: x.k === 'w' ? 'spot' : x.k === 'n' ? 'news' : PROGRAMMES[x.id].genre, at: x.at, end: endOf(x), v: Math.round(average(x)) }));
 function archive(s: State) {
-  s.log = [...(s.log ?? []), { day: s.day, curve: s.curve, shows: s.stations.map(st => shownBy(s, st, Infinity)) }].slice(-7);
-  s.trend = [...(s.trend ?? []), { day: s.day, avg: s.stations.map((_, i) => Math.round(mean(s, i))) }];
+  s.log = [...s.log, { day: s.day, curve: s.curve, shows: s.stations.map(st => shownBy(s, st, Infinity)) }].slice(-7);
+  s.trend = [...s.trend, { day: s.day, avg: s.stations.map((_, i) => Math.round(mean(s, i))) }];
 }
 function endDay(s: State) {
   s.stations.forEach((st, i) => {
