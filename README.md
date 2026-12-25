@@ -40,6 +40,8 @@ Im Spiel steht sie hinter dem Fragezeichen auf dem Titelbild und in der Pause.
 | `src/sound.ts` | Musik und Geräusche, im Spiel erzeugt, ohne Tondateien |
 | `src/data/*.json` | Filme und Serien, Genres, Zielgruppen, Werbekunden, Meldungen |
 
+Jeder Startcode hat auch seine eigene Stadt mit leicht anderen Vorlieben (`cityOf`).
+
 Aller Zufall kommt aus dem Startcode (`dice` in `src/sim.ts`): gleicher Code, gleiches Angebot.
 
 ## Prüfen

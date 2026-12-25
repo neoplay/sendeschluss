@@ -65,7 +65,7 @@ export function greeting(s: S.State, room: string): string {
     add(S.newsUsed(s, me) === S.NEWS_LEN, 'Randvoll! So gefällt mir das.'); add(s.minute > 1140, 'Um diese Zeit noch Neues? Immer her damit!'); add(S.ticker(s).some(r => r.power > 85), 'Da ist ein Knaller im Ticker! Siehst du ihn?');
     add(s.day > 1, 'Schnell, der Ticker tickt!', 'Keine Zeit für Hallo. Hallo!', 'Alte Meldungen sind wie altes Brot. Greif zu den frischen.', 'Ich habe drei Telefone und nur zwei Ohren.');
   } else if (room === 'labor') {
-    const on = !!me.now; add(on, 'Die Messgeräte glühen! Sehen Sie selbst.', 'Pst, ich zähle! 211, 212, 213 ...'); add(!on && s.day === 1, 'Prozent mein Name, Doktor Prozent. Hier wird gezählt, wer zuschaut.');
+    const on = !!me.now; add(on, 'Die Messgeräte glühen! Sehen Sie selbst.', 'Pst, ich zähle! 211, 212, 213 ...'); add(!on && s.day === 1, 'Prozent mein Name, Doktor Prozent! Kennen Sie das Publikum dieser Stadt? Unter „Zielgruppen“.');
     add(!on && y?.win, 'Gestern lagen Sie vorn. Statistisch gesehen erfreulich!'); add(!on && y && !y.win, 'Gestern war kein guter Tag. Sagen die Zahlen, nicht ich.'); add(!on && s.day > 1, 'Ab 18 Uhr wird gemessen. Bis dahin poliere ich Nullen.', 'Neun von zehn Zuschauern sind Zuschauer.', 'Kennen Sie schon mein Merkblatt?');
   } else if (room === 'kantine') out.push('Eintopf ist aus. Gerüchte hab ich noch.', 'Setz dich! Der Pudding wackelt vor Neuigkeiten.', 'Ich koche nur, ich lausche nie. Fast nie.', 'Heute frisch: Kartoffelsalat und Klatsch.', 'Wer hier isst, erfährt mehr als in den Nachrichten.');
   else if (room === 'foyer') { add(s.day === 1, 'Guten Tag! Neu hier? Am Anschlag steht, wie der Hase läuft.'); add(y?.win, 'Meine Schwester hat gestern Sie geschaut!'); add(y && !y.win, 'Kopf hoch! Der Hausmeister schaut noch zu.'); add(s.day > 1, 'Füße abtreten, bitte!', 'Post war da. Nur Rechnungen.', 'Der Aufzug hat heute gute Laune.', 'Schlüssel Nummer drei fehlt schon wieder.'); }
@@ -90,6 +90,7 @@ export function rumours(s: S.State): string[] {
     if (r.build) say('bau', `${r.name} lässt gerade bauen: ${S.UPGRADES[r.build].name}. Hab ich vom Elektriker.`, `Bei ${r.name} wird gebohrt. Es geht um: ${S.UPGRADES[r.build].name}.`);
     say('geld', `${r.name} hat ${euro(r.cash)} auf dem Konto, sagt die Putzkolonne.`, `Kontostand bei ${r.name}: ${euro(r.cash)}. Der Zettel lag im Müll.`);
   });
+  const talk = S.cityOf(s).talk; if (talk.length) out.push(talk[(s.day - 1) % talk.length]); // täglich ein Tipp über die Stadt
   const r = S.dice(s, 'klatsch', s.day), pool = [...GOSSIP]; for (let i = 0; i < 5; i++) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]); return out;
 }
 /** Kommentar beim Ansehen eines Films */

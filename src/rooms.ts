@@ -114,7 +114,7 @@ export class Rooms {
     if (all.includes(this.sel)) {
       const p = S.PROGRAMMES[this.sel]; this.add(bevel(new Graphics(), 420, 516, 680, 110, 0xfff4e6, 0xffffff, 0xb8a898), text(p.title, 440, 528, 32, INK, { max: 385 }), text(this.info(p.id, sell ? own(p.id)?.fresh : undefined), 440, 562, 21, 0x59324f),
         button(sell ? 'Weg damit' : 'Kaufen', 940, 570, 140, () => { const e = sell ? S.sell(s, st, p.id) : S.buy(s, st, p.id); if (!e) this.sel = -1; this.act(e, sell ? 'Abgemacht, das Geld ist auf deinem Konto.' : 'Gute Wahl! Liegt schon im Programmbüro.', 'kasse'); }, sell || st.cash >= p.price));
-      this.crowd(440, 590, S.GENRES[p.genre].groups.map(q => q / 1.7), 66); const seen = own(p.id)?.seen; this.add(text(!sell ? `Beste Zeit: ${this.best(p.genre)}` : seen ? `Tag ${seen.day}: ${k(seen.viewers)}` : 'noch nie gezeigt', 1082, 532, 24, INK, { right: true }));
+      this.crowd(440, 590, S.cityOf(s).likes[p.genre].map(q => q / 1.7), 66); const seen = own(p.id)?.seen; this.add(text(!sell ? `Beste Startzeit: ${S.clock(S.bestStart(s, p.id))}` : seen ? `Tag ${seen.day}: ${k(seen.viewers)}` : 'noch nie gezeigt', 1082, 532, 24, INK, { right: true }));
     } else this.add(text(sell ? 'Klick auf eine deiner Kassetten, um sie zu verkaufen.' : 'Klick auf eine Hülle, um sie dir anzusehen.', 440, 552, 28, PAPER));
   }
   /** Nachrichtenredaktion: links der Ticker, unten die 15 Sendeminuten von „Nachrichten“ */
@@ -144,7 +144,6 @@ export class Rooms {
     const p = S.PROGRAMMES[id], tall = h > 40; n.addChild(bevel(new Graphics(), 0, 0, w, h, num(S.GENRES[p.genre].color), on ? 0xffffff : 0xfff0d8, on ? 0xffffff : 0x59324f, 3).rect(w - 66, 10, 52, 6).fill(INK).rect(w - 66, 10, 52 * p.quality / 100, 6).fill(PAPER).rect(w - 66, h - 15, 52, 6).fill(INK).rect(w - 66, h - 15, 52 * fresh, 6).fill(0x7cc576));
     n.addChild(text(p.title, 10, tall ? 3 : 4, 23, INK, { max: tall ? w - 90 : p.eps > 1 ? w - 268 : w - 156 })); if (!tall) n.addChild(text(`${p.eps > 1 ? `Folge ${(this.g.s.stations[0].library.find(o => o.id === id)?.ep ?? 0) + 1}/${p.eps}  ` : ''}${p.len} Min`, w - 76, 4, 22, INK, { right: true })); if (tall) n.addChild(text(`${S.GENRES[p.genre].name}, ${p.len} Minuten`, 10, 23, 20, INK));
   }
-  private best(g: S.GenreId) { const h = S.GENRES[g].hours, i = h.indexOf(Math.max(...h)); return `${18 + i} bis ${(19 + i) % 24} Uhr`; }
   private offer(o: S.Offer): string { return `ab ${k(o.min)} ${o.group < 0 ? 'Zuschauer' : S.GROUPS[o.group].name}`; }
   r_werbung() {
     const s = this.g.s, st = s.stations[0]; this.npc('dita', 452, 288);
@@ -189,7 +188,7 @@ export class Rooms {
     [['Heute', 268, 160], ['Morgen', 436, 172], ['Übermorgen', 616, 214]].forEach(([label, x, w], d) => { if (s.day + d > S.lastDay(s)) return; const on = d === this.day, b = button(`${label}, Tag ${s.day + d}`, x as number, 28, w as number, () => { this.day = d; this.pick = null; this.said = ''; this.render(); }, true, 38); if (!on) { b.alpha = 0.55; b.on('pointerout', () => { b.alpha = 0.55; }); } this.add(b); });
     for (let c = 0; c < 12; c += 3) this.add(text(':' + String(c * 5).padStart(2, '0'), PX + c * CELL + 2, 74, 22, 0xc9a6c4));
     const past = day === s.day ? s.minute : 0;
-    for (let row = 0; row < 6; row++) { this.add(text(String(18 + row), 58, PY + row * PH + 1, 32, PAPER, { center: true, title: true })); S.GROUPS.forEach((q, i) => { const v = S.awake(i, S.OPEN + row * 60 + 30) / q.size; g.rect(33 + i * 13, PY + row * PH + 40, 11, 26).fill(0x1c0d26).rect(33 + i * 13, PY + row * PH + 66 - v * 26, 11, v * 26).fill(GROUP_COLOR[i]); }); for (let c = 0; c < 12; c++) g.rect(PX + c * CELL, PY + row * PH, CELL - 1, PH - 6).fill(S.OPEN + row * 60 + c * 5 <= past ? 0x35203d : c % 3 ? 0x4a2a52 : 0x5b3562); }
+    for (let row = 0; row < 6; row++) { this.add(text(String(18 + row), 58, PY + row * PH + 1, 32, PAPER, { center: true, title: true })); S.GROUPS.forEach((q, i) => { const v = S.awake(s, i, S.OPEN + row * 60 + 30) / S.cityOf(s).size[i]; g.rect(33 + i * 13, PY + row * PH + 40, 11, 26).fill(0x1c0d26).rect(33 + i * 13, PY + row * PH + 66 - v * 26, 11, v * 26).fill(GROUP_COLOR[i]); }); for (let c = 0; c < 12; c++) g.rect(PX + c * CELL, PY + row * PH, CELL - 1, PH - 6).fill(S.OPEN + row * 60 + c * 5 <= past ? 0x35203d : c % 3 ? 0x4a2a52 : 0x5b3562); }
     this.add(g);
     for (const x of plan) {
       const lock = S.locked(s, day, x), len = S.dur(x), sp = this.spans(x.at, len), on = this.pick?.day === day && this.pick.at === x.at, r = f.get(x), n = new Container();
@@ -249,9 +248,9 @@ export class Rooms {
     let y = 114; const bar = (label: string, v: number, shown: string, col: number) => { add(label, 16, y, 21, SOFT); g.rect(124, y + 5, 196, 12).fill(INK).rect(126, y + 7, 192 * Math.max(0, Math.min(1, v)), 8).fill(col); add(shown, W - 16, y, 21, INK, { right: true }); y += 23; };
     bar('Qualität', p.quality / 100, String(p.quality), PAPER); bar('Aktualität', own.fresh, `${Math.round(own.fresh * 100)} %`, 0x7cc576); if (series) bar('Fans', own.fans, `${Math.round(own.fans * 100)} %`, 0xe0518a);
     // Wer mag es?
-    y += 6; g.rect(14, y - 2, W - 28, 1).fill(0xb8a898); y += 5; gen.groups.forEach((v, i) => { const x = 16 + i * 94; node.addChild(this.who(i, x, y, 1.7)); g.rect(x + 29, y + 7, 54, 11).fill(INK).rect(x + 31, y + 9, 50 * Math.min(1, v / 1.7), 7).fill(GROUP_COLOR[i]); }); y += 31;
+    y += 6; g.rect(14, y - 2, W - 28, 1).fill(0xb8a898); y += 5; S.cityOf(this.g.s).likes[p.genre].forEach((v, i) => { const x = 16 + i * 94; node.addChild(this.who(i, x, y, 1.7)); g.rect(x + 29, y + 7, 54, 11).fill(INK).rect(x + 31, y + 9, 50 * Math.min(1, v / 1.7), 7).fill(GROUP_COLOR[i]); }); y += 31;
     add(own.seen ? `Zuletzt: Tag ${own.seen.day}, ${S.clock(own.seen.at)}` : 'Bei dir noch nicht gelaufen', 16, y); if (own.seen) add(k(own.seen.viewers), W - 16, y, 21, INK, { right: true }); y += 22;
-    add(`Beste Zeit: ${this.best(p.genre)}`, 16, y, 21, SOFT); add(`Wert ${S.euro(S.resale(own))}`, W - 16, y, 21, SOFT, { right: true });
+    add(`Beste Startzeit: ${S.clock(S.bestStart(this.g.s, id))}`, 16, y, 21, SOFT); add(`Wert ${S.euro(S.resale(own))}`, W - 16, y, 21, SOFT, { right: true });
     bevel(back, 0, 0, W, y + 32, 0xf1e6cf, 0xffffff, 0x8d7c6a, 3); return node;
   }
   /** Kärtchen neben den Mauszeiger setzen, ohne aus dem Bild zu ragen */
@@ -292,10 +291,12 @@ export class Rooms {
   }
   /** Merkblatt: Wer mag was, und wann sitzt er vor dem Fernseher? */
   private r_groups() {
-    const G = 0x9be08f, X = 560, ids = Object.keys(S.GENRES) as S.GenreId[], g = new Graphics(); this.add(g, text('Wer mag was?', 390, 54, 28, YOU), text('Wann schaut wer zu?', 390, 316, 28, YOU));
-    S.GROUPS.forEach((q, i) => { const x = X + i * 165; this.add(this.who(i, x, 54), text(q.name, x + 34, 52, 22, PAPER), text(`${q.size} Tsd.`, x + 34, 68, 19, G)); });
-    ids.forEach((id, n) => { const y = 94 + n * 27; this.add(text(S.GENRES[id].name, 390, y, 23, PAPER)); g.rect(X - 14, y + 3, 9, 16).fill(num(S.GENRES[id].color)); S.GENRES[id].groups.forEach((v, i) => { const pts = v >= 1.1 ? 5 : v >= 0.95 ? 4 : v >= 0.7 ? 3 : v >= 0.4 ? 2 : 1; for (let k2 = 0; k2 < 5; k2++) g.rect(X + i * 165 + k2 * 25, y + 6, 21, 11).fill(k2 < pts ? GROUP_COLOR[i] : 0x24433a); }); });
-    S.GROUPS.forEach((q, i) => { const y = 350 + i * 28; this.add(this.who(i, 390, y - 4, 1.8), text(q.name, 424, y - 3, 23, PAPER)); for (let b = 0; b < 24; b++) { const v = S.awake(i, S.OPEN + b * 15 + 7) / q.size; g.rect(X + b * 27, y, 24, 18).fill(0x1b3029).rect(X + b * 27, y + 18 - v * 18, 24, v * 18).fill(GROUP_COLOR[i]); } });
+    const s = this.g.s, c = S.cityOf(s), G = 0x9be08f, UP = 0x9be08f, DOWN = 0xff9d93, X = 560, ids = Object.keys(S.GENRES) as S.GenreId[], g = new Graphics(); this.add(g, text('Wer mag was?', 390, 54, 28, YOU), text('Wann schaut wer zu?', 390, 316, 28, YOU));
+    // Pfeile markieren, was in dieser Stadt anders ist als üblich
+    const arrow = (x: number, y: number, up: boolean) => g.poly(up ? [x, y + 12, x + 12, y + 12, x + 6, y] : [x, y, x + 12, y, x + 6, y + 12]).fill(up ? UP : DOWN);
+    S.GROUPS.forEach((q, i) => { const x = X + i * 165; this.add(this.who(i, x, 54), text(q.name, x + 34, 52, 22, PAPER), text(`${Math.round(c.size[i])} Tsd.`, x + 34, 68, 19, G)); if (i === c.more || i === c.less) arrow(x + 100, 75, i === c.more); });
+    ids.forEach((id, n) => { const y = 94 + n * 27; this.add(text(S.GENRES[id].name, 390, y, 23, PAPER)); g.rect(X - 14, y + 3, 9, 16).fill(num(S.GENRES[id].color)); c.likes[id].forEach((v, i) => { const x = X + i * 165, w = 124 * Math.min(1, v / 1.7), mark = c.marks.find(m => m.genre === id && m.group === i); g.rect(x, y + 6, 124, 11).fill(0x24433a).rect(x, y + 6, w, 11).fill(GROUP_COLOR[i]); if (mark) arrow(x + 130, y + 5, mark.up); }); });
+    S.GROUPS.forEach((q, i) => { const y = 350 + i * 28; this.add(this.who(i, 390, y - 4, 1.8), text(q.name, 424, y - 3, 23, PAPER)); if (i === c.late) this.add(text('spät', X - 8, y - 1, 20, UP, { right: true })); for (let b = 0; b < 24; b++) { const v = S.awake(s, i, S.OPEN + b * 15 + 7) / c.size[i]; g.rect(X + b * 27, y, 24, 18).fill(0x1b3029).rect(X + b * 27, y + 18 - v * 18, 24, v * 18).fill(GROUP_COLOR[i]); } });
     for (let h = 0; h < 6; h++) this.add(text(`${18 + h} Uhr`, X + h * 108, 460, 19, G));
   }
   private labDay = 0; // 0 zeigt den neuesten Abend
@@ -305,7 +306,7 @@ export class Rooms {
     // Bedienung auf dem Tresen: Abend wählen, Verlauf, Zielgruppen
     const go = (d: number) => { this.labDay = at + d === nights.length - 1 ? 0 : nights[at + d].day; this.sel = -1; this.render(); }, tab = (id: number, say: string) => { this.sel = this.sel === id ? -1 : id; this.say(this.sel === id ? say : 'Zahlen lügen nie. Fast nie.'); this.render(); };
     this.add(button('<', 400, 556, 46, () => go(-1), view === 'abend' && at > 0), text(!night ? 'Noch kein Abend' : night.day === s.day && live ? 'Heute, live' : night.day === s.day - 1 ? `Gestern, Tag ${night.day}` : `Tag ${night.day}`, 553, 564, 26, view === 'abend' ? INK : 0x59324f, { center: true }), button('>', 660, 556, 46, () => go(1), view === 'abend' && at >= 0 && at < nights.length - 1),
-      button(view === 'verlauf' ? 'Zum Abend' : 'Verlauf', 724, 556, 150, () => tab(-6, 'Ein Abend ist Zufall, eine Kurve ist Wissenschaft!')), button(view === 'gruppen' ? 'Zum Abend' : 'Zielgruppen', 886, 556, 170, () => tab(-5, 'Merken Sie sich: Der beste Film nützt nichts, wenn die Falschen zuschauen!')));
+      button(view === 'verlauf' ? 'Zum Abend' : 'Verlauf', 724, 556, 150, () => tab(-6, 'Ein Abend ist Zufall, eine Kurve ist Wissenschaft!')), button(view === 'gruppen' ? 'Zum Abend' : 'Zielgruppen', 886, 556, 170, () => tab(-5, s.city ? 'Jede Stadt ist anders! Die Pfeile zeigen, was unser Publikum vom üblichen unterscheidet.' : 'Merken Sie sich: Der beste Film nützt nichts, wenn die Falschen zuschauen!')));
     if (view === 'gruppen') this.r_groups(); else if (view === 'verlauf') this.r_trend(); else if (!night) this.add(text('Noch keine Messwerte vorhanden. Gemessen wird ab 18 Uhr.', 390, 230, 26, 0x9be08f)); else { if (live && night.day === s.day) this.r_live(); else this.r_past(night); this.r_curve(night); }
   }
   /** Oberer Teil am laufenden Abend: Bildschirme und Zielgruppen */

@@ -52,7 +52,7 @@ export interface Shown { title: string; what: GenreId | 'news' | 'spot'; at: num
 export interface Evening { day: number; curve: number[][]; shows: Shown[][] }
 export interface State {
   /** Die letzten sieben Abende und der Tagesschnitt aller Sender über die ganze Partie */
-  log?: Evening[]; trend?: { day: number; avg: number[] }[];
+  city?: boolean; log?: Evening[]; trend?: { day: number; avg: number[] }[];
   /** Kurzbilanz von gestern für die Sprüche im Haus */
   last?: { failed: number; paid: number; win: boolean };
   /** Schlagzeile von heute, damit morgen eine andere kommt */
@@ -119,12 +119,30 @@ function blend(hours: number[], m: number): number {
   const x = Math.max(0, Math.min(5, (m - OPEN - 30) / 60)), i = Math.min(4, Math.floor(x));
   return hours[i] + (hours[i + 1] - hours[i]) * (x - i);
 }
+/**
+ * Die Stadt einer Partie: Aus dem Startcode entstehen kleine Abweichungen vom üblichen Publikum, höchstens 15 %.
+ * likes: Vorlieben je Genre und Gruppe, size: Größe der Gruppen in Tausend, shift: Minuten, die eine Gruppe später fernsieht.
+ */
+export interface City { likes: Record<GenreId, number[]>; size: number[]; shift: number[]; marks: { genre: GenreId; group: number; up: boolean }[]; more: number; less: number; late: number; talk: string[] }
+const MANY: Record<GenreId, string> = { krimi: 'Krimis', komoedie: 'Komödien', abenteuer: 'Abenteuer', doku: 'Dokus', show: 'Shows', kinder: 'Kindersendungen', romanze: 'Romanzen', grusel: 'Gruselfilme' };
+const cities = new Map<string, City>();
+export function cityOf(s: { seed: number; city?: boolean }): City {
+  const key = s.city ? String(s.seed) : ''; let c = cities.get(key); if (c) return c;
+  const ids = Object.keys(GENRES) as GenreId[]; c = { likes: Object.fromEntries(ids.map(id => [id, [...GENRES[id].groups]])) as Record<GenreId, number[]>, size: GROUPS.map(g => g.size), shift: GROUPS.map(() => 0), marks: [], more: -1, less: -1, late: -1, talk: [] };
+  if (s.city) {
+    const r = dice(s, 'stadt'), pairs = shuffled(ids.length * 4, r).map(n => ({ genre: ids[Math.floor(n / 4)], group: n % 4 })).filter(p => GENRES[p.genre].groups[p.group] >= 0.4), used = new Set<string>();
+    for (const p of pairs) { if (c.marks.length === 6) break; if (used.has(p.genre)) continue; used.add(p.genre); const up = c.marks.length % 2 === 0; c.marks.push({ ...p, up }); c.likes[p.genre][p.group] *= up ? 1.15 : 0.85; c.talk.push(up ? `Die Gruppe ${GROUPS[p.group].name} mag ${MANY[p.genre]} hier lieber als anderswo.` : `Bei der Gruppe ${GROUPS[p.group].name} ziehen ${MANY[p.genre]} hier etwas weniger als anderswo.`); }
+    const [a, b, l] = shuffled(4, r); c.more = a; c.less = b; c.size[a] *= 1.12; c.size[b] *= 0.88; const total = GROUPS.reduce((n, g) => n + g.size, 0) / c.size.reduce((n, v) => n + v, 0); c.size = c.size.map(v => v * total);
+    c.late = l || 1; c.shift[c.late] = 20; c.talk.push(`In dieser Stadt gibt es besonders viele aus der Gruppe ${GROUPS[a].name}.`, `Die Gruppe ${GROUPS[c.late].name} bleibt hier abends länger wach als anderswo.`);
+  }
+  if (cities.size > 400) cities.clear(); cities.set(key, c); return c;
+}
 /** Wie viele aus einer Zielgruppe (in Tausend) um diese Zeit vor dem Fernseher sitzen könnten */
-export const awake = (g: number, m: number) => GROUPS[g].size * blend(GROUPS[g].hours, m) * Math.max(0.1, Math.min(1, 1 - (m - 1410) / 150));
+export const awake = (s: State, g: number, m: number) => { const c = cityOf(s), t = m - c.shift[g]; return c.size[g] * blend(GROUPS[g].hours, t) * Math.max(0.1, Math.min(1, 1 - (t - 1410) / 150)); };
 /** Attraktivität = Qualität × Genre-Passung × Uhrzeit × Aktualität × Vorprogramm */
-export function attraction(prog: number, fresh: number, m: number, group: number, lead: number): number {
+export function attraction(s: State, prog: number, fresh: number, m: number, group: number, lead: number): number {
   const p = PROGRAMMES[prog], g = GENRES[p.genre];
-  return (0.15 + p.quality / 100) * g.groups[group] * blend(g.hours, m) * (0.3 + 0.7 * fresh) * (0.85 + 0.5 * lead);
+  return (0.15 + p.quality / 100) * cityOf(s).likes[p.genre][group] * blend(g.hours, m) * (0.3 + 0.7 * fresh) * (0.85 + 0.5 * lead);
 }
 // ---------- Ziele und Auszeichnungen ----------
 const newStats = (): Stats => ({ peak: [0, 0, 0, 0], full: false, spots: 0, wins: 0, best: 0, season: false, goals: 0 });
@@ -266,10 +284,10 @@ function pull(plan: Item[], air: Air | null, m: number, worth: (x: Item, g: numb
   return { attr: a.base, air: a };
 }
 /** Marktanteil = eigene Attraktivität / (alle Sender + „Fernseher aus“). Zuschauer wechseln träge: Wer früher anfängt, hat sie schon. */
-function settle(air: Air, mine: number[], others: number[][], m: number, reach: number): Rating {
+function settle(s: State, air: Air, mine: number[], others: number[][], m: number, reach: number): Rating {
   const goal = mine.map((x, g) => x ** 1.4 / (x ** 1.4 + others.reduce((n, o) => n + o[g] ** 1.4, 0) + OFF));
   air.shares = air.shares.length ? air.shares.map((x, g) => x + (goal[g] - x) * INERTIA) : goal;
-  const groups = air.shares.map((x, g) => x * awake(g, m) * reach);
+  const groups = air.shares.map((x, g) => x * awake(s, g, m) * reach);
   return { shares: [...air.shares], groups, viewers: groups.reduce((a, b) => a + b, 0) };
 }
 /** Abnutzung je Ausstrahlung: neue Folgen kosten wenig, Einzelfilme und das Staffelende die Hälfte */
@@ -303,11 +321,17 @@ export function forecast(s: State, st: Station, day: number): Map<Item, Rating> 
   const plan = planOf(st, day), out = new Map<Item, Rating>(), fr = new Map(plan.map(x => [x, x.k === 'p' ? airing(s, st, x.id, day, x.at) : null]));
   let air: Air | null = null; const typical = s.stations.slice(1).map(() => GROUPS.map(() => TYPICAL_RIVAL)), end = Math.max(OPEN, ...plan.map(endOf));
   for (let m = OPEN; m < end; m += STEP) {
-    const p = pull(plan, air, m, (x, g, l) => (x.k === 'n' ? newsPull(s, st, day, m, g, l, x) : attraction(x.id, fr.get(x)!.fresh, m, g, l) * fr.get(x)!.boost), () => 1); air = p.air; const r = settle(air, p.attr, typical, m, reachOf(st)), x = itemAt(plan, m);
+    const p = pull(plan, air, m, (x, g, l) => (x.k === 'n' ? newsPull(s, st, day, m, g, l, x) : attraction(s, x.id, fr.get(x)!.fresh, m, g, l) * fr.get(x)!.boost), () => 1); air = p.air; const r = settle(s, air, p.attr, typical, m, reachOf(st)), x = itemAt(plan, m);
     if (!x) continue; const o = out.get(x), w = STEP / dur(x);
     if (o) { o.viewers += r.viewers * w; o.groups = o.groups.map((v, g) => v + r.groups[g] * w); } else out.set(x, { shares: r.shares, viewers: r.viewers * w, groups: r.groups.map(v => v * w) });
   }
   return out;
+}
+/** Startzeit mit den meisten erwarteten Zuschauern: Genre, Länge, Zielgruppen und Publikumsgröße deiner Stadt zusammen */
+export function bestStart(s: State, prog: number): number {
+  const p = PROGRAMMES[prog], rivals = (s.stations.length - 1) * TYPICAL_RIVAL ** 1.4; let best = OPEN, top = -1;
+  for (let at = OPEN; at <= 1410; at += 15) { let v = 0; for (let m = at; m < at + p.len; m += STEP) for (let g = 0; g < 4; g++) { const a = attraction(s, prog, 1, m, g, 0.3) ** 1.4; v += a / (a + rivals + OFF) * awake(s, g, m); } v /= p.len; if (v > top + 0.5) { top = v; best = at; } }
+  return best;
 }
 export const reached = (c: Offer, r: Rating) => (c.group < 0 ? r.viewers : r.groups[c.group]);
 
@@ -417,11 +441,11 @@ function note(s: State) {
 export function reaction(s: State, me: number): Reaction | null {
   const n = LEVELS[s.level].react, last = s.diary.slice(-n), genre = last[0]?.genre;
   if (last.length < n || !genre || last.some(d => d.genre !== genre)) return null;
-  const pull = (g: number) => last.reduce((v, d) => v + [3, 4, 5, 6].reduce((w, i) => w + (d.pulls[i]?.[g] ?? 0), 0) / 4, 0) / n, weak = GROUPS.map((_, g) => awake(g, 1230) / (pull(g) + 0.4));
+  const pull = (g: number) => last.reduce((v, d) => v + [3, 4, 5, 6].reduce((w, i) => w + (d.pulls[i]?.[g] ?? 0), 0) / 4, 0) / n, weak = GROUPS.map((_, g) => awake(s, g, 1230) / (pull(g) + 0.4));
   return { kind: slotOf(s.stations[me]) === 1 ? 'weich' : 'angriff', genre, group: weak.indexOf(Math.max(...weak)), at: Math.min(...last.map(d => d.at)) };
 }
 /** Vorliebe durch die Reaktion, gilt für Einkauf und Hauptsendezeit */
-const taste = (r: Reaction | null, g: GenreId) => (!r ? 1 : r.kind === 'angriff' ? (g === r.genre ? 1.45 : 1) : (g === r.genre ? 0.7 : 0.75 + 0.35 * GENRES[g].groups[r.group]));
+const taste = (s: State, r: Reaction | null, g: GenreId) => (!r ? 1 : r.kind === 'angriff' ? (g === r.genre ? 1.45 : 1) : (g === r.genre ? 0.7 : 0.75 + 0.35 * cityOf(s).likes[g][r.group]));
 /** Erwartete Anziehungskraft deines Senders um diese Zeit, gelernt aus den letzten Abenden */
 function expected(s: State, m: number, g: number): number {
   const seen = s.diary.map(d => d.pulls[Math.min(11, Math.max(0, Math.floor((m - OPEN) / 30)))]?.[g]).filter((v): v is number => v !== undefined), w = LEVELS[s.level].learn * Math.min(1, seen.length / 3);
@@ -431,7 +455,7 @@ function expected(s: State, m: number, g: number): number {
 export function aiWant(s: State, me: number): number | undefined {
   const st = s.stations[me];
   if (st.library.length >= (s.stations.length > 2 ? 11 : 14)) return undefined;
-  const re = me ? reaction(s, me) : null, worth = (id: number) => taste(re, PROGRAMMES[id].genre) * PROGRAMMES[id].quality * (st.library.some(o => PROGRAMMES[o.id].genre === PROGRAMMES[id].genre) ? 0.9 : 1.1) * (RIVALS[slotOf(st) - 1]?.fav.includes(PROGRAMMES[id].genre) ? 1.2 : 1) * (1 + Math.min(12, PROGRAMMES[id].eps - 1) * 0.015);
+  const re = me ? reaction(s, me) : null, worth = (id: number) => taste(s, re, PROGRAMMES[id].genre) * PROGRAMMES[id].quality * (st.library.some(o => PROGRAMMES[o.id].genre === PROGRAMMES[id].genre) ? 0.9 : 1.1) * (RIVALS[slotOf(st) - 1]?.fav.includes(PROGRAMMES[id].genre) ? 1.2 : 1) * (1 + Math.min(12, PROGRAMMES[id].eps - 1) * 0.015);
   return s.market.filter(id => PROGRAMMES[id].price < st.cash - 90_000).sort((a, b) => worth(b) - worth(a))[0];
 }
 export function aiShop(s: State, me: number) {
@@ -457,7 +481,7 @@ export function aiPlan(s: State, me: number, day: number) {
   const st = s.stations[me], { noise, spots } = me ? LEVELS[s.level] : LEVELS[1];
   const re = me ? reaction(s, me) : null, prime = re?.kind === 'angriff' ? Math.max(1140, re.at - 10) : 1185;
   const others = (m: number, g: number) => (me ? expected(s, m, g) ** 1.4 + (s.stations.length - 2) * TYPICAL_RIVAL ** 1.4 : (s.stations.length - 1) * TYPICAL_RIVAL ** 1.4);
-  const value = (o: Owned, m: number, now = airing(s, st, o.id, day, m)) => GROUPS.reduce((n, _, g) => { const a = (attraction(o.id, now.fresh, m + PROGRAMMES[o.id].len / 2, g, 0.3) * now.boost) ** 1.4; return n + a / (a + others(m, g) + OFF) * awake(g, m); }, 0) * (m >= 1140 && m <= 1320 ? taste(re, PROGRAMMES[o.id].genre) : 1);
+  const value = (o: Owned, m: number, now = airing(s, st, o.id, day, m)) => GROUPS.reduce((n, _, g) => { const a = (attraction(s, o.id, now.fresh, m + PROGRAMMES[o.id].len / 2, g, 0.3) * now.boost) ** 1.4; return n + a / (a + others(m, g) + OFF) * awake(s, g, m); }, 0) * (m >= 1140 && m <= 1320 ? taste(s, re, PROGRAMMES[o.id].genre) : 1);
   const stars = [...st.library].sort((a, b) => value(b, 1200) - value(a, 1200)).slice(0, 2).map(o => o.id);
   let m = Math.max(earliest(s, day), ...planOf(st, day).map(endOf)), news = planOf(st, day).some(x => x.k === 'n');
   if (!news && day === s.day) aiNews(s, me, noise);
@@ -480,7 +504,7 @@ export function newGame(seed: number, level = 1, rivals: number[] = [0], days = 
     name: n, cash, library: titles.map(t => ({ id: PROGRAMMES.findIndex(p => p.title === t), ...NEW })), contracts: [], plan: {}, clips: [], desk: [], aired: {}, habit: null, up: { mast: 0, werbung: 0, strom: 0, lager: 0 }, build: null, air: null, now: null, dayLog: emptyLog(),
   });
   const s: State = {
-    v: 9, diary: [], pulls: [], days, goal: null as unknown as Goal, stats: newStats(), awards: [], level, seed, day: 1, minute: DAY_START, market: [], offers: [], signed: [], curve: [], errands: rivals.map(() => 0), wire: [], house: null, news: [], phase: 'run',
+    city: true, v: 9, diary: [], pulls: [], days, goal: null as unknown as Goal, stats: newStats(), awards: [], level, seed, day: 1, minute: DAY_START, market: [], offers: [], signed: [], curve: [], errands: rivals.map(() => 0), wire: [], house: null, news: [], phase: 'run',
     stations: [
       mk(name, LEVELS[level].cash, ['Der Pasta-Pate', 'Eine schrecklich nette Hausverwaltung', 'Löwenzahnarzt', 'Stranger Dings', 'Galileoh-weh', 'Deutschland sucht den Superstau', 'Rote Dosen']),
       ...rivals.map(i => mk(RIVALS[i].name, LEVELS[level].rival, RIVALS[i].titles)),
@@ -534,10 +558,10 @@ function onAir(s: State, m: number) {
     }
   });
   const live = s.stations.map(st => { const x = itemAt(planOf(st, s.day), m); if (x?.k !== 'p') return null; const a = airing(s, st, x.id, s.day, x.at); x.ep = a.ep; return a; });
-  const on = s.stations.map((st, i) => pull(planOf(st, s.day), st.air, m, (x, g, l) => (x.k === 'n' ? newsPull(s, st, s.day, m, g, l, x) : attraction(x.id, live[i]!.fresh, m, g, l) * live[i]!.boost), () => 0.94 + dice(s, 'sendung', slotOf(st), s.day, m, itemAt(planOf(st, s.day), m)?.id ?? 0)() * 0.12));
+  const on = s.stations.map((st, i) => pull(planOf(st, s.day), st.air, m, (x, g, l) => (x.k === 'n' ? newsPull(s, st, s.day, m, g, l, x) : attraction(s, x.id, live[i]!.fresh, m, g, l) * live[i]!.boost), () => 0.94 + dice(s, 'sendung', slotOf(st), s.day, m, itemAt(planOf(st, s.day), m)?.id ?? 0)() * 0.12));
   if ((m - OPEN) % 30 === 0 && m < 1440) s.pulls.push(on[0].attr.map(v => Math.round(v * 1000) / 1000));
   s.stations.forEach((st, i) => {
-    st.air = on[i].air; st.now = settle(st.air, on[i].attr, on.filter((_, j) => j !== i).map(o => o.attr), m, reachOf(st));
+    st.air = on[i].air; st.now = settle(s, st.air, on[i].attr, on.filter((_, j) => j !== i).map(o => o.attr), m, reachOf(st));
     const x = itemAt(planOf(st, s.day), m); if (x) { x.sum = (x.sum ?? 0) + st.now.viewers; x.n = (x.n ?? 0) + 1; }
   });
   s.stations[0].now!.groups.forEach((v, g) => { s.stats.peak[g] = Math.max(s.stats.peak[g], v); }); s.stats.best = Math.max(s.stats.best, s.stations[0].now!.viewers);
