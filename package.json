@@ -1,6 +1,6 @@
 {
   "name": "sendeschluss",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Sendeschluss: TV-Sender-Simulation in Pixelgrafik für Tastatur und Maus",
   "scripts": {
     "build": "tsc && esbuild src/main.ts --bundle --format=iife --target=es2022 --minify-syntax --minify-whitespace --loader:.woff2=dataurl --outfile=dist/game.js --metafile=node_modules/.sendeschluss-meta.json && cp src/index.html dist/ && node scripts/lizenzen.mjs",
