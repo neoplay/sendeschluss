@@ -85,8 +85,8 @@ async function boot(d: { s?: S.State }) {
   const shade = (a: number) => { const n = new Graphics().rect(0, 0, W, H).fill({ color: INK, alpha: a }); n.eventMode = 'static'; return n; };
   const begin = (s: S.State) => { g.s = s; mode = 'spiel'; moved = s.minute > S.DAY_START || s.day > 1; world.load(s); buildHud(); g.changed(); drawTop(); };
   function pause() { if (mode === 'titel') return; mode = mode === 'pause' ? 'spiel' : 'pause'; drawTop(); }
-  /** Spiel verlassen: Stand sichern und zum Titelbild oder zur Auswahl */
-  function leave(to: 'start' | 'wahl') { save(); saved = g.s.phase === 'over' ? null : g.s; until = 0; rooms.leave(); mode = 'titel'; page = to; hint = ''; typing = ''; code = String(newCode()); note.visible = false; drawTop(); }
+  /** Spiel verlassen: Stand sichern und zum Titelbild */
+  function leave() { save(); saved = g.s.phase === 'over' ? null : g.s; until = 0; rooms.leave(); mode = 'titel'; page = 'start'; hint = ''; typing = ''; code = String(newCode()); note.visible = false; drawTop(); }
   /** Unterseite über Titelbild oder Pausenmenü */
   let sheet: '' | 'optionen' | 'hilfe' = '';
   function open(which: typeof sheet) { sheet = which; drawTop(); }
@@ -122,8 +122,8 @@ async function boot(d: { s?: S.State }) {
       top.addChild(button('Neues Spiel', 460, y, 360, () => { page = 'wahl'; hint = ''; code = String(newCode()); typing = ''; drawTop(); }), button('Optionen', 460, y + 58, 308, () => open('optionen')), button('?', 776, y + 58, 44, () => open('hilfe')));
     } else if (mode === 'pause') {
       top.addChild(shade(0.78), text('SENDEPAUSE', 640, 130, 96, YOU, { title: true, center: true }), text(`${S.LEVELS[s.level].name}, ${s.stations.slice(1).map(q => q.name).join(' und ')}, Startcode ${s.seed}`, 640, 244, 28, PAPER, { center: true }),
-        button('Weiter (Esc)', 460, 290, 360, pause), button('Optionen', 460, 348, 308, () => open('optionen')), button('?', 776, 348, 44, () => open('hilfe')), button('Neues Spiel', 460, 406, 360, () => leave('wahl')), button('Beenden', 460, 464, 360, () => leave('start')),
-        text('Dein Spielstand ist gespeichert. Beenden führt zum Titelbild, dort geht es jederzeit weiter.', 640, 530, 25, 0xe3c5d6, { center: true }));
+        button('Weiter (Esc)', 460, 290, 360, pause), button('Optionen', 460, 348, 308, () => open('optionen')), button('?', 776, 348, 44, () => open('hilfe')), button('Beenden', 460, 406, 360, leave),
+        text('Dein Spielstand ist gespeichert. Beenden führt zum Titelbild, dort geht es jederzeit weiter.', 640, 474, 25, 0xe3c5d6, { center: true }));
     }
     else if (s.phase !== 'run') paper(s, me);
     else if (until) top.addChild(new Graphics().rect(0, 0, W, 640).fill({ color: INK, alpha: 0.7 }), text('Zzz ...', 640, 230, 100, PAPER, { title: true, center: true }), button('Aufwachen', 540, 380, 200, () => { until = 0; drawTop(); }));
