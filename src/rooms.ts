@@ -40,6 +40,7 @@ const SCENES: Record<string, (c: C) => void> = {
 export class Rooms {
   root = new Container(); id = ''; private body = new Container(); private over = new Container(); private face: Sprite | null = null; private faces: Texture[] = [];
   private bg: Record<string, Texture> = {}; private busts: Record<string, Texture[]> = {}; private carry: Carry | null = null; private mode = ''; private when = 0; private day = 0; private pick: { day: number; at: number } | null = null; private press: { x: Item; sx: number; sy: number } | null = null; private ghost = new Graphics();
+  private mouse = { x: -1, y: -1 }; private bubbleCard: Container | null = null; private tipKey = ''; private spots: { x: number; y: number; w: number; h: number; kind: S.Kind; id: number }[] = [];
   private said = ''; private talk = 0; private t = 0; private sel = -1; private page = 0; private tip = 0;
   constructor(private g: Host) {
     this.root.visible = false; this.root.addChild(this.body, this.over); this.root.eventMode = 'static';
@@ -47,7 +48,8 @@ export class Rooms {
     this.root.on('pointermove', e => {
       const q = e.getLocalPosition(this.root), b = this.press, c = this.carry;
       if (b && Math.hypot(q.x - b.sx, q.y - b.sy) > 9) { this.press = null; const st = this.g.s.stations[0]; if (S.remove(this.g.s, st, this.date, b.x)) { this.take(b.x.k, b.x.id, q.x, q.y, b.x); this.g.changed(); } }
-      else if (c) { c.node.position.set(q.x + 12, q.y + 10); this.aim(q.x, q.y); }
+      else if (c) { this.beside(c.node, q.x, q.y); this.aim(q.x, q.y); }
+      this.mouse = { x: q.x, y: q.y }; this.hover();
     });
     this.root.on('pointerdown', e => { if (e.button === 2) { this.cancel(); return; } if (this.carry?.sticky) this.drop(e); });
     this.root.on('pointerup', e => {
@@ -58,7 +60,7 @@ export class Rooms {
   }
   get open() { return this.root.visible; }
   enter(id: string) { this.id = id; this.sel = -1; this.page = 0; this.mode = ''; this.when = 0; this.day = 0; this.pick = null; this.root.visible = true; sound.play('rein'); this.say(this.hello()); this.render(); }
-  leave() { this.cancel(); if (this.open) sound.play('raus'); this.root.visible = false; this.id = ''; }
+  leave() { this.cancel(); this.spots = []; this.hover(); if (this.open) sound.play('raus'); this.root.visible = false; this.id = ''; }
   private say(t: string) { this.said = t; this.talk = Math.min(3, t.length / 28); }
   private act(err: string | null, ok: string, sfx: Sfx = 'ok') { sound.play(err ? 'fehler' : sfx); this.say(err ?? ok); this.g.changed(); }
   /** Stimmlage der Figuren in Hertz */
@@ -67,11 +69,11 @@ export class Rooms {
 
   private hello() { return T.greeting(this.g.s, this.id); }
   render() {
-    const old = this.body.removeChildren(); old.forEach(n => n.destroy({ children: true })); this.face = null;
-    if (!this.id) return;
+    const old = this.body.removeChildren(); old.forEach(n => n.destroy({ children: true })); this.face = null; this.spots = [];
+    if (!this.id) { this.hover(); return; }
     const key = this.id + (/^(chef|dach)$/.test(this.id) && this.g.s.minute < 1080 ? 'Tag' : ''); this.bg[key] ??= tex(640, 320, c => { SCENES[key](c); finishScene(c, key); }); const b = new Sprite(this.bg[key]); b.scale.set(2); this.body.addChild(b);
     (this as any)['r_' + this.id]();
-    this.body.addChild(button('Raus (Esc)', 1118, 590, 150, () => this.g.close()));
+    this.body.addChild(button('Raus (Esc)', 1118, 590, 150, () => this.g.close())); this.tipKey = '-'; this.hover();
   }
   private add(...n: Container[]) { this.body.addChild(...n); }
   private npc(who: string, y: number, w = 380) { // Porträt steht hinter dem Tresen
@@ -163,6 +165,7 @@ export class Rooms {
       const lock = S.locked(s, day, x), len = S.dur(x), sp = this.spans(x.at, len), on = this.pick?.day === day && this.pick.at === x.at, r = f.get(x), n = new Container();
       const con = x.k === 'w' ? st.contracts.find(c => c.id === x.id) : undefined, low = con && r ? S.reached(con, r) < con.min : false;
       const empty = x.k === 'n' && x.n === undefined && day === s.day && !S.newsUsed(s, st), col = empty ? 0xffb3a8 : x.k !== 'w' ? this.tint(x.k, x.id) : x.paid !== undefined ? (x.paid ? 0x9be08f : 0xff9d93) : low ? 0xffb3a8 : YOU, big = sp.reduce((a, b) => (b.w > a.w + 1 ? b : a)), box = new Graphics(); n.addChild(box);
+      if (x.k !== 'w' || con) sp.forEach(b => this.spots.push({ x: b.x, y: b.y, w: b.w, h: PH - 6, kind: x.k, id: x.id }));
       sp.forEach(b => bevel(box, b.x, b.y, b.w - 1, PH - 6, col, on ? 0xffffff : 0xfff0d8, on ? 0xffffff : 0x59324f, on ? 5 : 3));
       if (x.k !== 'w') {
         const ep = empty ? 'noch leer!' : this.episode(x), p = { title: S.titleOf(st, { ...x, ep: undefined }) }, v = x.n ? k(S.average(x)) : '~' + k(r?.viewers ?? 0), one = big.w < 200;
@@ -190,17 +193,33 @@ export class Rooms {
     if (!st.contracts.length) this.add(text('Keine Verträge. Die gibt es bei Dita in der Werbeagentur.', 876, 428, 24, 0xe3c5d6, { w: 370 }));
   }
   /** Greifen per Ziehen oder per Klick und zweitem Klick. */
-  private grab(n: Container, kind: S.Kind, id: number) { n.eventMode = 'static'; n.cursor = 'zeigen'; n.on('pointerdown', e => { if (e.button || this.carry) return; const q = e.getLocalPosition(this.root); this.take(kind, id, q.x, q.y, null); }); }
+  private grab(n: Container, kind: S.Kind, id: number) { this.spots.push({ x: n.x, y: n.y, w: 384, h: 34, kind, id }); n.eventMode = 'static'; n.cursor = 'zeigen'; n.on('pointerdown', e => { if (e.button || this.carry) return; const q = e.getLocalPosition(this.root); this.take(kind, id, q.x, q.y, null); }); }
   private episode(x: Item) { if (x.k !== 'p' || S.PROGRAMMES[x.id].eps < 2) return ''; const s = this.g.s; return `Folge ${(x.ep ?? S.airing(s, s.stations[0], x.id, this.date, x.at).ep) + 1}/${S.PROGRAMMES[x.id].eps}`; }
   private tint(kind: S.Kind, id: number) { return kind === 'p' ? num(S.GENRES[S.PROGRAMMES[id].genre].color) : kind === 'n' ? 0xff9a7a : YOU; }
+  /** Kärtchen zu Kassette, Nachrichten oder Spot. Beim Ziehen kommt eine Zeile mit der Sendezeit dazu. */
+  private card(kind: S.Kind, id: number, dragging: boolean): Container {
+    const s = this.g.s, st = s.stations[0], node = new Container(), con = kind === 'w' ? st.contracts.find(o => o.id === id) : undefined, own = kind === 'p' ? st.library.find(o => o.id === id) : undefined, p = kind === 'p' ? S.PROGRAMMES[id] : undefined;
+    const name = kind !== 'w' ? S.titleOf(st, { k: kind, id }) : con?.brand ?? 'Spot', back = new Graphics(), marks = new Graphics(); node.addChild(back, marks); node.eventMode = 'none'; let y = 5, w = 230;
+    const line = (v: string, size = 21, x = 10, label = '') => { const l = text(v, x, y, size, INK, { max: 340 }); l.label = label; node.addChild(l); w = Math.max(w, x + l.width + 12); return l; };
+    line(name, 24); y += 23;
+    line(p ? `Genre: ${S.GENRES[p.genre].name}${p.eps > 1 ? `, Serie mit ${p.eps} Folgen` : ''}` : kind === 'n' ? `${S.newsUsed(s, st)} von 15 Minuten gefüllt` : con ? this.offer(con) : 'Werbespot'); y += 21;
+    if (con) { line(`${S.euro(con.pay)} je Spot, bis Tag ${con.due}`); y += 21; }
+    if (own && p) { // Werte der beiden Balken: weiß Qualität, grün Aktualität
+      line(`Qualität ${p.quality}`, 21, 28); line(`Aktualität ${Math.round(own.fresh * 100)} %`, 21, 150); marks.rect(10, y + 4, 12, 12).rect(132, y + 4, 12, 12).fill(INK).rect(12, y + 6, 8, 8).fill(PAPER).rect(134, y + 6, 8, 8).fill(0x7cc576); y += 21; }
+    if (dragging) { w = Math.max(w, 160); line('00:00 bis 00:00', 23, 10, 'zeit'); y += 23; }
+    bevel(back, 0, 0, w, y + 9, this.tint(kind, id), 0xffffff, 0x59324f, 3); node.alpha = 0.95; return node;
+  }
+  /** Kärtchen neben den Mauszeiger setzen, ohne aus dem Bild zu ragen */
+  private beside(n: Container, x: number, y: number) { const b = n.children[0] as Graphics; n.position.set(x + 14 + b.width > 1272 ? x - b.width - 8 : x + 14, Math.min(y + 12, 634 - b.height)); }
+  /** Zeigt das Kärtchen zu dem, was unter der Maus liegt */
+  private hover() {
+    const { x, y } = this.mouse, h = this.root.visible && !this.carry && !this.press ? [...this.spots].reverse().find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) : undefined, key = h ? h.kind + h.id : '';
+    if (key !== this.tipKey) { this.bubbleCard?.destroy({ children: true }); this.bubbleCard = null; this.tipKey = key; if (h) { this.bubbleCard = this.card(h.kind, h.id, false); this.over.addChild(this.bubbleCard); } }
+    if (this.bubbleCard) this.beside(this.bubbleCard, x, y);
+  }
   private take(kind: S.Kind, id: number, x: number, y: number, from: Item | null) {
-    const node = new Container(), name = kind !== 'w' ? S.titleOf(this.g.s.stations[0], { k: kind, id }) : this.g.s.stations[0].contracts.find(o => o.id === id)?.brand ?? 'Spot';
-    const a = text(name, 10, 5, 23, INK, { max: 330 }), b = text('', 10, 26, 22, INK), own = kind === 'p' ? this.g.s.stations[0].library.find(o => o.id === id) : undefined; b.label = 'zeit';
-    // Werte der beiden Balken: weiß Qualität, grün Aktualität
-    const info = own ? [text(`Qualität ${S.PROGRAMMES[id].quality}`, 28, 50, 21, INK), text(`Aktualität ${Math.round(own.fresh * 100)} %`, 150, 50, 21, INK)] : [], w = Math.max(own ? 290 : 230, a.width + 22), h = own ? 78 : 52, dots = new Graphics();
-    if (own) dots.rect(10, 54, 12, 12).rect(132, 54, 12, 12).fill(INK).rect(12, 56, 8, 8).fill(PAPER).rect(134, 56, 8, 8).fill(0x7cc576);
-    node.addChild(bevel(new Graphics(), 0, 0, w, h, this.tint(kind, id), 0xffffff, 0x59324f, 3), a, b, dots, ...info); node.position.set(x + 12, y + 10); node.alpha = 0.93;
-    sound.play('greif'); this.over.addChild(node); this.said = ''; this.pick = null; this.carry = { kind, id, from, node, sx: x, sy: y, sticky: false }; this.aim(x, y);
+    const node = this.card(kind, id, true); this.beside(node, x, y);
+    sound.play('greif'); this.over.addChild(node); this.said = ''; this.pick = null; this.carry = { kind, id, from, node, sx: x, sy: y, sticky: false }; this.hover(); this.aim(x, y);
   }
   /** Zeigt beim Ziehen, welche Minuten belegt würden. */
   private aim(x: number, y: number) {
