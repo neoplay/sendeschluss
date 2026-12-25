@@ -118,10 +118,10 @@ export class Rooms {
       if (sell) this.spots.push({ x, y, w: 190, h: 196, kind: 'p', id });
       n.position.set(x, y); hot(n, () => { this.sel = id; this.say(T.opinion(s, id, sell)); this.render(); }); this.add(n);
     });
-    this.add(button(sell ? 'Kaufen' : 'Verkaufen', 1118, 536, 150, () => { this.mode = sell ? '' : 'verkauf'; this.menu = ''; this.sel = -1; this.page = 0; this.say(sell ? 'Zurück zur Neuware!' : 'Zeig mal, was du loswerden willst.'); this.render(); }));
+    this.add(button(sell ? 'Kaufen' : 'Verkaufen', 1118, 536, 150, () => { this.mode = sell ? '' : 'verkauf'; this.menu = ''; this.sel = -1; this.page = 0; this.say(T.reply(s, sell ? 'zumKauf' : 'zumVerkauf')); this.render(); }));
     if (all.includes(this.sel)) {
       const p = S.PROGRAMMES[this.sel]; this.add(bevel(new Graphics(), 420, 516, 680, 110, 0xfff4e6, 0xffffff, 0xb8a898), text(p.title, 440, 528, 32, INK, { max: 385 }), text(this.info(p.id, sell ? own(p.id)?.fresh : undefined), 440, 562, 21, 0x59324f),
-        button(sell ? 'Weg damit' : 'Kaufen', 940, 570, 140, () => { const e = sell ? S.sell(s, st, p.id) : S.buy(s, st, p.id); if (!e) this.sel = -1; this.act(e, sell ? 'Abgemacht, das Geld ist auf deinem Konto.' : 'Gute Wahl! Liegt schon im Programmbüro.', 'kasse'); }, sell || st.cash >= p.price));
+        button(sell ? 'Weg damit' : 'Kaufen', 940, 570, 140, () => { const e = sell ? S.sell(s, st, p.id) : S.buy(s, st, p.id); if (!e) this.sel = -1; this.act(e, e ? '' : T.reply(s, sell ? 'verkauft' : 'gekauft'), 'kasse'); }, sell || st.cash >= p.price));
       this.crowd(440, 590, S.cityOf(s).likes[p.genre].map(q => q / 1.7), 66); const seen = own(p.id)?.seen; this.add(text(!sell ? `Beste Startzeit: ${S.clock(S.bestStart(s, p.id))}` : seen ? `Tag ${seen.day}: ${k(seen.viewers)}` : 'noch nie gezeigt', 1082, 532, 24, INK, { right: true }));
     } else this.add(text(sell ? 'Klick auf eine deiner Kassetten, um sie zu verkaufen.' : 'Klick auf eine Hülle, um sie dir anzusehen.', 440, 552, 28, PAPER));
   }
@@ -133,7 +133,7 @@ export class Rooms {
       const y = 74 + i * 32, own = st.clips.includes(r.id), on = st.desk.includes(r.id), tp = S.topicOf(r), n = new Container(), f = S.reportFresh(r, s.minute, st.aired[r.id] ?? 0), top = tp.groups.indexOf(Math.max(...tp.groups));
       n.addChild(new Graphics().rect(0, 0, 808, 30).fill(on ? 0x3d5a2f : own ? 0x2f4a42 : 0x1b3029).rect(0, 0, 8, 30).fill(num(tp.color)).rect(530, 10, 80, 10).fill(INK).rect(530, 10, 80 * r.power / 100, 10).fill(0x5a6f66).rect(530, 10, 80 * r.power / 100 * f, 10).fill(num(tp.color)),
         text(S.clock(r.at), 16, 4, 21, G), text(S.REPORTS[r.text][0], 72, 4, 21, PAPER, { max: 418 }), this.who(top, 498, 5, 1.4), text(`${r.len} Min`, 634, 4, 21, PAPER), text(on ? 'in Sendung' : own ? 'gekauft' : S.euro(r.price), 800, 4, 21, on ? YOU : own ? G : st.cash < r.price ? 0xff9d93 : PAPER, { right: true }));
-      n.position.set(38, y); hot(n, () => { const e = own ? null : S.buyReport(s, st, r.id), e2 = e ?? S.toggleReport(s, st, r.id); this.act(e2, on ? 'Raus damit!' : f < 0.5 ? 'Ganz schön alt, aber bitte.' : r.power > 75 ? 'Das ist ein Knaller! Ab in die Sendung.' : 'Nehmen wir.'); }); this.add(n);
+      n.position.set(38, y); hot(n, () => { const e = own ? null : S.buyReport(s, st, r.id), e2 = e ?? S.toggleReport(s, st, r.id); this.act(e2, e2 ? '' : T.reply(s, on ? 'raus' : f < 0.5 ? 'alt' : r.power > 75 ? 'knaller' : 'meldung')); }); this.add(n);
     });
     // Die 15 Sendeminuten
     const X = 40, Y = 548, M = 53, used = S.newsUsed(s, st), plan = S.planOf(st, s.day).filter(x => x.k === 'n'), next = plan.find(x => x.at > s.minute) ?? plan[plan.length - 1]; let m = 0;
@@ -329,7 +329,7 @@ export class Rooms {
       const g = bevel(new Graphics(), 0, 0, 415, 262, 0xfff4e6, 0xffffff, 0xb8a898); for (let k2 = 0; k2 < 3; k2++) g.rect(286 + k2 * 38, 20, 32, 20).fill(INK).rect(289 + k2 * 38, 23, 26, 14).fill(k2 < l ? 0x5b9a64 : now && k2 === l ? 0xffd23f : 0xd9cdb8);
       n.addChild(g, text(u.name, 20, 16, 30, INK, { title: true }), text(u.what, 20, 58, 25, 0x59324f, { w: 375 }), text(`Jetzt: ${l || id === 'lager' ? u.effect(l) : 'noch nichts'}`, 20, 106, 25, INK), text(cost === undefined ? 'Höchste Stufe erreicht' : `Stufe ${l + 1}: ${u.effect(l + 1)}`, 20, 134, 27, 0x2f6431));
       if (now) n.addChild(text('Im Bau, morgen früh fertig', 208, 200, 28, 0xb5532f, { center: true }));
-      else if (cost !== undefined) n.addChild(button(`Ausbauen, ${S.euro(cost)}`, 20, 192, 375, () => this.act(S.order(st, id), 'Wird gemacht! Morgen früh läuft alles.', 'bau'), !st.build && st.cash >= cost, 50));
+      else if (cost !== undefined) n.addChild(button(`Ausbauen, ${S.euro(cost)}`, 20, 192, 375, () => { const e = S.order(st, id); this.act(e, e ? '' : T.reply(s, 'ausbau'), 'bau'); }, !st.build && st.cash >= cost, 50));
       this.add(n);
     });
   }
@@ -357,9 +357,9 @@ export class Rooms {
     const s = this.g.s, live = s.curve.length > 0 && s.phase === 'run', nights = [...s.log.filter(e => !live || e.day !== s.day), ...(live ? [{ day: s.day, curve: s.curve, shows: s.stations.map(st => S.shownBy(s, st, s.minute)) }] : [])];
     this.npc('prozent', 524, 324); let at = nights.findIndex(e => e.day === this.labDay); if (at < 0) at = nights.length - 1; const night = nights[at], view = this.sel === -5 ? 'gruppen' : this.sel === -6 ? 'verlauf' : 'abend';
     // Bedienung auf dem Tresen: Abend wählen, Verlauf, Zielgruppen
-    const go = (d: number) => { this.labDay = at + d === nights.length - 1 ? 0 : nights[at + d].day; this.sel = -1; this.render(); }, tab = (id: number, say: string) => { if (this.sel === id) return; this.sel = id; this.say(say); this.render(); };
+    const go = (d: number) => { this.labDay = at + d === nights.length - 1 ? 0 : nights[at + d].day; this.sel = -1; this.render(); }, tab = (id: number, say: string) => { if (this.sel === id) return; this.sel = id; this.say(say || T.reply(s, 'abend')); this.render(); };
     if (view === 'abend') this.add(button('<', 838, 556, 46, () => go(-1), at > 0), text(!night ? 'Noch kein Abend' : night.day === s.day && live ? 'Heute, live' : night.day === s.day - 1 ? `Gestern, Tag ${night.day}` : `Tag ${night.day}`, 971, 564, 26, INK, { center: true }), button('>', 1058, 556, 46, () => go(1), at >= 0 && at < nights.length - 1));
-    ([['Abend', 400, 110, 'abend', -1, 'Zahlen lügen nie. Fast nie.'], ['Verlauf', 518, 124, 'verlauf', -6, 'Ein Abend ist Zufall, eine Kurve ist Wissenschaft!'], ['Zielgruppen', 650, 160, 'gruppen', -5, 'Jede Stadt ist anders! Die Pfeile zeigen, was unser Publikum vom üblichen unterscheidet.']] as const).forEach(([label, x, w, v, id, say]) => this.add(this.tab(button(label, x, 556, w, () => tab(id, say)), v === view)));
+    ([['Abend', 400, 110, 'abend', -1, ''], ['Verlauf', 518, 124, 'verlauf', -6, 'Ein Abend ist Zufall, eine Kurve ist Wissenschaft!'], ['Zielgruppen', 650, 160, 'gruppen', -5, 'Jede Stadt ist anders! Die Pfeile zeigen, was unser Publikum vom üblichen unterscheidet.']] as const).forEach(([label, x, w, v, id, say]) => this.add(this.tab(button(label, x, 556, w, () => tab(id, say)), v === view)));
     if (view === 'gruppen') this.r_groups(); else if (view === 'verlauf') this.r_trend(); else if (!night) this.add(text('Noch keine Messwerte vorhanden. Gemessen wird ab 18 Uhr.', 390, 230, 26, 0x9be08f)); else { if (live && night.day === s.day) this.r_live(); else this.r_past(night); this.r_curve(night); }
   }
   /** Oberer Teil am laufenden Abend: Bildschirme und Zielgruppen */

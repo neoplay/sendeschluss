@@ -3,7 +3,7 @@ import { Application, Container, Graphics, Rectangle, Sprite, TextureSource } fr
 import vt from '@fontsource/vt323/files/vt323-latin-400-normal.woff2';
 import px from '@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2';
 import * as S from './sim';
-import { keepPaper, paperOf } from './texts';
+import { TAGLINES, keepPaper, paperOf } from './texts';
 import { sound, SONGS, Synth, type Sfx } from './sound';
 import { World } from './world';
 import { Rooms, type Host } from './rooms';
@@ -29,6 +29,7 @@ async function boot(d: { s?: S.State }) {
   let saved = old && old.phase !== 'over' ? old : null;
   let page: 'start' | 'wahl' = 'start', level = saved?.level ?? 1, rivals = saved ? saved.stations.slice(1).map(st => S.slotOf(st) - 1) : [0], hint = '', code = String(newCode()), typing: '' | 'code' | 'name' = '', days = saved?.days ?? 10, name = saved?.stations[0].name ?? 'Kanal Kurbel'; // Auswahl vor Spielbeginn
   let mode: 'titel' | 'spiel' | 'pause' = 'titel', acc = 0, until = 0, moved = false, t = 0;
+  let tagline = ''; const nextLine = () => { const l = TAGLINES.filter(t2 => t2 !== tagline); return l[Math.floor(Math.random() * l.length)]; }; tagline = nextLine(); // bei jedem Titelbild eine andere
   const stage = new Container(); const pointerLayer = new Container(); app.stage.addChild(stage, pointerLayer); // der Zeiger liegt über allem, auch über den schwarzen Rändern
   const fit = () => { const z = Math.min(app.screen.width / W, app.screen.height / H); stage.scale.set(z); pointerLayer.scale.set(z); stage.position.set(Math.round((app.screen.width - W * z) / 2), Math.round((app.screen.height - H * z) / 2)); }; fit(); app.renderer.on('resize', fit);
   const world = new World(app.renderer), view = new Container(), clip = new Graphics().rect(0, 0, W, H).fill(0xffffff), hud = new Container(), top = new Container(); stage.addChild(clip); stage.mask = clip;
@@ -97,7 +98,7 @@ async function boot(d: { s?: S.State }) {
   const begin = (s: S.State) => { g.s = s; mode = 'spiel'; moved = s.minute > S.DAY_START || s.day > 1; world.load(s); buildHud(); g.changed(); drawTop(); };
   function pause() { if (mode === 'titel') return; mode = mode === 'pause' ? 'spiel' : 'pause'; drawTop(); }
   /** Spiel verlassen: Stand sichern und zum Titelbild */
-  function leave() { save(); saved = g.s.phase === 'over' ? null : g.s; until = 0; rooms.leave(); mode = 'titel'; page = 'start'; hint = ''; typing = ''; code = String(newCode()); note.visible = false; drawTop(); }
+  function leave() { save(); saved = g.s.phase === 'over' ? null : g.s; until = 0; rooms.leave(); mode = 'titel'; page = 'start'; tagline = nextLine(); hint = ''; typing = ''; code = String(newCode()); note.visible = false; drawTop(); }
   /** Unterseite über Titelbild oder Pausenmenü */
   let sheet: '' | 'optionen' | 'hilfe' | 'zeitung' = '';
   function open(which: typeof sheet) { sheet = which; drawTop(); }
@@ -135,7 +136,7 @@ async function boot(d: { s?: S.State }) {
     else if (mode === 'titel') {
       top.addChild(shade(0.55), new Graphics().rect(0, 0, W, 40).rect(0, 680, W, 40).fill(INK)); const x = 640;
       for (const [o, c] of [[8, INK], [4, 0xd6455d], [0, YOU]]) top.addChild(text('SENDESCHLUSS', x + o, 130 + o, 128, c, { title: true, center: true }));
-      top.addChild(text('Eine Stadt. Ein Aufzug. Und Quote, Quote, Quote.', x, 286, 38, PAPER, { center: true }));
+      top.addChild(text(tagline, x, 286, 38, PAPER, { center: true }));
       let y = 370; const sv = saved; if (sv) { top.addChild(button(`Weiterspielen, Tag ${sv.day}`, 460, y, 360, () => begin(sv))); y += 58; }
       top.addChild(button('Neues Spiel', 460, y, 360, () => { page = 'wahl'; hint = ''; code = String(newCode()); typing = ''; drawTop(); }), button('Optionen', 460, y + 58, 308, () => open('optionen')), button('?', 776, y + 58, 44, () => open('hilfe')));
     } else if (mode === 'pause') {

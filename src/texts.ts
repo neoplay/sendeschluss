@@ -64,23 +64,42 @@ export function greeting(s: S.State, room: string): string {
     add(s.day === 1, 'Rollo Spulmann, Filme aller Art! Aber fix, die Konkurrenz kommt gegen 13 und 16 Uhr.');
     add(s.day > 1 && s.minute < 780, 'Du bist früh dran! Die Konkurrenz schläft noch.', 'Frische Ware! Das Klebeband ist noch warm.', 'Schnell, bevor die anderen kommen!');
     add(s.minute >= 960, 'Viel ist nicht mehr da, aber alles mit Liebe.', 'Reste sind auch Filme!'); add(poor, 'Oh, dünner Geldbeutel? Unten links wird es billiger.', 'Ich nehme auch gebrauchte Kassetten.'); add(rich, 'Mein Lieblingskunde! Darf es etwas Teures sein?');
-    add(s.market.length < 5, 'Das Regal ist fast leer. Morgen kommt Nachschub.'); add(s.day > 1, 'Rollo Spulmann, immer eine Rolle voraus!', 'Anfassen erlaubt, Knicken verboten.', 'Was darf es sein, Drama oder Dackel?');
+    add(s.market.length < 5, 'Das Regal ist fast leer. Morgen kommt Nachschub.', 'Leergekauft! Ich verkaufe dir gern das Regal.', 'Nur noch Staub, und der ist unverkäuflich.'); add(s.day > 1, 'Rollo Spulmann, immer eine Rolle voraus!', 'Anfassen erlaubt, Knicken verboten.', 'Was darf es sein, Drama oder Dackel?');
   } else if (room === 'werbung') {
     add(s.day === 1, 'Dita Knapp, Werbung. Quote gegen Geld. Keine Quote, kein Geld.'); add(y && y.failed >= 2, `Gestern ${y?.failed} geplatzte Spots. Soll ich das einrahmen?`, 'Die Kunden haben angerufen. Leise war es nicht.');
     add(y && y.paid >= 5, `${y?.paid} bezahlte Spots gestern. Du darfst dich setzen.`, 'Die Kunden schwärmen. Ich bin fast gerührt.'); add(me.contracts.some(c => c.due === s.day), 'Heute läuft ein Vertrag aus. Nur so als Hinweis.');
     add(me.contracts.length >= S.MAX_CONTRACTS, 'Vier Verträge? Mehr passt nicht in meine Mappe.'); add(!me.contracts.length && s.day > 1, 'Kein einziger Vertrag? Mutig. Oder pleite.'); add(s.day > 1, 'Kurz und knapp: Was willst du unterschreiben?', 'Kaffee ist alle, Verträge sind da.', 'Lies das Kleingedruckte. Ich habe es selbst verkleinert.');
   } else if (room === 'redaktion') {
     add(s.day === 1, 'Ida Eilig, Redaktion! 15 Minuten, gute Mischung, das Stärkste zuerst. Los, los!'); add((me.habit?.streak ?? 0) >= 3, `${me.habit?.streak} Tage zur gleichen Zeit! Die Leute stellen ihre Uhr nach uns.`);
-    add(S.newsUsed(s, me) === S.NEWS_LEN, 'Randvoll! So gefällt mir das.'); add(s.minute > 1140, 'Um diese Zeit noch Neues? Immer her damit!'); add(S.ticker(s).some(r => r.power > 85), 'Da ist ein Knaller im Ticker! Siehst du ihn?');
+    add(S.newsUsed(s, me) === S.NEWS_LEN, 'Randvoll! So gefällt mir das.', '15 Minuten! Ich könnte platzen, vor Freude.'); add(s.minute > 1140, 'Um diese Zeit noch Neues? Immer her damit!'); add(S.ticker(s).some(r => r.power > 85), 'Da ist ein Knaller im Ticker! Siehst du ihn?', 'Da ist was Großes drin, ich rieche es!');
     add(s.day > 1, 'Schnell, der Ticker tickt!', 'Keine Zeit für Hallo. Hallo!', 'Alte Meldungen sind wie altes Brot. Greif zu den frischen.', 'Ich habe drei Telefone und nur zwei Ohren.');
   } else if (room === 'labor') {
     const on = !!me.now; add(on, 'Die Messgeräte glühen! Sehen Sie selbst.', 'Pst, ich zähle! 211, 212, 213 ...'); add(!on && s.day === 1, 'Prozent mein Name, Doktor Prozent. Hier wird gezählt, wer zuschaut.');
-    add(!on && y?.win, 'Gestern lagen Sie vorn. Statistisch gesehen erfreulich!'); add(!on && y && !y.win, 'Gestern war kein guter Tag. Sagen die Zahlen, nicht ich.'); add(!on && s.day > 1, 'Ab 18 Uhr wird gemessen. Bis dahin poliere ich Nullen.', 'Neun von zehn Zuschauern sind Zuschauer.', 'Kennen Sie schon mein Merkblatt?');
+    add(!on && y?.win, 'Gestern lagen Sie vorn. Statistisch gesehen erfreulich!', 'Platz eins! Ich habe dreimal nachgerechnet.'); add(!on && y && !y.win, 'Gestern war kein guter Tag. Sagen die Zahlen, nicht ich.', 'Drehen wir die Kurve um, sieht sie gut aus.'); add(!on && s.day > 1, 'Ab 18 Uhr wird gemessen. Bis dahin poliere ich Nullen.', 'Neun von zehn Zuschauern sind Zuschauer.', 'Kennen Sie schon mein Merkblatt?');
   } else if (room === 'kantine') out.push('Eintopf ist aus. Gerüchte hab ich noch.', 'Setz dich! Der Pudding wackelt vor Neuigkeiten.', 'Ich koche nur, ich lausche nie. Fast nie.', 'Heute frisch: Kartoffelsalat und Klatsch.', 'Wer hier isst, erfährt mehr als in den Nachrichten.');
   else if (room === 'foyer') { add(s.day === 1, 'Guten Tag! Neu hier? Am Anschlag steht, wie der Hase läuft.'); add(y?.win, 'Meine Schwester hat gestern Sie geschaut!'); add(y && !y.win, 'Kopf hoch! Der Hausmeister schaut noch zu.'); add(s.day > 1, 'Füße abtreten, bitte!', 'Post war da. Nur Rechnungen.', 'Der Aufzug hat heute gute Laune.', 'Schlüssel Nummer drei fehlt schon wieder.'); }
   else if (room === 'dach') { add(me.build, 'Wir schrauben schon! Morgen früh ist alles fertig.'); add(!me.build && s.day === 1, 'Toni Kabel, Technik! Was soll ich ausbauen? Ein Auftrag am Tag, fertig bis morgen.'); add(!me.build && S.UPGRADE_IDS.every(id => me.up[id] >= 3), 'Alles ausgebaut! Jetzt poliere ich nur noch.'); add(!me.build && poor, 'Ohne Geld kein Kabel. Tut mir leid.'); add(!me.build && s.day > 1, 'Schöne Aussicht, was? Und so viel Platz für Technik!', 'Mein Schraubenschlüssel langweilt sich.', 'Bei Wind singt der Mast. Falsch, aber laut.'); }
   return out.length ? pickOne(s, out, room, s.day, Math.floor(s.minute / 60)) : '';
 }
+
+/** Antworten auf das, was du gerade getan hast */
+export const REPLIES = {
+  gekauft: ['Gute Wahl! Liegt schon im Programmbüro.', 'Eingepackt! Wartet im Programmbüro.', 'Verkauft! Die Kassette ist schon oben.'],
+  verkauft: ['Abgemacht, das Geld ist auf deinem Konto.', 'Hand drauf! Das Geld ist unterwegs.', 'Danke! Ich finde schon einen Dummen.'],
+  zumVerkauf: ['Zeig mal, was du loswerden willst.', 'Ausmisten? Ich hole die Lupe.', 'Na, was drückt im Regal?'],
+  zumKauf: ['Zurück zur Neuware!', 'Jetzt aber wieder die guten Sachen!', 'So, und nun wird eingekauft.'],
+  knaller: ['Das ist ein Knaller! Ab in die Sendung.', 'Ha! Das wird Stadtgespräch!'],
+  meldung: ['Nehmen wir.', 'Passt, wackelt, ist gekauft.'],
+  alt: ['Ganz schön alt, aber bitte.', 'Neu ist anders, aber gut.'],
+  raus: ['Raus damit!', 'Ab in den Papierkorb!'],
+  abend: ['Zahlen lügen nie. Fast nie.', 'Schauen wir, wer geschaut hat!'],
+  ausbau: ['Wird gemacht! Morgen früh läuft alles.', 'Schon am Schrauben! Bis morgen steht es.'],
+};
+const said = new Map<string, string>();
+/** Eine passende Antwort, nie zweimal hintereinander dieselbe */
+export function reply(s: S.State, key: keyof typeof REPLIES): string { const t = pickOne(s, REPLIES[key].filter(q => q !== said.get(key)), 'antwort', key, s.day, s.minute); said.set(key, t); return t; }
+/** Unterzeilen auf dem Titelbild */
+export const TAGLINES = ['Eine Stadt. Ein Aufzug. Und Quote, Quote, Quote.', 'Sechs Stunden Programm. Und alle schauen zu.', 'Bitte bleiben Sie dran. Bitte!', 'Wer umschaltet, verpasst was.'];
 
 const GOSSIP = [
   'Schlau wird man im Quotenlabor. Der Doktor hat ein Merkblatt über die Zuschauer.', 'Kinder hocken um 18 Uhr vorm Fernseher. Um 21 Uhr schlafen die.', 'Nach 22 Uhr wollen die jungen Leute Grusel. Versteh einer die Jugend.', 'Ein starker Film zieht die nächste Sendung mit. Alte Fernsehregel!',
