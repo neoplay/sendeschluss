@@ -86,7 +86,7 @@ assert(new Set(S.PROGRAMMES.map(p => p.eps)).size > 10, 'unterschiedlich viele F
 S.place(sr, z, 1, 'p', pr.id, 1080); S.place(sr, z, 1, 'p', pr.id, 1080 + pr.len); S.place(sr, z, 2, 'p', pr.id, 1080); S.place(sr, z, 2, 'p', pr.id, 1080 + pr.len);
 const eps = (d: number) => S.planOf(z, d).map(x => S.airing(sr, z, pr.id, d, x.at).ep); assert.deepEqual([eps(1), eps(2)], [[0, 1], [2, 0]], 'Folgen laufen der Reihe nach, danach Wiederholung');
 while (sr.minute < 1080 + pr.len + 5) S.tick(sr); assert.equal(z.library[0].ep, 1); assert.deepEqual(eps(1), [0, 1].map((_, i) => (i ? 1 : eps(1)[0]))); assert.equal(S.planOf(z, 1)[1].ep, 1);
-while (sr.phase === 'run') S.tick(sr); const o1 = z.library[0]; assert.equal(o1.ep, 2); assert(o1.fresh > 0.8, 'neue Folgen nutzen die Serie kaum ab'); assert(o1.fans > 0.2);
+while (sr.phase === 'run') S.tick(sr); const o1 = z.library[0]; assert.equal(o1.ep, 2); { const l = S.planOf(z, 1).filter(q => q.k === 'p').at(-1)!; assert.deepEqual(o1.seen, { day: 1, at: l.at, viewers: Math.round(S.average(l)) }, 'letzte Quote gemerkt'); } assert(o1.fresh > 0.8, 'neue Folgen nutzen die Serie kaum ab'); assert(o1.fans > 0.2);
 S.nextDay(sr); while (sr.phase === 'run') S.tick(sr); assert.equal(o1.ep, 1); assert(o1.fresh < 0.6, 'nach dem Finale Wiederholung'); assert(o1.fans > 0.4);
 // Startcode: Angebot hängt nur von Code und Tag ab, nicht von der Spielweise
 const days = (bot: boolean, seed: number) => { const g = S.newGame(seed), out: S.State[] = []; while (g.phase !== 'over') { if (g.phase === 'report') S.nextDay(g); if (g.minute === 720) out.push(structuredClone(g)); if (bot) { if (g.minute === 750) S.aiShop(g, 0); if (g.minute === 760) S.aiSign(g, 0); if (g.minute === 1020) S.aiPlan(g, 0, g.day); } S.tick(g); } return out; };

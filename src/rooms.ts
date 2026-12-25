@@ -95,6 +95,7 @@ export class Rooms {
       n.addChild(bevel(new Graphics(), 0, 0, 190, 196, num(S.GENRES[p.genre].color), 0xfff4e6, this.sel === id ? 0xffffff : 0x59324f, this.sel === id ? 6 : 4));
       const pic = new Sprite(this.g.world.covers[p.genre]); pic.position.set(15, 14); pic.scale.set(1.6); n.addChild(pic, text(p.title, 12, 104, 22, INK, { w: 170, lines: 3 }), text(p.eps > 1 ? `${p.eps}x${p.len} Min` : `${p.len} Min`, 12, 162, p.eps > 1 ? 19 : 22, INK), text(S.euro(price(id)), 178, 160, 24, INK, { right: true }));
       if (p.eps > 1) n.addChild(new Graphics().rect(15, 14, 62, 20).fill(INK), text('Serie', 46, 15, 21, YOU, { center: true }));
+      if (sell) this.spots.push({ x, y, w: 190, h: 196, kind: 'p', id });
       n.position.set(x, y); hot(n, () => { this.sel = id; this.say(T.opinion(s, id, sell)); this.render(); }); this.add(n);
     });
     this.add(button(sell ? 'Kaufen' : 'Verkaufen', 1118, 536, 150, () => { this.mode = sell ? '' : 'verkauf'; this.sel = -1; this.page = 0; this.say(sell ? 'Zurück zur Neuware!' : 'Zeig mal, was du loswerden willst.'); this.render(); }));
@@ -102,7 +103,7 @@ export class Rooms {
     if (all.includes(this.sel)) {
       const p = S.PROGRAMMES[this.sel]; this.add(bevel(new Graphics(), 420, 516, 680, 110, 0xfff4e6, 0xffffff, 0xb8a898), text(p.title, 440, 528, 32, INK, { max: 385 }), text(this.info(p.id, sell ? own(p.id)?.fresh : undefined), 440, 562, 21, 0x59324f),
         button(sell ? 'Weg damit' : 'Kaufen', 940, 570, 140, () => { const e = sell ? S.sell(s, st, p.id) : S.buy(s, st, p.id); if (!e) this.sel = -1; this.act(e, sell ? 'Abgemacht, das Geld ist auf deinem Konto.' : 'Gute Wahl! Liegt schon im Programmbüro.', 'kasse'); }, sell || st.cash >= p.price));
-      this.crowd(440, 590, S.GENRES[p.genre].groups.map(q => q / 1.7), 66); this.add(text(`Beste Zeit: ${this.best(p.genre)}`, 1082, 532, 24, INK, { right: true }));
+      this.crowd(440, 590, S.GENRES[p.genre].groups.map(q => q / 1.7), 66); const seen = own(p.id)?.seen; this.add(text(!sell ? `Beste Zeit: ${this.best(p.genre)}` : seen ? `Tag ${seen.day}: ${k(seen.viewers)}` : 'noch nie gezeigt', 1082, 532, 24, INK, { right: true }));
     } else this.add(text(sell ? 'Klick auf eine deiner Kassetten, um sie zu verkaufen.' : 'Klick auf eine Hülle, um sie dir anzusehen.', 440, 552, 28, PAPER));
   }
   /** Nachrichtenredaktion: links der Ticker, unten die 15 Sendeminuten von „Nachrichten“ */
@@ -198,14 +199,12 @@ export class Rooms {
   private tint(kind: S.Kind, id: number) { return kind === 'p' ? num(S.GENRES[S.PROGRAMMES[id].genre].color) : kind === 'n' ? 0xff9a7a : YOU; }
   /** Kärtchen zu Kassette, Nachrichten oder Spot. Beim Ziehen kommt eine Zeile mit der Sendezeit dazu. */
   private card(kind: S.Kind, id: number, dragging: boolean): Container {
-    const s = this.g.s, st = s.stations[0], node = new Container(), con = kind === 'w' ? st.contracts.find(o => o.id === id) : undefined, own = kind === 'p' ? st.library.find(o => o.id === id) : undefined, p = kind === 'p' ? S.PROGRAMMES[id] : undefined;
-    const name = kind !== 'w' ? S.titleOf(st, { k: kind, id }) : con?.brand ?? 'Spot', back = new Graphics(), marks = new Graphics(); node.addChild(back, marks); node.eventMode = 'none'; let y = 5, w = 230;
+    const s = this.g.s, st = s.stations[0], node = new Container(), con = kind === 'w' ? st.contracts.find(o => o.id === id) : undefined, p = kind === 'p' ? S.PROGRAMMES[id] : undefined;
+    const name = kind !== 'w' ? S.titleOf(st, { k: kind, id }) : con?.brand ?? 'Spot', back = new Graphics(); node.addChild(back); node.eventMode = 'none'; let y = 5, w = 230;
     const line = (v: string, size = 21, x = 10, label = '') => { const l = text(v, x, y, size, INK, { max: 340 }); l.label = label; node.addChild(l); w = Math.max(w, x + l.width + 12); return l; };
     line(name, 24); y += 23;
     line(p ? `Genre: ${S.GENRES[p.genre].name}${p.eps > 1 ? `, Serie mit ${p.eps} Folgen` : ''}` : kind === 'n' ? `${S.newsUsed(s, st)} von 15 Minuten gefüllt` : con ? this.offer(con) : 'Werbespot'); y += 21;
     if (con) { line(`${S.euro(con.pay)} je Spot, bis Tag ${con.due}`); y += 21; }
-    if (own && p) { // Werte der beiden Balken: weiß Qualität, grün Aktualität
-      line(`Qualität ${p.quality}`, 21, 28); line(`Aktualität ${Math.round(own.fresh * 100)} %`, 21, 150); marks.rect(10, y + 4, 12, 12).rect(132, y + 4, 12, 12).fill(INK).rect(12, y + 6, 8, 8).fill(PAPER).rect(134, y + 6, 8, 8).fill(0x7cc576); y += 21; }
     if (dragging) { w = Math.max(w, 160); line('00:00 bis 00:00', 23, 10, 'zeit'); y += 23; }
     bevel(back, 0, 0, w, y + 9, this.tint(kind, id), 0xffffff, 0x59324f, 3); node.alpha = 0.95; return node;
   }
@@ -221,6 +220,7 @@ export class Rooms {
     bar('Qualität', p.quality / 100, String(p.quality), PAPER); bar('Aktualität', own.fresh, `${Math.round(own.fresh * 100)} %`, 0x7cc576); if (series) bar('Fans', own.fans, `${Math.round(own.fans * 100)} %`, 0xe0518a);
     // Wer mag es?
     y += 6; g.rect(14, y - 2, W - 28, 1).fill(0xb8a898); y += 5; gen.groups.forEach((v, i) => { const x = 16 + i * 94; node.addChild(this.who(i, x, y, 1.7)); g.rect(x + 29, y + 7, 54, 11).fill(INK).rect(x + 31, y + 9, 50 * Math.min(1, v / 1.7), 7).fill(GROUP_COLOR[i]); }); y += 31;
+    add(own.seen ? `Zuletzt: Tag ${own.seen.day}, ${S.clock(own.seen.at)}` : 'Bei dir noch nicht gelaufen', 16, y); if (own.seen) add(k(own.seen.viewers), W - 16, y, 21, INK, { right: true }); y += 22;
     add(`Beste Zeit: ${this.best(p.genre)}`, 16, y, 21, SOFT); add(`Wert ${S.euro(S.resale(own))}`, W - 16, y, 21, SOFT, { right: true });
     bevel(back, 0, 0, W, y + 32, 0xf1e6cf, 0xffffff, 0x8d7c6a, 3); return node;
   }

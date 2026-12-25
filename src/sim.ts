@@ -20,8 +20,8 @@ export interface Habit { at: number; day: number; streak: number }
 /** Programmpunkt: Sendung (p), Nachrichten (n) oder Werbespot (w). sum/n sammeln die Quote, paid ist das Ergebnis eines Spots. */
 export interface Item { k: Kind; id: number; at: number; sum?: number; n?: number; paid?: number; brand?: string; ep?: number }
 export type Kind = 'p' | 'n' | 'w';
-/** Kassette im Besitz. ep: Folgen, die in diesem Durchlauf schon liefen; fans: 0 bis 1; last: Tag der letzten Folge */
-export interface Owned { id: number; fresh: number; ep: number; fans: number; last: number }
+/** Kassette im Besitz. ep: Folgen, die in diesem Durchlauf schon liefen; fans: 0 bis 1; last: Tag der letzten Folge; seen: letzte Ausstrahlung mit Quote */
+export interface Owned { id: number; fresh: number; ep: number; fans: number; last: number; seen?: { day: number; at: number; viewers: number } }
 /** Zustand einer Sendung zu einem Termin: Aktualität, Folge (ab 0) und Zugkraft durch Fans und Finale */
 export interface Airing { fresh: number; ep: number; boost: number }
 export interface Rating { viewers: number; groups: number[]; shares: number[] }
@@ -513,7 +513,7 @@ export function upgrade(o: any): State | null {
 function onAir(s: State, m: number) {
   s.stations.forEach((st, i) => {
     for (const x of planOf(st, s.day)) if (endOf(x) === m) {
-      if (x.k === 'p') { const o = st.library.find(q => q.id === x.id); if (o) { if (i === 0 && PROGRAMMES[o.id].eps > 1 && o.ep === PROGRAMMES[o.id].eps - 1) s.stats.season = true; aired(s, o); } continue; }
+      if (x.k === 'p') { const o = st.library.find(q => q.id === x.id); if (o) { if (i === 0 && PROGRAMMES[o.id].eps > 1 && o.ep === PROGRAMMES[o.id].eps - 1) s.stats.season = true; aired(s, o); o.seen = { day: s.day, at: x.at, viewers: Math.round(average(x)) }; } continue; }
       if (x.k === 'n') {
         if (i === 0 && newsUsed(s, st) === NEWS_LEN) s.stats.full = true;
         for (const id of st.desk) st.aired[id] = (st.aired[id] ?? 0) + 1;
