@@ -150,7 +150,8 @@ export class Rooms {
   private npcRight(who: string) { this.busts[who] ??= [0, 1, 2].map(m => tex(150, 200, c => bust(c, CAST[who], m))); this.faces = this.busts[who]; const f = this.face = new Sprite(this.faces[0]); f.scale.set(2); f.position.set(930, 194); const m = new Graphics().rect(880, 0, 400, 524).fill(0xffffff); f.mask = m; this.add(m, f, bubble(this.said, 890, 14, 376)); }
   private spine(n: Container, id: number, fresh: number, w: number, h: number, on = false) {
     const p = S.PROGRAMMES[id], tall = h > 40; n.addChild(bevel(new Graphics(), 0, 0, w, h, num(S.GENRES[p.genre].color), on ? 0xffffff : 0xfff0d8, on ? 0xffffff : 0x59324f, 3).rect(w - 66, 10, 52, 6).fill(INK).rect(w - 66, 10, 52 * p.quality / 100, 6).fill(PAPER).rect(w - 66, h - 15, 52, 6).fill(INK).rect(w - 66, h - 15, 52 * fresh, 6).fill(0x7cc576));
-    n.addChild(text(p.title, 10, tall ? 3 : 4, 23, INK, { max: tall ? w - 90 : p.eps > 1 ? w - 268 : w - 156 })); if (!tall) n.addChild(text(`${p.eps > 1 ? `Folge ${(this.g.s.stations[0].library.find(o => o.id === id)?.ep ?? 0) + 1}/${p.eps}  ` : ''}${p.len} Min`, w - 76, 4, 22, INK, { right: true })); if (tall) n.addChild(text(`${S.GENRES[p.genre].name}, ${p.len} Minuten`, 10, 23, 20, INK));
+    const info = tall ? null : text(`${p.eps > 1 ? `${(this.g.s.stations[0].library.find(o => o.id === id)?.ep ?? 0) + 1}/${p.eps}  ` : ''}${p.len} Min`, w - 76, 4, 22, INK, { right: true }); if (info) n.addChild(info);
+    n.addChild(text(p.title, 10, tall ? 3 : 4, 23, INK, { max: info ? w - 98 - info.width : w - 90 })); if (tall) n.addChild(text(`${S.GENRES[p.genre].name}, ${p.len} Minuten`, 10, 23, 20, INK));
   }
   private offer(o: S.Offer): string { return `ab ${k(o.min)} ${o.group < 0 ? 'Zuschauer' : S.GROUPS[o.group].name}`; }
   r_werbung() {
