@@ -58,7 +58,7 @@ export class Rooms {
   root = new Container(); id = ''; private body = new Container(); private over = new Container(); private face: Sprite | null = null; private faces: Texture[] = [];
   private bg: Record<string, Texture> = {}; private busts: Record<string, Texture[]> = {}; private carry: Carry | null = null; private mode = ''; private when = 0; private day = 0; private pick: { day: number; at: number } | null = null; private press: { x: Item; sx: number; sy: number } | null = null; private ghost = new Graphics();
   private mouse = { x: -1, y: -1 }; private bubbleCard: Container | null = null; private tipKey = ''; private spots: { x: number; y: number; w: number; h: number; kind: S.Kind; id: number; key?: string; make?: () => Container }[] = [];
-  private said = ''; private talk = 0; private t = 0; private sel = -1; private page = 0; private tip = 0;
+  private said = ''; private talk = 0; private t = 0; private sel = -1; private page = 0; private gossip: string[] | null = null;
   constructor(private g: Host) {
     this.root.visible = false; this.root.addChild(this.body, this.over); this.root.eventMode = 'static';
     this.over.addChild(this.ghost);
@@ -77,7 +77,7 @@ export class Rooms {
     this.root.on('pointerupoutside', () => { this.press = null; this.cancel(); });
   }
   get open() { return this.root.visible; }
-  enter(id: string) { this.id = id; this.sel = -1; this.page = 0; this.mode = ''; this.when = 0; this.day = 0; this.pick = null; this.menu = ''; this.labDay = 0; this.root.visible = true; sound.play('rein'); this.say(this.hello()); this.render(); }
+  enter(id: string) { this.id = id; this.sel = -1; this.page = 0; this.mode = ''; this.when = 0; this.day = 0; this.pick = null; this.menu = ''; this.labDay = 0; this.gossip = null; this.root.visible = true; sound.play('rein'); this.say(this.hello()); this.render(); }
   leave() { this.cancel(); this.spots = []; this.hover(); if (this.open) sound.play('raus'); this.root.visible = false; this.id = ''; }
   private say(t: string) { this.said = t; this.talk = Math.min(3, t.length / 28); }
   private act(err: string | null, ok: string, sfx: Sfx = 'ok') { sound.play(err ? 'fehler' : sfx); this.say(err ?? ok); this.g.changed(); }
@@ -96,7 +96,7 @@ export class Rooms {
   private add(...n: Container[]) { this.body.addChild(...n); }
   private npc(who: string, y: number, w = 380) { // Porträt steht hinter dem Tresen
     this.busts[who] ??= [0, 1, 2].map(m => tex(150, 200, c => bust(c, CAST[who], m))); this.faces = this.busts[who];
-    const f = this.face = new Sprite(this.faces[0]); f.scale.set(2); f.position.set(20, y - 330); const m = new Graphics().rect(0, 0, 400, y).fill(0xffffff); f.mask = m; this.add(m, f, bubble(this.said, 14, 14, w));
+    const f = this.face = new Sprite(this.faces[0]); f.scale.set(2); f.position.set(20, y - 330); const m = new Graphics().rect(0, 0, 400, y).fill(0xffffff); f.mask = m; this.add(m, f); if (this.said) this.add(bubble(this.said, 14, 14, w));
   }
   /** Gesicht einer Zielgruppe */
   private who(g: number, x: number, y: number, z = 2) { const f = new Sprite(groupFaces()[g]); f.scale.set(z); f.position.set(x, y); return f; }
@@ -411,7 +411,7 @@ export class Rooms {
   r_kantine() {
     this.npc('loeffel', 452, 400); this.add(text('HEUTE', 960, 62, 36, PAPER, { center: true, title: true }));
     ['Eintopf (aus)', 'Eintopf vom Vortag', 'Kartoffelsalat, mutig', 'Pudding, wackelig', 'Gerüchte, frisch'].forEach((t, i) => this.add(text(t, 710, 118 + i * 46, 32, 0xcfe3d2)));
-    this.add(button('Was erzählt man sich?', 710, 366, 300, () => { const l = this.rumours(); this.say(l[this.tip++ % l.length]); this.render(); }));
+    this.add(button('Was erzählt man sich?', 710, 366, 300, () => { this.gossip ??= this.rumours(); const next = this.gossip.shift(); if (!next) this.gossip = null; this.say(next ?? ''); this.render(); } /* Runde zu Ende: Sprechblase weg, danach wieder von vorn */));
   }
   private rumours() { return T.rumours(this.g.s); }
   r_foyer() {
