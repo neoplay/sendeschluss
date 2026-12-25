@@ -2,6 +2,8 @@
 
 Eine eigenständige TV-Sender-Simulation in Pixelgrafik für PC, Tastatur und Maus. Du läufst durch dein Funkhaus, kaufst Filme und Serien, stellst Nachrichten zusammen, verkaufst Werbung und planst den Abend auf fünf Minuten genau, gegen einen oder zwei Konkurrenzsender.
 
+**[Im Browser spielen](https://neoplay.github.io/sendeschluss/)**
+
 Gebaut mit TypeScript und PixiJS.
 
 ## Starten

@@ -5,6 +5,7 @@
 - Vorher müssen Build und passende Tests durchlaufen: `npm run build`, `npm test`, `npm run test:layout`, bei Änderungen an der Bedienung auch `node test/touch.cjs`.
 
 ## Gehostete Version auf GitHub Pages
+- Adresse: https://neoplay.github.io/sendeschluss/, ausgeliefert vom Zweig `gh-pages`.
 - Nur veröffentlichen, wenn ausdrücklich darum gebeten wird. Ein Commit allein ist kein Grund.
 - Bei jeder Veröffentlichung die Patch-Version erhöhen (0.1.0, 0.1.1, 0.1.2 ...), außer es wird eine andere Version genannt. Die erste Version ist 0.1.0.
 - Ablauf:
