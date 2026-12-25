@@ -84,7 +84,7 @@ export const slotOf = (st: Station) => st.slot ?? RIVALS.findIndex(r => r.name =
 /** Bei zwei Gegnern kommt jeden Tag ein anderer zuerst, der zweite 25 Minuten später. */
 export const delay = (s: State, r: number) => (s.errands.length > 1 && (s.day + r) % 2 === 0 ? 25 : 0);
 /** Besorgungen der Konkurrenz: Aufbruch und spätester Zeitpunkt im Schnelldurchlauf */
-export const ERRANDS = [{ from: 750, at: 780, what: 'shop' }, { from: 810, at: 840, what: 'sign' }, { from: 930, at: 960, what: 'shop' }] as const;
+export const ERRANDS = [{ from: 756, at: 780, what: 'shop' }, { from: 816, at: 840, what: 'sign' }, { from: 936, at: 960, what: 'shop' }] as const;
 const AIR_LOSS = 0.5, RECOVERY = 0.08, OFF = 0.42, INERTIA = 0.35, TYPICAL_RIVAL = 0.62;
 
 export const PROGRAMMES: Programme[] = (programmesJson as [string, GenreId, number, number, number][]).map(

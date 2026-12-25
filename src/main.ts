@@ -13,6 +13,8 @@ import { createCursor } from './cursor';
 import { GROUP_COLOR, groupFaces } from './detail';
 
 const KEY = 'sendeschluss-v1', W = 1280, H = 720;
+/** Spielminuten je Sekunde. Figuren und Aufzug laufen im Haus immer in Echtzeit, egal wie schnell die Uhr geht. */
+const TEMPO = { haus: 2, raum: 1, nickerchen: 20 };
 const newCode = () => 1 + Math.floor(Math.random() * 999_999); // nur der Startcode selbst ist wirklich zufällig
 const fresh = (level = 1, rivals = [0], code = newCode(), days = 10, name = 'Kanal Kurbel') => S.newGame(code, level, rivals, days, name);
 
@@ -219,9 +221,9 @@ async function boot(d: { s?: S.State }) {
   app.ticker.add(tk => {
     const dt = Math.min(0.1, tk.deltaMS / 1000); t += dt; const s = g.s, run = mode === 'spiel' && s.phase === 'run';
     const ax = axis(['ArrowLeft'], ['ArrowRight']), ay = axis(['ArrowDown'], ['ArrowUp']);
-    const rate = until ? 110 : rooms.open ? 1.5 : 3; // Spielminuten je Sekunde
+    const rate = until ? TEMPO.nickerchen : rooms.open ? TEMPO.raum : TEMPO.haus;
     world.silent = !!until; sound.mood(mode === 'titel' ? 'titel' : s.phase !== 'run' ? 'zeitung' : s.minute >= S.OPEN ? 'abend' : 'tag', mode === 'pause' || !!until || !!sheet && mode !== 'titel');
-    if (mode !== 'pause' && world.update(dt, run ? dt * rate / 3 : 0, s, run ? ax : 0, run ? ay : 0, run && !rooms.open && !until)) g.changed();
+    if (mode !== 'pause' && world.update(dt, run ? dt * rate / TEMPO.haus : 0, s, run ? ax : 0, run ? ay : 0, run && !rooms.open && !until)) g.changed();
     if (run && !moved && (world.p.moving || world.p.mode !== 'walk' || rooms.open)) { moved = true; drawTop(); drawGoal(); }
     rooms.update(dt);
     if (run && moved) {
@@ -235,7 +237,7 @@ async function boot(d: { s?: S.State }) {
   setInterval(() => { if (mode === 'spiel' && moved && g.s.phase === 'run') save(); }, 1000); addEventListener('pagehide', save); document.addEventListener('visibilitychange', save);
   const h = (window as any).claude?.hot; h?.snapshot?.(() => { if (mode === 'titel') return {}; if (g.s.phase === 'run') g.s.house = world.store(); return { s: g.s }; });
   const pointer = createCursor(app, pointerLayer);
-  (window as any).sendeschluss = { sound, SONGS, Synth, S, sheet: open, top, hud, note, pointer, g, world, rooms, stage, begin };
+  (window as any).sendeschluss = { TEMPO, sound, SONGS, Synth, S, sheet: open, top, hud, note, pointer, g, world, rooms, stage, begin };
 }
 const hotApi = (window as any).claude?.hot;
 hotApi?.ready ? hotApi.ready(boot) : boot(hotApi?.data ?? {});
