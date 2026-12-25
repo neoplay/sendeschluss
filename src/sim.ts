@@ -77,9 +77,12 @@ export const LEVELS = [
   { name: 'Schwer', cash: 200_000, rival: 360_000, cost: 50_000, noise: 0.03, spots: 2, learn: 1, react: 2, buys: 2, sponsor: 90_000, grow: 0.06, text: 'Knappe Kasse, reiche und schlaue Gegner' },
 ];
 /** Konkurrenzsender. fav sind Lieblingsgenres beim Einkauf. */
-export const RIVALS: { name: string; who: string; fav: GenreId[]; text: string; titles: string[] }[] = [
-  { name: 'Tele Tusch', who: 'rivalin', fav: ['romanze', 'krimi', 'doku'], text: 'Gediegen: Romanzen, Krimis, Dokus', titles: ['Titanickel', 'Game of Thermen', 'Die Sendung mit der Laus', 'Akte Nix', 'Wer wird Millimeter?', 'The Big Bäng Theke', 'Terra Extrakäse'] },
-  { name: 'TV Zickzack', who: 'zickzack', fav: ['grusel', 'komoedie', 'abenteuer', 'show'], text: 'Laut und jung: Grusel, Komödien, Shows', titles: ['Der weiße Hering', 'Nacht-Reiher', 'Stromausfall im Büro', 'How I Met Your Vermieter', 'Drei Fragebögen', 'Super Klein Wir', 'Schlag den Staub'] },
+/** Startausstattung: Summe der Neupreise in Tausend, Sendeminuten am Stück und Durchschnittsqualität */
+export interface Start { price: number; minutes: number; quality: number }
+const MY_START: Start = { price: 610, minutes: 345, quality: 56 };
+export const RIVALS: { name: string; who: string; fav: GenreId[]; text: string; start: Start }[] = [
+  { name: 'Tele Tusch', who: 'rivalin', fav: ['romanze', 'krimi', 'doku'], text: 'Gediegen: Romanzen, Krimis, Dokus', start: { price: 541, minutes: 300, quality: 53 } },
+  { name: 'TV Zickzack', who: 'zickzack', fav: ['grusel', 'komoedie', 'abenteuer', 'show'], text: 'Laut und jung: Grusel, Komödien, Shows', start: { price: 380, minutes: 290, quality: 48 } },
 ];
 /** Kennnummer eines Senders: 0 bist du, 1 Tele Tusch, 2 TV Zickzack. Bestimmt Farbe, Turm und Figur, egal wer mitspielt. */
 export const slotOf = (st: Station) => st.slot;
@@ -500,16 +503,32 @@ export function aiPlan(s: State, me: number, day: number) {
 /** Erledigt die nächste Besorgung des Konkurrenten r (0 oder 1). */
 export function runErrand(s: State, r: number) { const e = ERRANDS[s.errands[r]++]; if (e?.what === 'shop') aiShop(s, r + 1); else if (e) aiSign(s, r + 1); }
 
+/**
+ * Sieben Startkassetten aus dem Startcode. Vorn steht ein guter Film für 20 Uhr, dazu kommen eine starke Serie und fünf mittlere Titel.
+ * Gezogen wird, bis Wert, Sendezeit und Qualität nah an der Vorgabe liegen, damit jeder Code gleich gute Chancen bietet.
+ */
+function starters(seed: number, slot: number, goal: Start, used: Set<number>, fav: GenreId[] = []): number[] {
+  const r = dice({ seed }, 'startkassetten', slot), free = PROGRAMMES.filter(p => !used.has(p.id)), film = (p: Programme) => p.eps === 1, good = (p: Programme) => p.quality >= 64 && p.quality <= 77;
+  const stars = free.filter(p => film(p) && good(p) && p.len >= 80 && (fav.length ? fav.includes(p.genre) : GENRES[p.genre].hours[2] >= 0.8)), hits = free.filter(p => !film(p) && good(p)), rest = free.filter(p => p.quality >= 33 && p.quality <= 62);
+  const one = (list: Programme[]) => list[Math.floor(r() * list.length)]; let best: Programme[] = [], miss = Infinity;
+  for (let n = 0; n < 4000 && miss > 1; n++) {
+    const set = [one(stars), one(hits)]; for (let k = 0; set.length < 7 && k < 40; k++) { const p = one(rest); if (!set.some(q => q.genre === p.genre)) set.push(p); }
+    if (set.length < 7 || new Set(set.map(p => p.genre)).size < 7) continue; const series = set.filter(p => !film(p)).length; if (series < 4 || series > 6 || fav.some(g => !set.some(p => p.genre === g))) continue;
+    const off = (v: number, want: number, ok: number) => Math.abs(v - want) / ok, sum = (f: (p: Programme) => number) => set.reduce((a, p) => a + f(p), 0);
+    const m = Math.max(off(sum(p => p.price) / 1000, goal.price, 25), off(sum(p => p.len), goal.minutes, 30), off(sum(p => p.quality) / 7, goal.quality, 2.5)); if (m < miss) { miss = m; best = set; }
+  }
+  best.forEach(p => used.add(p.id)); return best.map(p => p.id);
+}
 // ---------- Ablauf ----------
 export function newGame(seed: number, level = 1, rivals: number[] = [0], days = 10, name = 'Kanal Kurbel'): State {
-  const mk = (slot: number, n: string, cash: number, titles: string[]): Station => ({
-    slot, name: n, cash, library: titles.map(t => ({ id: PROGRAMMES.findIndex(p => p.title === t), ...NEW })), contracts: [], plan: {}, clips: [], desk: [], aired: {}, habit: null, up: { mast: 0, werbung: 0, strom: 0, lager: 0 }, build: null, air: null, now: null, dayLog: emptyLog(),
+  const used = new Set<number>(), mk = (slot: number, n: string, cash: number, tapes: number[]): Station => ({
+    slot, name: n, cash, library: tapes.map(id => ({ id, ...NEW })), contracts: [], plan: {}, clips: [], desk: [], aired: {}, habit: null, up: { mast: 0, werbung: 0, strom: 0, lager: 0 }, build: null, air: null, now: null, dayLog: emptyLog(),
   });
   const s: State = {
     log: [], trend: [], papers: [], diary: [], pulls: [], days, goal: null as unknown as Goal, stats: newStats(), awards: [], level, seed, day: 1, minute: DAY_START, market: [], offers: [], signed: [], curve: [], errands: rivals.map(() => 0), wire: [], house: null, news: [], phase: 'run',
     stations: [
-      mk(0, name, LEVELS[level].cash, ['Der Pasta-Pate', 'Eine schrecklich nette Hausverwaltung', 'Löwenzahnarzt', 'Stranger Dings', 'Galileoh-weh', 'Deutschland sucht den Superstau', 'Rote Dosen']),
-      ...rivals.map(i => mk(i + 1, RIVALS[i].name, LEVELS[level].rival, RIVALS[i].titles)),
+      mk(0, name, LEVELS[level].cash, starters(seed, 0, MY_START, used)),
+      ...rivals.map(i => mk(i + 1, RIVALS[i].name, LEVELS[level].rival, starters(seed, i + 1, RIVALS[i].start, used, RIVALS[i].fav))),
     ],
   };
   fillMarket(s); fillOffers(s); fillWire(s); s.goal = makeGoal(s);
