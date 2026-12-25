@@ -7,8 +7,14 @@
 ## Gehostete Version auf GitHub Pages
 - Adresse: https://neoplay.github.io/sendeschluss/, ausgeliefert vom Zweig `gh-pages`.
 - Nur veröffentlichen, wenn ausdrücklich darum gebeten wird. Ein Commit allein ist kein Grund.
-- Bei jeder Veröffentlichung die Patch-Version erhöhen (0.1.0, 0.1.1, 0.1.2 ...), außer es wird eine andere Version genannt. Die erste Version ist 0.1.0.
-- Ablauf:
-  1. `npm version patch --no-git-tag-version` (entfällt bei 0.1.0), committen und pushen
+- Vor jeder Veröffentlichung selbst eine neue Version vorschlagen und die Entscheidung abwarten. Erst danach Version erhöhen und veröffentlichen. Wird mit der Bitte schon eine Version genannt, gilt diese ohne Rückfrage.
+- Grundlage ist, was seit der letzten Veröffentlichung passiert ist: Der letzte Commit auf `gh-pages` nennt Version und Quell-Commit, `git log <Quell-Commit>..main` zeigt den Rest.
+  - **patch** (0.1.0 → 0.1.1): Korrekturen, Texte, Optik, kleine Verbesserungen an Vorhandenem
+  - **minor** (0.1.0 → 0.2.0): neue Funktionen, neue Inhalte oder spürbar andere Balance
+  - **major** (0.1.0 → 1.0.0): grundlegender Umbau oder ein Meilenstein wie die erste fertige Fassung
+- Der Vorschlag enthält die neue Version, eine kurze Begründung und die wichtigsten Änderungen für Spieler. Dazu sagen, falls laufende Partien nicht mehr weitergehen.
+- Ablauf nach der Entscheidung:
+  1. `npm version <patch|minor|major> --no-git-tag-version`, committen und pushen
   2. `scripts/pages.sh` baut das Spiel und pusht es auf den Zweig `gh-pages`; Version und Quell-Commit stehen dort in der Commit-Nachricht
+  3. prüfen, dass die neue Fassung unter der Adresse läuft
 - Auf `gh-pages` liegt nur das gebaute Spiel. Dort nie von Hand arbeiten.
