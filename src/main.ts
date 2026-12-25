@@ -215,7 +215,7 @@ async function boot(d: { s?: S.State }) {
     if (/^[0-4]$/.test(key)) world.press(Number(key));
     else if (key === 'enter') { const n = world.near(); if (n) { world.p.goal = null; rooms.enter(n.id); } }
   });
-  addEventListener('wheel', e => { e.preventDefault(); if (mode === 'spiel' && g.s.phase === 'run' && !rooms.open && !until) world.peek(Math.sign(e.deltaY) * Math.min(60, Math.abs(e.deltaY) * 0.5)); }, { passive: false });
+  addEventListener('wheel', e => { e.preventDefault(); if (mode === 'spiel' && g.s.phase === 'run' && rooms.open && !until && !sheet && e.deltaY) rooms.wheel(Math.sign(e.deltaY)); if (mode === 'spiel' && g.s.phase === 'run' && !rooms.open && !until) world.peek(Math.sign(e.deltaY) * Math.min(60, Math.abs(e.deltaY) * 0.5)); }, { passive: false });
   addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
   const axis = (a: string[], b: string[]) => Number(b.some(k => down.has(k))) - Number(a.some(k => down.has(k)));
   app.ticker.add(tk => {

@@ -21,6 +21,13 @@ const SORTS = {
   kurz: ['Kürzeste zuerst', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[a.id].len - S.PROGRAMMES[b.id].len],
   titel: ['Titel A bis Z', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[a.id].title.localeCompare(S.PROGRAMMES[b.id].title, 'de')],
 } as const satisfies Record<string, readonly [string, (a: S.Owned, b: S.Owned) => number]>;
+/** Beim Verkaufen zusätzlich nach Erlös und mit den schwächsten zuerst */
+const SELL_SORTS = {
+  teuer: ['Höchster Erlös', (a: S.Owned, b: S.Owned) => S.resale(b) - S.resale(a)],
+  billig: ['Niedrigster Erlös', (a: S.Owned, b: S.Owned) => S.resale(a) - S.resale(b)],
+  schwach: ['Schwächste zuerst', (a: S.Owned, b: S.Owned) => SORTS.stark[1](b, a)],
+  ...SORTS,
+} as const;
 const PX = 92, PY = 98, PH = 73, CELL = 61; // Raster des Sendeplans
 const num = (c: string) => parseInt(c.slice(1), 16), cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '.' : s);
 const k = (n: number) => Math.round(n) + ' Tsd.';
@@ -84,7 +91,7 @@ export class Rooms {
     if (!this.id) { this.hover(); return; }
     const key = this.id + (/^(chef|dach)$/.test(this.id) && this.g.s.minute < 1080 ? 'Tag' : ''); this.bg[key] ??= tex(640, 320, c => { SCENES[key](c); finishScene(c, key); }); const b = new Sprite(this.bg[key]); b.scale.set(2); this.body.addChild(b);
     (this as any)['r_' + this.id]();
-    this.body.addChild(button('Raus (Esc)', 1118, 590, 150, () => this.g.close())); if (this.id === 'programm') this.drawMenu(); this.tipKey = '-'; this.hover();
+    this.body.addChild(button('Raus (Esc)', 1118, 590, 150, () => this.g.close())); if (this.id === 'programm' || this.id === 'boerse') this.drawMenu(); this.tipKey = '-'; this.hover();
   }
   private add(...n: Container[]) { this.body.addChild(...n); }
   private npc(who: string, y: number, w = 380) { // Porträt steht hinter dem Tresen
@@ -99,8 +106,9 @@ export class Rooms {
 
   r_boerse() {
     const s = this.g.s, st = s.stations[0], sell = this.mode === 'verkauf'; this.npc('rollo', 500, 384);
-    const all = sell ? [...st.library].sort((a, b) => S.resale(b) - S.resale(a)).map(o => o.id) : s.market; if (this.page * 8 >= all.length) this.page = 0;
+    const all = sell ? [...st.library].sort(SELL_SORTS[this.sellSort][1]).map(o => o.id) : s.market;
     const own = (id: number) => st.library.find(o => o.id === id), price = (id: number) => (sell ? S.resale(own(id)!) : S.PROGRAMMES[id].price);
+    this.pager(all.length, 734, 473, 206, { x: 414, y: 28, w: 846, h: 485 }); if (sell) this.add(button('Sortieren', 1118, 473, 142, () => this.toggleMenu('sort'), true, 36));
     all.slice(this.page * 8, this.page * 8 + 8).forEach((id, i) => {
       const p = S.PROGRAMMES[id], n = new Container(), x = 430 + (i % 4) * 205, y = 42 + Math.floor(i / 4) * 214;
       n.addChild(bevel(new Graphics(), 0, 0, 190, 196, num(S.GENRES[p.genre].color), 0xfff4e6, this.sel === id ? 0xffffff : 0x59324f, this.sel === id ? 6 : 4));
@@ -109,8 +117,7 @@ export class Rooms {
       if (sell) this.spots.push({ x, y, w: 190, h: 196, kind: 'p', id });
       n.position.set(x, y); hot(n, () => { this.sel = id; this.say(T.opinion(s, id, sell)); this.render(); }); this.add(n);
     });
-    this.add(button(sell ? 'Kaufen' : 'Verkaufen', 1118, 536, 150, () => { this.mode = sell ? '' : 'verkauf'; this.sel = -1; this.page = 0; this.say(sell ? 'Zurück zur Neuware!' : 'Zeig mal, was du loswerden willst.'); this.render(); }));
-    if (all.length > 8) this.add(button('Mehr', 300, 580, 100, () => { this.page++; this.render(); }));
+    this.add(button(sell ? 'Kaufen' : 'Verkaufen', 1118, 536, 150, () => { this.mode = sell ? '' : 'verkauf'; this.menu = ''; this.sel = -1; this.page = 0; this.say(sell ? 'Zurück zur Neuware!' : 'Zeig mal, was du loswerden willst.'); this.render(); }));
     if (all.includes(this.sel)) {
       const p = S.PROGRAMMES[this.sel]; this.add(bevel(new Graphics(), 420, 516, 680, 110, 0xfff4e6, 0xffffff, 0xb8a898), text(p.title, 440, 528, 32, INK, { max: 385 }), text(this.info(p.id, sell ? own(p.id)?.fresh : undefined), 440, 562, 21, 0x59324f),
         button(sell ? 'Weg damit' : 'Kaufen', 940, 570, 140, () => { const e = sell ? S.sell(s, st, p.id) : S.buy(s, st, p.id); if (!e) this.sel = -1; this.act(e, sell ? 'Abgemacht, das Geld ist auf deinem Konto.' : 'Gute Wahl! Liegt schon im Programmbüro.', 'kasse'); }, sell || st.cash >= p.price));
@@ -158,20 +165,31 @@ export class Rooms {
     if (!st.contracts.length) this.add(text('Noch keine. Such dir oben etwas aus, das deine Quote schafft.', 24, 520, 26, 0x59324f));
   }
   // ---------- Filter und Sortierung der Kassetten ----------
-  private filter = ''; private sort: keyof typeof SORTS = 'stark'; private menu: '' | 'filter' | 'sort' = '';
+  private filter = ''; private sort: keyof typeof SORTS = 'stark'; private sellSort: keyof typeof SELL_SORTS = 'teuer'; private menu: '' | 'filter' | 'sort' = '';
   private fits(o: S.Owned, f: string) { const p = S.PROGRAMMES[o.id]; return !f || (f === 'serien' ? p.eps > 1 : f === 'einzeln' ? p.eps === 1 : p.genre === f); }
   private filterName(f: string) { return f === '' ? 'Alle' : f === 'serien' ? 'Serien' : f === 'einzeln' ? 'Einzeln' : S.GENRES[f as S.GenreId].name; }
+  private pages = 1; private pageArea = { x: 0, y: 0, w: 0, h: 0 }; private wheelAt = 0;
+  /** Blättern in Listen zu je acht: Pfeile mit Seitenzahl, dazu das Mausrad über der Liste */
+  private pager(count: number, x: number, y: number, w: number, area: { x: number; y: number; w: number; h: number }) {
+    this.pages = Math.max(1, Math.ceil(count / 8)); this.page = Math.max(0, Math.min(this.pages - 1, this.page)); this.pageArea = area; if (this.pages < 2) return;
+    this.add(new Graphics().rect(x + 38, y, w - 76, 36).fill(INK), button('<', x, y, 40, () => this.turn(-1), this.page > 0, 36), text(`${this.page + 1} von ${this.pages}`, x + w / 2, y + 5, 25, PAPER, { center: true }), button('>', x + w - 40, y, 40, () => this.turn(1), this.page < this.pages - 1, 36));
+  }
+  private turn(by: number) { const p = Math.max(0, Math.min(this.pages - 1, this.page + by)); if (p === this.page) return; this.page = p; if (this.id === 'boerse') this.sel = -1; this.render(); }
+  wheel(dir: number) {
+    const a = this.pageArea, { x, y } = this.mouse; if (!/^(boerse|programm)$/.test(this.id) || this.menu || this.carry || this.press || x < a.x || y < a.y || x > a.x + a.w || y > a.y + a.h) return;
+    const now = performance.now(); if (now - this.wheelAt < 160) return; this.wheelAt = now; this.turn(dir); // Touchpads schicken viele kleine Schritte
+  }
   private toggleMenu(m: 'filter' | 'sort') { this.menu = this.menu === m ? '' : m; this.render(); }
   /** Ausklappmenü unter den Knöpfen; ein Klick daneben schließt es */
   private drawMenu() {
-    if (!this.menu) return; const lib = this.g.s.stations[0].library, isF = this.menu === 'filter';
-    const rows = isF ? ['', 'einzeln', 'serien', ...Object.keys(S.GENRES)].map(f => ({ id: f, name: this.filterName(f), n: lib.filter(o => this.fits(o, f)).length })).filter(r => r.n || !r.id || r.id === this.filter) : (Object.keys(SORTS) as (keyof typeof SORTS)[]).map(id => ({ id, name: SORTS[id][0], n: -1 }));
-    const close = hot(new Graphics().rect(0, 0, 1280, 640).fill({ color: INK, alpha: 0.001 }), e => { e.stopPropagation(); this.menu = ''; this.render(); }), w = 258, x = 998, y = 64, box = new Container(); close.cursor = 'default'; box.position.set(x, y);
+    if (!this.menu) return; const lib = this.g.s.stations[0].library, isF = this.menu === 'filter', shop = this.id === 'boerse', sorts = shop ? SELL_SORTS : SORTS;
+    const rows = isF ? ['', 'einzeln', 'serien', ...Object.keys(S.GENRES)].map(f => ({ id: f, name: this.filterName(f), n: lib.filter(o => this.fits(o, f)).length })).filter(r => r.n || !r.id || r.id === this.filter) : (Object.keys(sorts) as (keyof typeof SELL_SORTS)[]).map(id => ({ id, name: SELL_SORTS[id][0], n: -1 }));
+    const close = hot(new Graphics().rect(0, 0, 1280, 640).fill({ color: INK, alpha: 0.001 }), e => { e.stopPropagation(); this.menu = ''; this.render(); }), w = 258, x = shop ? 1002 : 998, y = shop ? 469 - rows.length * 34 - 12 : 64, box = new Container(); close.cursor = 'default'; box.position.set(x, y);
     box.addChild(bevel(new Graphics(), 0, 0, w, rows.length * 34 + 12, 0xf1e6cf, 0xffffff, 0x8d7c6a, 3));
     rows.forEach((r, i) => {
-      const on = r.id === (isF ? this.filter : this.sort), row = new Container(); row.position.set(6, 6 + i * 34); const g = new Graphics().rect(0, 0, w - 12, 33).fill(on ? YOU : 0xf1e6cf); if (r.id in S.GENRES) g.rect(8, 9, 14, 14).fill(INK).rect(10, 11, 10, 10).fill(num(S.GENRES[r.id as S.GenreId].color));
+      const on = r.id === (isF ? this.filter : shop ? this.sellSort : this.sort), row = new Container(); row.position.set(6, 6 + i * 34); const g = new Graphics().rect(0, 0, w - 12, 33).fill(on ? YOU : 0xf1e6cf); if (r.id in S.GENRES) g.rect(8, 9, 14, 14).fill(INK).rect(10, 11, 10, 10).fill(num(S.GENRES[r.id as S.GenreId].color));
       row.addChild(g, text(r.name, isF ? 32 : 12, 5, 24, INK)); if (r.n >= 0) row.addChild(text(String(r.n), w - 24, 5, 24, 0x59324f, { right: true }));
-      hot(row, e => { e.stopPropagation(); if (isF) this.filter = r.id; else this.sort = r.id as keyof typeof SORTS; this.menu = ''; this.page = 0; this.render(); }); box.addChild(row);
+      hot(row, e => { e.stopPropagation(); if (isF) this.filter = r.id; else if (shop) { this.sellSort = r.id as keyof typeof SELL_SORTS; this.sel = -1; } else this.sort = r.id as keyof typeof SORTS; this.menu = ''; this.page = 0; this.render(); }); box.addChild(row);
     });
     this.add(close, box); this.spots = [];
   }
@@ -212,13 +230,12 @@ export class Rooms {
       this.add(text(this.said || (sel.k !== 'w' ? `${cut(S.titleOf(st, { ...sel, ep: undefined }), 42)}\n${S.clock(sel.at)} bis ${S.clock(S.endOf(sel))}, ${this.episode(sel) && `${this.episode(sel)}, `}${sel.n ? 'gesehen ' + k(S.average(sel)) : (this.episode(sel) ? '~' : 'Prognose ') + k(r?.viewers ?? 0)}` : `Spot ${sel.brand ?? c?.brand ?? ''}\n${S.clock(sel.at)}, ${c && r ? `braucht ${k(c.min)}, Prognose ${k(S.reached(c, r))}` : sel.paid ? 'bezahlt' : 'nicht bezahlt'}`), 40, y - 7, 22, PAPER, { w: 400 })); if (r && !this.said) this.crowd(40, y + 35, r.groups.map((v, g) => v / 160), 56, undefined, 1.5);
       this.add(button('-5 Min', 450, y, 116, () => go(-5), free, 38), button('+5 Min', 572, y, 116, () => go(5), free, 38), button('Weg', 700, y, 120, () => { S.remove(s, st, day, sel); this.pick = null; this.g.changed(); }, free, 38));
     } else this.add(text(this.said || 'Kassetten und Spots auf ein 5-Minuten-Kästchen ziehen. Was im Weg ist, rückt nach hinten. Rechtsklick entfernt.', 40, y - 1, 23, 0xe3c5d6, { w: 780 }));
-    const per = 8, lib = st.library.filter(o => this.fits(o, this.filter)).sort(SORTS[this.sort][1]); if (this.page * per >= lib.length) this.page = 0;
+    const per = 8, lib = st.library.filter(o => this.fits(o, this.filter)).sort(SORTS[this.sort][1]); this.pager(lib.length, 1050, 388, 206, { x: 860, y: 60, w: 400, h: 364 });
     this.add(text('Kassetten', 874, 30, 28, PAPER), button(this.filter ? this.filterName(this.filter) : 'Filter', 998, 27, 122, () => this.toggleMenu('filter'), true, 32), button('Sortieren', 1126, 27, 130, () => this.toggleMenu('sort'), true, 32));
     if (!lib.length) this.add(text('Keine Kassette passt zum Filter.', 876, 106, 24, 0xe3c5d6));
     lib.slice(this.page * per, this.page * per + per).forEach((o, i) => { const n = new Container(); this.spine(n, o.id, o.fresh, 384, 34); n.position.set(872, 98 + i * 36); this.add(n); this.grab(n, 'p', o.id); });
     const nn = new Container(), full = S.newsUsed(s, st); nn.addChild(bevel(new Graphics(), 0, 0, 384, 34, 0xff9a7a, 0xfff0d8, 0x59324f, 3), text(S.NEWS, 10, 4, 23, INK), text(`${full}/15 gefüllt  15 Min`, 374, 4, 22, INK, { right: true })); nn.position.set(872, 62); this.add(nn); this.grab(nn, 'n', 0);
-    if (lib.length > per) this.add(button('Mehr', 1160, 388, 96, () => { this.page++; this.render(); }, true, 32));
-    this.add(text('Werbespots, je 5 Minuten', 874, 392, 26, PAPER));
+    this.add(text('Spots, je 5 Min', 874, 392, 26, PAPER));
     st.contracts.forEach((c, i) => { const n = new Container(), left = c.left - S.plannedSpots(s, st, c.id); n.addChild(new Graphics().rect(0, 0, 384, 38).fill(left ? YOU : 0x8d7c92), text(c.brand, 8, 1, 22, INK, { max: 290 }), text(`${left}x`, 340, 1, 22, INK, { right: true }), text(`${this.offer(c)}, bis Tag ${c.due}`, 8, 18, 20, 0x59324f)); if (c.group >= 0) n.addChild(this.who(c.group, 352, 5)); n.position.set(872, 422 + i * 41); this.add(n); if (left) this.grab(n, 'w', c.id); });
     if (!st.contracts.length) this.add(text('Keine Verträge. Die gibt es bei Dita in der Werbeagentur.', 876, 428, 24, 0xe3c5d6, { w: 370 }));
   }
