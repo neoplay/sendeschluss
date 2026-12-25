@@ -61,7 +61,7 @@ export const SCENE_DETAIL: Record<string, (c: C) => void> = {
   foyer: c => { box(c, 214, 22, 104, 94, '#8d5a34', '#c98a52', '#5f3320'); for (let i = 0; i < 20; i++) { const x = 224 + (i % 5) * 19, y = 32 + Math.floor(i / 5) * 21; R(c, '#ffe14d', x, y, 5, 3); if (i % 6 !== 2) { R(c, '#dfe9ec', x + 1, y + 3, 3, 11); R(c, '#dfe9ec', x + 3, y + 9, 3, 2); R(c, '#d6455d', x, y + 12, 5, 4); } } R(c, '#ffe14d', 0, 240, 300, 2); R(c, '#61202c', 14, 254, 272, 52); R(c, '#9c3a4a', 17, 257, 266, 46); disc(c, '#ffe14d', 150, 280, 18, 16); disc(c, '#b87a14', 150, 280, 14, 12); line(c, W, 150, 288, 150, 270, 2); for (const r of [5, 9]) for (let a = -4; a <= 4; a++) R(c, W, 150 + Math.sin(a * 0.25) * r, 272 - Math.cos(a * 0.25) * r, 2, 2);
     disc(c, '#ffe14d', 222, 218, 11, 8); disc(c, '#fff0a0', 219, 215, 4, 3); R(c, '#7d5a24', 210, 221, 25, 4); R(c, K, 220, 207, 4, 3); for (let i = 0; i < 4; i++) { R(c, i % 2 ? '#d9cdb8' : '#f1e6cf', 248, 220 - i * 3, 44, 3); } R(c, K, 254, 212, 20, 1); bigPhone(c, 8, 192, '#4a2f3c', '#2a1636'); },
   dach: c => roofStuff(c), dachTag: c => roofStuff(c),
-  programm: c => { for (const [x, y] of [[13, 11], [414, 11], [13, 307], [414, 307]]) { disc(c, '#c97c4a', x, y, 2); R(c, K, x - 1, y, 2, 1); } R(c, '#c97c4a', 10, 8, 410, 1); grain(c, 436, 16, 190, 290, '#54301f'); },
+  programm: c => { for (const [x, y] of [[13, 11], [414, 11], [13, 307], [414, 307]]) { disc(c, '#c97c4a', x, y, 2); R(c, K, x - 1, y, 2, 1); } R(c, '#c97c4a', 10, 8, 410, 1); grain(c, 436, 16, 190, 172, '#54301f'); grain(c, 436, 208, 190, 98, '#54301f'); },
 };
 function roofStuff(c: C) { // Werkzeug, Kabel und Geländer
   for (let x = 0; x < 640; x += 14) R(c, K, x, 236, 2, 30); R(c, K, 0, 234, 640, 3); R(c, '#8d7c92', 0, 234, 640, 1);

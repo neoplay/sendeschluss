@@ -51,7 +51,7 @@ const SCENES: Record<string, (c: C) => void> = {
   chef: c => chef(c, false), chefTag: c => chef(c, true),
   dach: c => roof(c, false), dachTag: c => roof(c, true),
   foyer: c => { paper(c, '#d9a066', '#d09559', 230); for (let y = 230; y < 320; y += 18) for (let x = 0; x < 640; x += 36) R(c, ((x / 36 + (y - 230) / 18) % 2) ? '#3a1d3f' : '#e6d5c0', x, y, 36, 18); R(c, '#5f3320', 330, 16, 296, 206); R(c, '#fff4e6', 336, 22, 284, 194); R(c, '#c25060', 0, 224, 300, 6); R(c, '#8a2f3e', 0, 230, 300, 90); R(c, '#61202c', 0, 230, 300, 3); },
-  programm: c => { paper(c, '#5183a9', '#48789c'); R(c, '#5f3320', 10, 8, 410, 306); R(c, '#2a1636', 14, 12, 402, 298); wood(c, 428, 8, 206, 306); },
+  programm: c => { paper(c, '#5183a9', '#48789c'); R(c, '#5f3320', 10, 8, 410, 306); R(c, '#2a1636', 14, 12, 402, 298); wood(c, 428, 8, 206, 190); wood(c, 428, 200, 206, 114); },
 };
 
 export class Rooms {
@@ -108,7 +108,7 @@ export class Rooms {
     const s = this.g.s, st = s.stations[0], sell = this.mode === 'verkauf'; this.npc('rollo', 500, 384);
     const all = sell ? [...st.library].sort(SELL_SORTS[this.sellSort][1]).map(o => o.id) : s.market;
     const own = (id: number) => st.library.find(o => o.id === id), price = (id: number) => (sell ? S.resale(own(id)!) : S.PROGRAMMES[id].price);
-    this.pager(all.length, 734, 473, 206, { x: 414, y: 28, w: 846, h: 485 }); if (sell) this.add(button('Sortieren', 1118, 473, 142, () => this.toggleMenu('sort'), true, 36));
+    this.pager(all.length, 8, 734, 473, 206, { x: 414, y: 28, w: 846, h: 485 }); if (sell) this.add(button('Sortieren', 1118, 473, 142, () => this.toggleMenu('sort'), true, 36));
     all.slice(this.page * 8, this.page * 8 + 8).forEach((id, i) => {
       const p = S.PROGRAMMES[id], n = new Container(), x = 430 + (i % 4) * 205, y = 42 + Math.floor(i / 4) * 214;
       n.addChild(bevel(new Graphics(), 0, 0, 190, 196, num(S.GENRES[p.genre].color), 0xfff4e6, this.sel === id ? 0xffffff : 0x59324f, this.sel === id ? 6 : 4));
@@ -169,9 +169,9 @@ export class Rooms {
   private fits(o: S.Owned, f: string) { const p = S.PROGRAMMES[o.id]; return !f || (f === 'serien' ? p.eps > 1 : f === 'einzeln' ? p.eps === 1 : p.genre === f); }
   private filterName(f: string) { return f === '' ? 'Alle' : f === 'serien' ? 'Serien' : f === 'einzeln' ? 'Einzeln' : S.GENRES[f as S.GenreId].name; }
   private pages = 1; private pageArea = { x: 0, y: 0, w: 0, h: 0 }; private wheelAt = 0;
-  /** Blättern in Listen zu je acht: Pfeile mit Seitenzahl, dazu das Mausrad über der Liste */
-  private pager(count: number, x: number, y: number, w: number, area: { x: number; y: number; w: number; h: number }) {
-    this.pages = Math.max(1, Math.ceil(count / 8)); this.page = Math.max(0, Math.min(this.pages - 1, this.page)); this.pageArea = area; if (this.pages < 2) return;
+  /** Blättern in Listen: Pfeile mit Seitenzahl, dazu das Mausrad über der Liste */
+  private pager(count: number, per: number, x: number, y: number, w: number, area: { x: number; y: number; w: number; h: number }) {
+    this.pages = Math.max(1, Math.ceil(count / per)); this.page = Math.max(0, Math.min(this.pages - 1, this.page)); this.pageArea = area; if (this.pages < 2) return;
     this.add(new Graphics().rect(x + 38, y, w - 76, 36).fill(INK), button('<', x, y, 40, () => this.turn(-1), this.page > 0, 36), text(`${this.page + 1} von ${this.pages}`, x + w / 2, y + 5, 25, PAPER, { center: true }), button('>', x + w - 40, y, 40, () => this.turn(1), this.page < this.pages - 1, 36));
   }
   private turn(by: number) { const p = Math.max(0, Math.min(this.pages - 1, this.page + by)); if (p === this.page) return; this.page = p; if (this.id === 'boerse') this.sel = -1; this.render(); }
@@ -230,17 +230,19 @@ export class Rooms {
       this.add(text(this.said || (sel.k !== 'w' ? `${cut(S.titleOf(st, { ...sel, ep: undefined }), 42)}\n${S.clock(sel.at)} bis ${S.clock(S.endOf(sel))}, ${this.episode(sel) && `${this.episode(sel)}, `}${sel.n ? 'gesehen ' + k(S.average(sel)) : (this.episode(sel) ? '~' : 'Prognose ') + k(r?.viewers ?? 0)}` : `Spot ${sel.brand ?? c?.brand ?? ''}\n${S.clock(sel.at)}, ${c && r ? `braucht ${k(c.min)}, Prognose ${k(S.reached(c, r))}` : sel.paid ? 'bezahlt' : 'nicht bezahlt'}`), 40, y - 7, 22, PAPER, { w: 400 })); if (r && !this.said) this.crowd(40, y + 35, r.groups.map((v, g) => v / 160), 56, undefined, 1.5);
       this.add(button('-5 Min', 450, y, 116, () => go(-5), free, 38), button('+5 Min', 572, y, 116, () => go(5), free, 38), button('Weg', 700, y, 120, () => { S.remove(s, st, day, sel); this.pick = null; this.g.changed(); }, free, 38));
     } else this.add(text(this.said || 'Kassetten und Spots auf ein 5-Minuten-Kästchen ziehen. Was im Weg ist, rückt nach hinten. Rechtsklick entfernt.', 40, y - 1, 23, 0xe3c5d6, { w: 780 }));
-    const per = 8, lib = st.library.filter(o => this.fits(o, this.filter)).sort(SORTS[this.sort][1]); this.pager(lib.length, 1050, 388, 206, { x: 860, y: 60, w: 400, h: 364 });
+    const per = 7, lib = st.library.filter(o => this.fits(o, this.filter)).sort(SORTS[this.sort][1]); this.pager(lib.length, per, 961, 349, 206, { x: 860, y: 60, w: 400, h: 330 });
     this.add(text('Kassetten', 874, 30, 28, PAPER), button(this.filter ? this.filterName(this.filter) : 'Filter', 998, 27, 122, () => this.toggleMenu('filter'), true, 32), button('Sortieren', 1126, 27, 130, () => this.toggleMenu('sort'), true, 32));
     if (!lib.length) this.add(text('Keine Kassette passt zum Filter.', 876, 106, 24, 0xe3c5d6));
     lib.slice(this.page * per, this.page * per + per).forEach((o, i) => { const n = new Container(); this.spine(n, o.id, o.fresh, 384, 34); n.position.set(872, 98 + i * 36); this.add(n); this.grab(n, 'p', o.id); });
     const nn = new Container(), full = S.newsUsed(s, st); nn.addChild(bevel(new Graphics(), 0, 0, 384, 34, 0xff9a7a, 0xfff0d8, 0x59324f, 3), text(S.NEWS, 10, 4, 23, INK), text(`${full}/15 gefüllt  15 Min`, 374, 4, 22, INK, { right: true })); nn.position.set(872, 62); this.add(nn); this.grab(nn, 'n', 0);
-    this.add(text('Spots, je 5 Min', 874, 392, 26, PAPER));
-    st.contracts.forEach((c, i) => { const n = new Container(), left = c.left - S.plannedSpots(s, st, c.id); n.addChild(new Graphics().rect(0, 0, 384, 38).fill(left ? YOU : 0x8d7c92), text(c.brand, 8, 1, 22, INK, { max: 290 }), text(`${left}x`, 340, 1, 22, INK, { right: true }), text(`${this.offer(c)}, bis Tag ${c.due}`, 8, 18, 20, 0x59324f)); if (c.group >= 0) n.addChild(this.who(c.group, 352, 5)); n.position.set(872, 422 + i * 41); this.add(n); if (left) this.grab(n, 'w', c.id); });
-    if (!st.contracts.length) this.add(text('Keine Verträge. Die gibt es bei Dita in der Werbeagentur.', 876, 428, 24, 0xe3c5d6, { w: 370 }));
+    this.add(text('Werbespots, je 5 Minuten', 874, 409, 26, PAPER));
+    st.contracts.forEach((c, i) => { const n = new Container(), left = c.left - S.plannedSpots(s, st, c.id); // Zettel wie am Brett der Werbeagentur; ist alles eingeplant, verblasst er
+      n.addChild(new Graphics().rect(3, 4, 187, 68).fill(0x3d2015).rect(0, 0, 187, 68).fill(left ? PAPER : 0xb9a9a4).rect(0, 0, 187, 5).fill(left ? [0xe8736a, 0xf7b84b, 0x7cc576, 0x79b8e0][i % 4] : 0x8d7c92).rect(89, -4, 9, 9).fill(0xd6455d),
+        text(c.brand, 8, 7, 21, INK, { max: 172 }), text(this.offer(c), 8, 26, 19, 0x59324f, { max: c.group >= 0 ? 140 : 172 }), text(left ? `noch ${left}x` : 'verplant', 8, 45, 21, INK), text(`bis Tag ${c.due}`, 179, 46, 19, 0x59324f, { right: true })); if (c.group >= 0) n.addChild(this.who(c.group, 157, 27, 1.5)); n.position.set(872 + (i % 2) * 196, 440 + Math.floor(i / 2) * 77); this.add(n); if (left) this.grab(n, 'w', c.id, 187, 68); });
+    if (!st.contracts.length) this.add(text('Keine Verträge. Die gibt es bei Dita in der Werbeagentur.', 876, 442, 24, 0xe3c5d6, { w: 370 }));
   }
   /** Greifen per Ziehen oder per Klick und zweitem Klick. */
-  private grab(n: Container, kind: S.Kind, id: number) { this.spots.push({ x: n.x, y: n.y, w: 384, h: 34, kind, id }); n.eventMode = 'static'; n.cursor = 'zeigen'; n.on('pointerdown', e => { if (e.button || this.carry) return; const q = e.getLocalPosition(this.root); this.take(kind, id, q.x, q.y, null); }); }
+  private grab(n: Container, kind: S.Kind, id: number, w = 384, h = 34) { this.spots.push({ x: n.x, y: n.y, w, h, kind, id }); n.eventMode = 'static'; n.cursor = 'zeigen'; n.on('pointerdown', e => { if (e.button || this.carry) return; const q = e.getLocalPosition(this.root); this.take(kind, id, q.x, q.y, null); }); }
   private episode(x: Item) { if (x.k !== 'p' || S.PROGRAMMES[x.id].eps < 2) return ''; const s = this.g.s; return `Folge ${(x.ep ?? S.airing(s, s.stations[0], x.id, this.date, x.at).ep) + 1}/${S.PROGRAMMES[x.id].eps}`; }
   private tint(kind: S.Kind, id: number) { return kind === 'p' ? num(S.GENRES[S.PROGRAMMES[id].genre].color) : kind === 'n' ? 0xff9a7a : YOU; }
   /** Kärtchen zu Kassette, Nachrichten oder Spot. Beim Ziehen kommt eine Zeile mit der Sendezeit dazu. */
