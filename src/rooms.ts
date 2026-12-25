@@ -66,6 +66,7 @@ export class Rooms {
       if (this.press) { this.pick = { day: this.date, at: this.press.x.at }; this.press = null; this.said = ''; this.render(); return; }
       const c = this.carry; if (!c || c.sticky) return; const q = e.getLocalPosition(this.root); if (Math.hypot(q.x - c.sx, q.y - c.sy) > 14) this.drop(e); else c.sticky = true;
     });
+    this.root.on('pointerleave', () => { this.mouse = { x: -1, y: -1 }; this.hover(); });
     this.root.on('pointerupoutside', () => { this.press = null; this.cancel(); });
   }
   get open() { return this.root.visible; }

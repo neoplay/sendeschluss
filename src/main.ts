@@ -1,5 +1,5 @@
 import 'pixi.js/unsafe-eval';
-import { Application, Container, Graphics, Sprite, TextureSource } from 'pixi.js';
+import { Application, Container, Graphics, Rectangle, Sprite, TextureSource } from 'pixi.js';
 import vt from '@fontsource/vt323/files/vt323-latin-400-normal.woff2';
 import px from '@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2';
 import * as S from './sim';
@@ -49,6 +49,7 @@ async function boot(d: { s?: S.State }) {
 
   // ---------- Bedienpult unten ----------
   const clock = text('12:00', 66, 6, 42, 0xff7a5c, { center: true }), day = text('', 204, 14, 21, 0x9be08f, { right: true }), dayB = text('', 204, 32, 21, 0x9be08f, { right: true }), cash = text('', 110, 47, 26, 0x9be08f, { center: true }), news = text('', 954, 13, 21, PAPER, { w: 306 }), bars = new Graphics(), panels = new Container();
+  hud.eventMode = 'static'; hud.hitArea = new Rectangle(0, 0, W, 80); // nur Anzeige: fängt Klicks ab, damit dahinter nichts reagiert
   hud.position.set(0, 640); hud.addChild(panels, clock, day, dayB, cash, news, bars);
   // Live-Monitore: ein Bildschirm je Sender mit Bild, Titel, Restzeit, Quote und Zielgruppen
   interface Monitor { x: number; chars: number; barX: number; barStep: number; rest: ReturnType<typeof text>; title: ReturnType<typeof text>; num: ReturnType<typeof text> }
