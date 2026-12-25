@@ -338,10 +338,12 @@ export class Rooms {
     for (let m = S.OPEN; m <= end; m += 60) { g.rect(X(m), 262, 2, 138).fill(0x24433a); this.add(text(String(Math.floor(m / 60) % 24), X(m), 457, 20, G, { center: true })); }
     for (const v of [0, 0.5, 1]) { g.rect(430, Y(top * v), 790, 2).fill(0x24433a); this.add(text(String(Math.round(top * v)), 422, Y(top * v) - 9, 19, G, { right: true })); }
     const col = s.stations.map(st => COLORS[S.slotOf(st)]), w = X(S.OPEN + 5) - X(S.OPEN);
-    s.stations.map((_, i) => i + 1).reverse().forEach(n => c.forEach((q, i) => { const p = c[i - 1]; g.rect(X(q[0]), Y(q[n]) - 2, w + 1, 4).fill(col[n - 1]); if (p) { const a = Y(p[n]), b = Y(q[n]); g.rect(X(q[0]) - 1, Math.min(a, b) - 2, 4, Math.abs(a - b) + 4).fill(col[n - 1]); } }));
+    s.stations.map((_, i) => i + 1).reverse().forEach(n => c.forEach((q, i) => { const p = c[i - 1]; if (q[0] < end) g.rect(X(q[0]), Y(q[n]) - 2, w + 1, 4).fill(col[n - 1]); if (p) { const a = Y(p[n]), b = Y(q[n]); g.rect(X(q[0]) - 1, Math.min(a, b) - 2, 4, Math.abs(a - b) + 4).fill(col[n - 1]); } }));
     e.shows.forEach((list, i) => {
-      const y = 407 + i * (n3 ? 16 : 24), h = n3 ? 14 : 20; g.rect(412, y, 10, h).fill(col[i]);
-      for (const x of list) { const x0 = X(x.at), x1 = X(Math.min(end, x.end, (c.at(-1)?.[0] ?? end) + 5)), fill = x.what === 'spot' ? PAPER : x.what === 'news' ? 0xff9a7a : num(S.GENRES[x.what].color); if (x1 <= x0) continue; g.rect(x0, y, Math.max(2, x1 - x0 - 1), h).fill(fill);
+      const y = 407 + i * (n3 ? 16 : 24), h = n3 ? 14 : 20; g.rect(412, y, 10, h).fill(col[i]); for (let m = S.OPEN; m < end; m += 5) { const l = Math.round(X(m)); g.rect(l, y, Math.round(X(m + 5)) - l - 2, h).fill(0x24433a); } // dunkle Blöcke: Testbild oder noch nicht gesendet
+      for (const x of list) { const x0 = X(x.at), x1 = X(Math.min(end, x.end, (c.at(-1)?.[0] ?? end) + 5)), fill = x.what === 'spot' ? PAPER : x.what === 'news' ? 0xff9a7a : num(S.GENRES[x.what].color); if (x1 <= x0) continue;
+        // Ein Block je fünf Minuten, helle Kante am Beginn einer Sendung
+        for (let m = x.at; m < x.end && X(m) < x1 - 1; m += 5) { const l = Math.round(X(m)), r = Math.round(X(m + 5)); g.rect(l, y, r - l - 2, h).fill(fill); if (m === x.at && x.what !== 'spot') g.rect(l, y, 3, h).fill(PAPER); }
         this.spots.push({ x: x0, y, w: x1 - x0, h, kind: 'p', id: -1, key: `${e.day}/${i}/${x.at}`, make: () => this.facts(x.title, [x.what === 'spot' ? 'Werbespot' : x.what === 'news' ? 'Nachrichten' : S.GENRES[x.what].name, `${s.stations[i].name}, ${S.clock(x.at)} bis ${S.clock(x.end)}`, `${k(x.v)} Zuschauer im Schnitt`], fill) }); }
     });
   }
