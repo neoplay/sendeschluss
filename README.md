@@ -1,60 +1,88 @@
+<div align="center">
+
+<img src="docs/icon.png" width="112" alt="Sendeschluss-Icon: ein Röhrenfernseher mit traurigem Testbild">
+
 # Sendeschluss
 
-Eine eigenständige TV-Sender-Simulation in Pixelgrafik für PC, Tastatur und Maus. Du läufst durch dein Funkhaus, kaufst Filme und Serien, stellst Nachrichten zusammen, verkaufst Werbung und planst den Abend auf fünf Minuten genau, gegen einen oder zwei Konkurrenzsender.
+**Eine Stadt. Ein Aufzug. Und Quote, Quote, Quote.**<br>
+Leite deinen eigenen Fernsehsender und schlag die Konkurrenz, bevor das Testbild kommt.
 
-**[Im Browser spielen](https://neoplay.github.io/sendeschluss/)**
+[![Jetzt spielen](https://img.shields.io/badge/%E2%96%B6%20Jetzt%20spielen-neoplay.github.io%2Fsendeschluss-ffe14d?style=for-the-badge&labelColor=2a1640)](https://neoplay.github.io/sendeschluss/)
 
-Gebaut mit TypeScript und PixiJS.
+<a href="https://neoplay.github.io/sendeschluss/"><img src="docs/header.png" alt="Sendeschluss: das aufgeschnittene Funkhaus bei Nacht, auf dem Dach läuft gerade ein Krimi" width="100%"></a>
 
-## Starten
+</div>
+
+## Worum geht es?
+
+Sendeschluss ist eine TV-Sender-Simulation in Pixelgrafik für den Browser. Du läufst durch dein Funkhaus, kaufst Filme und Serien, füllst die Nachrichten, holst Werbeverträge und planst jeden Abend auf fünf Minuten genau. Am Ende gewinnt der wertvollste Sender.
+
+- 📼 **96 Filme und Serien:** von „Der Pasta-Pate“ bis „Das Schweigen der Hämmer“, jeder Titel mit Genre, Qualität und eigenem Publikum.
+- 🕗 **Programm nach Maß:** Zieh Kassetten und Spots auf den Sendeplan und sieh sofort, wie viele voraussichtlich zuschauen.
+- 📺 **Ein oder zwei Gegner:** Tele Tusch und TV Zickzack kaufen dir Filme weg, reagieren auf deine Gewohnheiten und fahren mit demselben Aufzug.
+- 📰 **Fünfzehn Minuten Nachrichten:** Wähle aus dem Ticker, bevor die Meldungen alt werden.
+- 💰 **Quote gegen Geld:** Werbekunden zahlen nur, wenn genug Leute zuschauen.
+- 🏙️ **Jede Stadt ist anders:** Das Quotenlabor verrät, wer bei dir was mag und wann vor dem Fernseher sitzt.
+- 🎲 **Startcodes:** Gleicher Code, gleiche Stadt, gleiche Startkassetten, gleiches Angebot.
+
+Drei Schwierigkeitsgrade, 10 Tage, 30 Tage oder endlos.
+
+## Spielen
+
+Sendeschluss läuft direkt im Browser: **[neoplay.github.io/sendeschluss](https://neoplay.github.io/sendeschluss/)**
+
+Gemacht für den Computer. Auf Tablets im Querformat geht es auch mit dem Finger, Handys sind zu klein.
+
+| | Computer | Tablet |
+|---|---|---|
+| Laufen | ← → oder Klick | tippen |
+| Umsehen | ↑ ↓ oder Mausrad | wischen |
+| Aufzug | ↑ ↓, 0 bis 4 oder Klick ins Stockwerk | Stockwerk antippen |
+| Raum betreten | Enter oder Klick | antippen |
+| Einplanen | Kassette oder Spot ziehen | ziehen |
+| Aus dem Plan nehmen | Rechtsklick oder herausziehen | herausziehen |
+| Erklärung anzeigen | mit der Maus darüberfahren | halten |
+| Raum verlassen | Esc | Knopf „Raus“ |
+| Pause | Esc | Pausenknopf oben rechts |
+| Vollbild | F | in den Optionen |
+
+Der Spielstand liegt im `localStorage` des Browsers und wird laufend gesichert.
+
+## Technik
+
+Gebaut mit TypeScript und [PixiJS](https://pixijs.com). Grafik, Musik und Geräusche werden im Code erzeugt, es gibt keine Bild- oder Tondateien im Spiel.
 
 ```bash
 npm install
 npm start
 ```
 
-Danach läuft das Spiel auf http://localhost:8080. `npm run build` legt es fertig in `dist/` ab, `dist/index.html` lässt sich auch direkt öffnen.
-
-## Steuerung
-
-Im Spiel steht sie hinter dem Fragezeichen auf dem Titelbild und in der Pause.
-
-| Taste | Wirkung |
-|---|---|
-| Pfeil links/rechts | laufen |
-| Pfeil hoch/runter, Mausrad | umsehen |
-| Mausrad über einer Kassettenliste | blättern |
-| Am Aufzug: Pfeil hoch/runter, 0 bis 4 | Aufzug rufen und fahren |
-| Klick in den Aufzugschacht | zum angeklickten Stockwerk fahren, auf dem eigenen einsteigen |
-| Enter | Raum betreten |
-| Esc | Raum verlassen, Pause |
-| F | Vollbild |
-| Maus | Raum anklicken, Dinge bedienen und ziehen |
-
-Auf Tablets im Querformat geht auch der Finger: tippen, ziehen, halten für Erklärungen, wischen zum Umsehen, Pause oben rechts. Handys sind zu klein und bekommen nur einen Hinweis.
-
-## Aufbau
+Danach läuft das Spiel auf `http://localhost:8080`. `npm run build` legt es fertig in `dist/` ab.
 
 | Datei | Inhalt |
 |---|---|
 | `src/sim.ts` | Spielregeln und Simulation, ohne Grafik |
 | `src/world.ts` | begehbares Funkhaus, Aufzug, Stadt |
-| `src/eggs.ts` | kleine Überraschungen beim Anklicken, rein optisch |
 | `src/rooms.ts` | Räume von innen |
-| `src/main.ts` | Ablauf, Menüs, Pult, Tastatur |
+| `src/main.ts` | Ablauf, Menüs, Pult, Eingaben |
 | `src/texts.ts` | Schlagzeilen, Sprüche, Gerüchte |
 | `src/art.ts`, `src/detail.ts`, `src/shows.ts` | Pixelgrafik, im Code gemalt |
-| `src/sound.ts` | Musik und Geräusche, im Spiel erzeugt, ohne Tondateien |
+| `src/sound.ts` | Musik und Geräusche |
+| `src/touch.ts` | Erkennung von Finger und Maus |
+| `src/eggs.ts` | kleine Überraschungen, bitte nicht spicken |
 | `src/data/*.json` | Filme und Serien, Genres, Zielgruppen, Werbekunden, Meldungen |
+| `docs/` | Icon und Headerbild für diese Seite |
 
-Jeder Startcode hat auch seine eigene Stadt mit leicht anderen Vorlieben (`cityOf`).
+Aller Zufall kommt aus dem Startcode (`dice` in `src/sim.ts`), Neuladen ändert also nichts.
 
-Aller Zufall kommt aus dem Startcode (`dice` in `src/sim.ts`): gleicher Code, gleiches Angebot.
-
-## Prüfen
+<details>
+<summary>Tests</summary>
 
 - `npm test`: Regeln, Startcode, Texte und Balance in simulierten Partien
 - `npm run test:layout`: sucht Überlappungen auf allen Bildschirmen, braucht Playwright mit Chromium und vorher `npm run build`
+- `node test/touch.cjs`: spielt alle Fingergesten durch, braucht ebenfalls Playwright
 - `npx tsx test/lang.ts 0|1|2`: Schwierigkeit langer Partien
 - `npx tsx test/ausbau.ts`: ob sich jeder Ausbau lohnt
 - `node test/ton.cjs [Ordner]`: misst alle Stücke und Geräusche und schreibt sie auf Wunsch als WAV
+
+</details>
