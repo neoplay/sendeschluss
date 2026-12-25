@@ -22,6 +22,7 @@ Im Spiel steht sie hinter dem Fragezeichen auf dem Titelbild und in der Pause.
 | Pfeil links/rechts | laufen |
 | Pfeil hoch/runter, Mausrad | umsehen |
 | Am Aufzug: Pfeil hoch/runter, 0 bis 4 | Aufzug rufen und fahren |
+| Klick in den Aufzugschacht | zum angeklickten Stockwerk fahren, auf dem eigenen einsteigen |
 | Enter | Raum betreten |
 | Esc | Raum verlassen, Pause |
 | F | Vollbild |

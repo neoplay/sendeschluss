@@ -134,6 +134,11 @@ export class World {
     const pane = tex(26, 58, c => { R(c, '#d8b27a', 0, 0, 26, 58); c.clearRect(2, 2, 22, 54); c.fillStyle = 'rgba(190,225,235,0.28)'; c.fillRect(2, 2, 22, 54); R(c, '#d8b27a', 2, 28, 22, 1); });
     for (let f = 0; f <= 4; f++) { const y = floorY(f), l = new Sprite(pane), r = new Sprite(pane); l.position.set(454, y - 58); r.anchor.x = 1; r.position.set(506, y - 58); const lampe = new Graphics(), sign = text('', SHAFT, y - 79, 16, 0xff7a5c, { center: true });
       this.house.addChild(l, r, new Graphics().rect(464, y - 78, 32, 14).fill(INK), sign, lampe); lampe.position.set(510, y - 34); this.gates.push({ l, r, lamp: lampe, sign }); }
+    // Klickfläche über dem Schacht, das Stockwerk unter der Maus leuchtet auf
+    const glow = new Graphics(), hit = new Graphics().rect(446, TOP - 70, 68, floorY(0) - TOP + 70).fill({ color: 0xffffff, alpha: 0.001 }); hit.eventMode = 'static'; hit.cursor = 'zeigen'; this.house.addChild(glow, hit);
+    const level = (y: number) => { let f = 0; while (f < 4 && y <= floorY(f) - FLOOR) f++; return f; };
+    hit.on('pointermove', e => { const y = floorY(level(e.getLocalPosition(this.house).y)); glow.clear().rect(454, y - 58, 52, 58).fill({ color: 0xffe9a0, alpha: 0.22 }).stroke({ width: 1, color: YOU, alignment: 1 }); }); hit.on('pointerout', () => glow.clear());
+    hit.on('pointertap', e => { if (e.button === 0) { sound.play('klick'); this.clickLift(level(e.getLocalPosition(this.house).y)); } });
     const roof = new Graphics().rect(200, TOP - 60, 560, 56).fill({ color: 0xffffff, alpha: 0.001 }); roof.eventMode = 'static'; roof.on('pointertap', e => this.go(4, e.getLocalPosition(this.house).x)); this.house.addChildAt(roof, 1);
     // Sendemast: wächst mit jeder Ausbaustufe, davor wartet Toni
     const reachIn = new Graphics().rect(672, 0, 90, TOP - 4).fill({ color: 0xffffff, alpha: 0.001 }); reachIn.eventMode = 'static'; reachIn.cursor = 'zeigen'; reachIn.on('pointertap', e => { if (e.button === 0) this.go(4, ROOF.x + ROOF.hot, () => this.onRoom('dach')); });
@@ -142,7 +147,12 @@ export class World {
     const ground = new Graphics().rect(0, floorY(0) - 60, WW, 88).fill({ color: 0xffffff, alpha: 0.001 }); ground.eventMode = 'static'; ground.on('pointertap', e => this.go(0, e.getLocalPosition(this.house).x)); this.house.addChildAt(ground, 1);
   }
 
-  go(f: number, x: number, act?: () => void) { this.p.goal = { f, x: this.clampX(f, x), act }; if (this.p.mode === 'queue') this.p.mode = 'walk'; }
+  go(f: number, x: number, act?: () => void) { this.p.goal = { f, x: this.clampX(f, x), act }; if (this.p.mode === 'queue') this.p.mode = 'walk'; if (this.p.mode === 'lift') this.p.wish = f === this.lift.y ? null : f; else if (this.p.mode === 'call') this.p.wish = null; }
+  /** Klick auf den Schacht: anderes Stockwerk heißt hinfahren, das eigene heißt einsteigen (oder aussteigen, wenn man schon drin ist) */
+  clickLift(f: number) {
+    const p = this.p; if (p.mode === 'lift' || f !== p.f) { this.go(f, SHAFT); return; }
+    if (p.mode === 'walk') this.go(f, SHAFT, () => { p.mode = 'queue'; p.wish = null; });
+  }
   private clampX(f: number, x: number) { return f === 0 ? Math.max(20, Math.min(WW - 20, x)) : Math.max(214, Math.min(746, x)); }
   near(): Room | undefined { return this.p.mode === 'walk' ? [...ROOMS, ROOF].find(m => m.f === this.p.f && Math.abs(m.x + m.hot - this.p.x) < 26) : undefined; }
   atLift() { return Math.abs(this.p.x - SHAFT) < 34; }
