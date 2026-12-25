@@ -131,9 +131,9 @@ export function cityOf(s: { seed: number; city?: boolean }): City {
   const ids = Object.keys(GENRES) as GenreId[]; c = { likes: Object.fromEntries(ids.map(id => [id, [...GENRES[id].groups]])) as Record<GenreId, number[]>, size: GROUPS.map(g => g.size), shift: GROUPS.map(() => 0), marks: [], more: -1, less: -1, late: -1, talk: [] };
   if (s.city) {
     const r = dice(s, 'stadt'), pairs = shuffled(ids.length * 4, r).map(n => ({ genre: ids[Math.floor(n / 4)], group: n % 4 })).filter(p => GENRES[p.genre].groups[p.group] >= 0.4), used = new Set<string>();
-    for (const p of pairs) { if (c.marks.length === 6) break; if (used.has(p.genre)) continue; used.add(p.genre); const up = c.marks.length % 2 === 0; c.marks.push({ ...p, up }); c.likes[p.genre][p.group] *= up ? 1.15 : 0.85; c.talk.push(up ? `Die Gruppe ${GROUPS[p.group].name} mag ${MANY[p.genre]} hier lieber als anderswo.` : `Bei der Gruppe ${GROUPS[p.group].name} ziehen ${MANY[p.genre]} hier etwas weniger als anderswo.`); }
+    for (const p of pairs) { if (c.marks.length === 6) break; if (used.has(p.genre)) continue; used.add(p.genre); const up = c.marks.length % 2 === 0; c.marks.push({ ...p, up }); c.likes[p.genre][p.group] *= up ? 1.15 : 0.85; c.talk.push(up ? `Die Gruppe ${GROUPS[p.group].name} hat eine Schwäche für ${MANY[p.genre]}.` : `Bei der Gruppe ${GROUPS[p.group].name} ziehen ${MANY[p.genre]} nicht so recht.`); }
     const [a, b, l] = shuffled(4, r); c.more = a; c.less = b; c.size[a] *= 1.12; c.size[b] *= 0.88; const total = GROUPS.reduce((n, g) => n + g.size, 0) / c.size.reduce((n, v) => n + v, 0); c.size = c.size.map(v => v * total);
-    c.late = l || 1; c.shift[c.late] = 20; c.talk.push(`In dieser Stadt gibt es besonders viele aus der Gruppe ${GROUPS[a].name}.`, `Die Gruppe ${GROUPS[c.late].name} bleibt hier abends länger wach als anderswo.`);
+    c.late = l || 1; c.shift[c.late] = 20; c.talk.push(`Hier wohnen ziemlich viele aus der Gruppe ${GROUPS[a].name}.`, `Die Gruppe ${GROUPS[c.late].name} bleibt abends gern länger wach.`);
   }
   if (cities.size > 400) cities.clear(); cities.set(key, c); return c;
 }
