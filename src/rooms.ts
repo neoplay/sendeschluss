@@ -12,7 +12,7 @@ import type { World } from './world';
 import { COLORS, INK, PAPER, YOU, bevel, bubble, button, hot, text } from './ui';
 
 export interface Host { s: S.State; world: World; changed(): void; close(): void; sleep(until: number): void; papers(): void }
-interface Carry { kind: S.Kind; id: number; from: Item | null; node: Container; sx: number; sy: number; sticky: boolean }
+interface Carry { kind: S.Kind; id: number; from: Item | null; node: Container; sx: number; sy: number; sticky: boolean; key?: string; guess?: { at: number; r: S.Rating } | null }
 /** Sortierungen der Kassetten im Programmbüro */
 const SORTS = {
   stark: ['Stärkste zuerst', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[b.id].quality * b.fresh - S.PROGRAMMES[a.id].quality * a.fresh],
@@ -290,7 +290,7 @@ export class Rooms {
     line(name, 24); y += 23;
     line(p ? `Genre: ${S.GENRES[p.genre].name}${p.eps > 1 ? `, Serie mit ${p.eps} Folgen` : ''}` : kind === 'n' ? `${S.newsUsed(s, st)} von 15 Minuten gefüllt` : con ? this.offer(con) : 'Werbespot'); y += 21;
     if (con) { line(`${S.euro(con.pay)} je Spot, bis Tag ${con.due}`); y += 21; }
-    if (dragging) { w = Math.max(w, 160); line('00:00 bis 00:00', 23, 10, 'zeit'); y += 23; }
+    if (dragging) { w = Math.max(w, 160); line('00:00 bis 00:00', 23, 10, 'zeit'); y += 23; line(con ? `~000 Tsd. ${con.group < 0 ? 'Zuschauer' : S.GROUPS[con.group].name}, zu wenig` : '~000 Tsd. Zuschauer', 22, 10, 'quote'); y += 22; }
     bevel(back, 0, 0, w, y + 9, this.tint(kind, id), 0xffffff, 0x59324f, 3); node.alpha = 0.95; return node;
   }
   /** Ausführliches Kärtchen einer Kassette: Bild, Folge, Werte, Zielgruppen, beste Zeit und Verkaufswert */
@@ -325,7 +325,10 @@ export class Rooms {
   }
   /** Zeigt beim Ziehen, welche Minuten belegt würden. */
   private aim(x: number, y: number) {
-    const c = this.carry!, at = this.minuteAt(x, y), len = S.dur({ k: c.kind, id: c.id }); this.ghost.clear();
+    const c = this.carry!, want = this.minuteAt(x, y), len = S.dur({ k: c.kind, id: c.id }), s = this.g.s, st = s.stations[0]; this.ghost.clear();
+    const key = `${want}/${s.minute}`; if (c.key !== key) { c.key = key; c.guess = want === null ? null : S.preview(s, st, this.date, c.kind, c.id, want); } // nur rechnen, wenn sich das Kästchen ändert
+    const at = c.guess?.at ?? want, con = c.kind === 'w' ? st.contracts.find(q => q.id === c.id) : undefined, r = c.guess?.r;
+    (c.node.getChildByLabel('quote') as any).text = want === null ? 'Auf den Sendeplan ziehen' : !r ? 'Passt hier nicht' : con ? `~${k(S.reached(con, r))} ${con.group < 0 ? 'Zuschauer' : S.GROUPS[con.group].name}, ${S.spotOdds(con, r)}` : `~${k(r.viewers)} Zuschauer`;
     if (at !== null) for (const b of this.spans(at, len)) this.ghost.rect(b.x, b.y, b.w - 1, PH - 6).fill({ color: 0xffffff, alpha: 0.25 }).stroke({ width: 3, color: 0xffffff });
     (c.node.getChildByLabel('zeit') as any).text = at === null ? `${len} Minuten` : `${S.clock(at)} bis ${S.clock(at + len)}`;
   }

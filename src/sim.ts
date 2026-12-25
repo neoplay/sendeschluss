@@ -355,7 +355,7 @@ export function plannedSpots(s: State, st: Station, contract: number): number {
  * Setzt einen Programmpunkt auf eine beliebige 5-Minuten-Marke. Liegt dort schon etwas, rastet er an dessen Anfang
  * oder Ende ein und schiebt alles Folgende nach hinten. Liefert eine Fehlermeldung oder null.
  */
-export function place(s: State, st: Station, day: number, k: Kind, id: number, want: number): string | null {
+export function place(s: State, st: Station, day: number, k: Kind, id: number, want: number, out: { item?: Item } = {}): string | null {
   if (k === 'p' && !st.library.some(o => o.id === id)) return 'Dieser Titel gehört dir nicht.';
   if (k === 'w') {
     const c = st.contracts.find(o => o.id === id);
@@ -374,8 +374,13 @@ export function place(s: State, st: Station, day: number, k: Kind, id: number, w
     x.at = free; free = endOf(x);
     if (x.at > LAST_START) return 'Das passt nicht: Ein späterer Programmpunkt würde erst nach 23:55 beginnen.';
   }
-  plan.push({ k, id, at }); plan.sort((a, b) => a.at - b.at); st.plan[day] = plan;
+  plan.push(out.item = { k, id, at }); plan.sort((a, b) => a.at - b.at); st.plan[day] = plan;
   return null;
+}
+/** Was wäre, wenn? Plant probeweise ein und liefert die wirkliche Beginnzeit mit Prognose, danach steht der alte Plan wieder da. */
+export function preview(s: State, st: Station, day: number, k: Kind, id: number, want: number): { at: number; r: Rating } | null {
+  const old = planOf(st, day), out: { item?: Item } = {}; if (place(s, st, day, k, id, want, out)) return null;
+  const r = forecast(s, st, day).get(out.item!); st.plan[day] = old; return r ? { at: out.item!.at, r } : null;
 }
 /** Verschiebt einen Programmpunkt um Minuten; Folgendes rückt bei Bedarf nach hinten. */
 export function shift(s: State, st: Station, day: number, x: Item, by: number): string | null {
