@@ -15,6 +15,8 @@ Danach läuft das Spiel auf http://localhost:8080. `npm run build` legt es ferti
 
 ## Steuerung
 
+Im Spiel steht sie unter „Hilfe“, auf dem Titelbild und in der Pause.
+
 | Taste | Wirkung |
 |---|---|
 | Pfeil links/rechts | laufen |
