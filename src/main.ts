@@ -3,6 +3,7 @@ import { Application, Container, Graphics, Rectangle, Sprite, TextureSource } fr
 import vt from '@fontsource/vt323/files/vt323-latin-400-normal.woff2';
 import px from '@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2';
 import * as S from './sim';
+import { input, tiny, watchInput } from './touch';
 import { TAGLINES, keepPaper, paperOf } from './texts';
 import { sound, SONGS, Synth, type Sfx } from './sound';
 import { World } from './world';
@@ -12,6 +13,7 @@ import { CAST, R, box, bust, disc, tex } from './art';
 import { createCursor } from './cursor';
 import { GROUP_COLOR, groupFaces } from './detail';
 
+const NAME = /^[\p{L}\p{N} .!&-]$/u; // erlaubte Zeichen im Sendernamen
 const KEY = 'sendeschluss', W = 1280, H = 720;
 /** Spielminuten je Sekunde. Figuren und Aufzug laufen im Haus immer in Echtzeit, egal wie schnell die Uhr geht. */
 const TEMPO = { haus: 2, raum: 1, nickerchen: 20, sendeschluss: 60 };
@@ -48,7 +50,9 @@ async function boot(d: { s?: S.State }) {
     sleep(m) { until = m; drawTop(); },
     papers() { issue = g.s.papers.length - 1; if (issue >= 0) { sound.play('papier'); open('zeitung'); } },
   };
-  const rooms = new Rooms(g), note = new Container(); view.addChild(world.root, note, rooms.root); stage.addChild(view, hud, top);
+  const rooms = new Rooms(g), note = new Container(); view.addChild(world.root, note, rooms.root); stage.addChild(view, hud);
+  // Pausenknopf für Finger, im Haus oben rechts
+  const pad = new Container(); pad.position.set(1204, 14); pad.addChild(bevel(new Graphics(), 0, 0, 62, 62, 0xffd23f, 0xfff0a0, 0xb87a14).rect(20, 16, 8, 30).rect(34, 16, 8, 30).fill(INK)); hot(pad, e => { e.stopPropagation(); pause(); }); pad.visible = false; stage.addChild(pad, top);
   world.onRoom = id => { if (!until) rooms.enter(id); };
 
   // ---------- Bedienpult unten ----------
@@ -100,7 +104,7 @@ async function boot(d: { s?: S.State }) {
   /** Spiel verlassen: Stand sichern und zum Titelbild */
   function leave() { save(); saved = g.s.phase === 'over' ? null : g.s; until = 0; rooms.leave(); mode = 'titel'; page = 'start'; tagline = nextLine(); hint = ''; typing = ''; code = String(newCode()); note.visible = false; drawTop(); }
   /** Unterseite über Titelbild oder Pausenmenü */
-  let sheet: '' | 'optionen' | 'hilfe' | 'zeitung' = '';
+  let sheet: '' | 'optionen' | 'hilfe' | 'zeitung' | 'klein' = tiny() ? 'klein' : '';
   function open(which: typeof sheet) { sheet = which; drawTop(); }
   function options() {
     const on = !!document.fullscreenElement;
@@ -113,6 +117,11 @@ async function boot(d: { s?: S.State }) {
       top.addChild(button('-', 596, y + 24, 50, () => set(-1), v > 0), bars, button('+', 860, y + 24, 50, () => set(1), v < 5));
     });
   }
+  /** Freundlicher Hinweis auf dem Handy, groß genug zum Lesen */
+  function small() {
+    const go = button('Trotzdem spielen', 0, 0, 260, () => open('')); go.scale.set(2.2); go.position.set(354, 540);
+    top.addChild(shade(0.92), text('Hallo!', 640, 60, 110, YOU, { title: true, center: true }), text('Sendeschluss braucht einen größeren Bildschirm.', 640, 210, 66, PAPER, { center: true, w: 1100 }), text('Am schönsten spielt es sich am Computer oder auf einem Tablet im Querformat.', 640, 370, 52, 0xe3c5d6, { center: true, w: 1100 }), go);
+  }
   /** Kompaktes Hilfefenster: Die Größe ergibt sich aus dem Inhalt. */
   function help() {
     const box2 = new Container(), back = new Graphics(), pad = 24, rowH = 46, split = 150; box2.addChild(back, text('HILFE', pad, 14, 36, YOU, { title: true }));
@@ -121,7 +130,7 @@ async function boot(d: { s?: S.State }) {
       const w = arrow[k] ? 38 : Math.max(38, 20 + k.length * 11), c2 = new Container(), g2 = bevel(new Graphics(), 0, 0, w, 38, 0xfff4e6, 0xffffff, 0xb8a898, 3); c2.position.set(x, y); c2.addChild(g2);
       if (arrow[k]) g2.poly(arrow[k]).fill(INK); else c2.addChild(text(k, w / 2, 5, 25, INK, { center: true })); box2.addChild(c2); return w;
     };
-    const rows: [string[], string][] = [[['>links', '>rechts'], 'laufen'], [['>hoch', '>runter'], 'umsehen, am Aufzug fahren'], [['0 bis 4'], 'Aufzug direkt zum Stockwerk'], [['Enter'], 'Raum betreten'], [['Esc'], 'Raum verlassen, Pause'], [['F'], 'Vollbild'],
+    const rows: [string[], string][] = input.touch ? [[['Tippen'], 'hingehen und bedienen'], [['Halten'], 'Erklärung anzeigen'], [['Ziehen'], 'Sendung oder Spot einplanen'], [['Herausziehen'], 'aus dem Plan nehmen'], [['Wischen'], 'im Haus hoch und runter umsehen']] : [[['>links', '>rechts'], 'laufen'], [['>hoch', '>runter'], 'umsehen, am Aufzug fahren'], [['0 bis 4'], 'Aufzug direkt zum Stockwerk'], [['Enter'], 'Raum betreten'], [['Esc'], 'Raum verlassen, Pause'], [['F'], 'Vollbild'],
       [['Klick'], 'hingehen und bedienen'], [['Ziehen'], 'Sendung oder Spot einplanen'], [['Rechtsklick'], 'aus dem Plan nehmen'], [['Mausrad'], 'umsehen']];
     let wide = 0; rows.forEach(([keys, what], r) => { const y = 62 + r * rowH; let x = pad; for (const k of keys) x += cap(k, x, y) + 6; const l = text(what, pad + split + 14, y + 7, 26, PAPER); box2.addChild(l); wide = Math.max(wide, l.x + l.width); });
     const w = Math.ceil(wide + pad), h = 62 + rows.length * rowH + 14; bevel(back, 0, 0, w, h, 0x3a2544, 0x6d4a78, 0x24122f); box2.addChild(button('X (Esc)', w - 118, 14, 100, () => open(''), true, 38)); box2.position.set(Math.round((W - w) / 2), Math.round((H - h) / 2)); top.addChild(shade(0.6), box2);
@@ -131,7 +140,7 @@ async function boot(d: { s?: S.State }) {
   function escape() { if (performance.now() - escAt < 250) return; escAt = performance.now(); if (sheet) { open(''); return; } if (mode === 'titel') return; if (mode === 'spiel' && rooms.open && !until && g.s.phase === 'run') g.close(); else pause(); }
   function drawTop() {
     top.removeChildren().forEach(n => n.destroy({ children: true })); hud.visible = mode !== 'titel'; view.y = mode === 'titel' ? 40 : 0; const s = g.s;
-    if (sheet) { if (sheet === 'hilfe') help(); else if (sheet === 'zeitung') archive(); else options(); return; }
+    if (sheet) { if (sheet === 'hilfe') help(); else if (sheet === 'zeitung') archive(); else if (sheet === 'klein') small(); else options(); return; }
     if (mode === 'titel' && page === 'wahl') setup();
     else if (mode === 'titel') {
       top.addChild(shade(0.55), new Graphics().rect(0, 0, W, 40).rect(0, 680, W, 40).fill(INK)); const x = 640;
@@ -146,7 +155,7 @@ async function boot(d: { s?: S.State }) {
     }
     else if (s.phase !== 'run') { paper(paperOf(s)); top.addChild(button(s.phase === 'over' ? 'Neues Spiel' : `Tag ${s.day + 1} beginnen`, 500, 612, 280, morning)); }
     else if (until) top.addChild(new Graphics().rect(0, 0, W, 640).fill({ color: INK, alpha: 0.7 }), text('Zzz ...', 640, 230, 100, PAPER, { title: true, center: true }), button('Aufwachen', 540, 380, 200, () => { until = 0; drawTop(); }));
-    else if (!moved) top.addChild(new Graphics().rect(170, 16, 940, 80).fill(INK).rect(174, 20, 932, 72).fill(PAPER), text('Willkommen im Funkhaus! Die Uhr startet, sobald du losläufst. Esc: Pause und Hilfe\nTipp: Zuerst links in die Filmbörse, bevor die Konkurrenz dort einkauft.', 640, 30, 28, INK, { center: true }));
+    else if (!moved) top.addChild(new Graphics().rect(170, 16, 940, 80).fill(INK).rect(174, 20, 932, 72).fill(PAPER), text(`Willkommen im Funkhaus! Die Uhr startet, sobald du losläufst. ${input.touch ? 'Oben rechts: Pause' : 'Esc: Pause und Hilfe'}\nTipp: Zuerst links in die Filmbörse, bevor die Konkurrenz dort einkauft.`, 640, 30, 28, INK, { center: true }));
   }
   /** Schaltet einen Gegner an oder ab; mindestens einer bleibt dabei. */
   function toggle(i: number) { const next = rivals.includes(i) ? rivals.filter(r => r !== i) : [...rivals, i].sort(); hint = next.length ? '' : 'Mindestens ein Gegner muss mitspielen.'; if (next.length) rivals = next; drawTop(); }
@@ -198,13 +207,30 @@ async function boot(d: { s?: S.State }) {
   }
   document.addEventListener('fullscreenchange', () => { if (sheet === 'optionen') drawTop(); if (document.fullscreenElement) return; (navigator as any).keyboard?.unlock?.(); if (!byKey && mode === 'spiel') escape(); byKey = false; });
 
+  // ---------- Finger: Umsehen durch Wischen, Bildschirmtastatur für Namen und Startcode ----------
+  watchInput(() => { drawTop(); if (rooms.open) rooms.render(); });
+  let swipe: { id: number; y: number; on: boolean } | null = null; const inHouse = () => mode === 'spiel' && g.s.phase === 'run' && !rooms.open && !until && !sheet;
+  addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !swipe && inHouse()) swipe = { id: e.pointerId, y: e.clientY, on: false }; }, true);
+  addEventListener('pointermove', e => {
+    if (!swipe || e.pointerId !== swipe.id) return; const d = (e.clientY - swipe.y) / stage.scale.y; if (!swipe.on && Math.abs(d) < 16) return;
+    swipe.on = true; world.root.interactiveChildren = false; swipe.y = e.clientY; if (inHouse()) world.peek(-d / 2); // gewischt ist nicht getippt
+  }, true);
+  const lifted = (e: PointerEvent) => { if (swipe?.id !== e.pointerId) return; swipe = null; setTimeout(() => { world.root.interactiveChildren = true; }); }; addEventListener('pointerup', lifted, true); addEventListener('pointercancel', lifted, true);
+  const kb = document.createElement('input'); kb.autocomplete = 'off'; kb.spellcheck = false; kb.tabIndex = -1; kb.setAttribute('aria-hidden', 'true'); kb.style.cssText = 'position:fixed;opacity:0;pointer-events:none;border:0;padding:0;font-size:16px'; document.body.append(kb);
+  addEventListener('click', () => { // erst beim Klick erlauben Tablets die Tastatur
+    if (!input.touch || !typing || mode !== 'titel' || page !== 'wahl') { kb.blur(); return; }
+    const [x, y, w] = typing === 'name' ? [650, 12, 480] : [370, 612, 290], z = stage.scale.x; kb.style.left = `${stage.x + x * z}px`; kb.style.top = `${stage.y + y * z}px`; kb.style.width = `${w * z}px`; kb.style.height = `${50 * z}px`; kb.inputMode = typing === 'name' ? 'text' : 'numeric'; kb.value = typing === 'name' ? name : code; kb.focus();
+  });
+  kb.addEventListener('input', () => { if (typing === 'name') name = kb.value = [...kb.value].filter(q => NAME.test(q)).slice(0, 14).join(''); else if (typing === 'code') code = kb.value = kb.value.replace(/[^0-9]/g, '').slice(0, 6); drawTop(); });
+  kb.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { endTyping(); kb.blur(); drawTop(); } });
+
   // ---------- Tastatur und Hauptschleife ----------
   const down = new Set<string>();
   addEventListener('keydown', e => {
     // Nur Tasten, die das Spiel auch anzeigt: Pfeile, Enter, 0 bis 4, Esc und F
     if (/^Arrow/.test(e.code)) e.preventDefault(); if (e.repeat) return; down.add(e.code); const key = e.key.toLowerCase();
     if (mode === 'titel' && page === 'wahl' && typing === 'name') { // Sendername: Buchstaben gehören dem Feld
-      if (key === 'backspace') name = name.slice(0, -1); else if (/^[\p{L}\p{N} .!&-]$/u.test(e.key) && name.length < 14) name += e.key; else return; e.preventDefault(); drawTop(); return;
+      if (key === 'backspace') name = name.slice(0, -1); else if (NAME.test(e.key) && name.length < 14) name += e.key; else return; e.preventDefault(); drawTop(); return;
     }
     if (key === 'f') { full(); return; }
     if (sheet) { if (key === 'escape') escape(); return; }
@@ -230,7 +256,7 @@ async function boot(d: { s?: S.State }) {
     world.silent = !!until; sound.mood(mode === 'titel' ? 'titel' : s.phase !== 'run' ? 'zeitung' : s.minute >= S.OPEN ? 'abend' : 'tag', mode === 'pause' || !!until || !!sheet && sheet !== 'zeitung' && mode !== 'titel');
     if (mode !== 'pause' && world.update(dt, run ? dt * rate / TEMPO.haus : 0, s, run ? ax : 0, run ? ay : 0, run && !rooms.open && !until)) g.changed();
     if (run && !moved && (world.p.moving || world.p.mode !== 'walk' || rooms.open)) { moved = true; drawTop(); drawGoal(); }
-    rooms.update(dt);
+    rooms.update(dt); pad.visible = input.touch && inHouse();
     if (run && moved) {
       acc += dt * rate; let ch = false;
       while (acc >= 1 && s.phase === 'run') { acc--; ch = S.tick(s, true) || ch; if (s.minute === S.OPEN) sound.play('gong'); if (until && s.minute >= until) { until = 0; acc = 0; ch = true; drawTop(); if (rooms.open) rooms.render(); break; } }

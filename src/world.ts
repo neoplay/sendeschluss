@@ -6,6 +6,7 @@ import { drawShow } from './shows';
 import { finishHouse, finishRoom } from './detail';
 import { StreetEggs, type Block } from './eggs';
 import { sound } from './sound';
+import { input } from './touch';
 import { COLORS, INK, PAPER, RIV, YOU, text } from './ui';
 
 export const VW = 640, VH = 320, WW = 960, FLOOR = 88, TOP = 130, WH = TOP + 4 * FLOOR + 28;
@@ -124,7 +125,7 @@ export class World {
     this.house.addChild(live, this.waves, this.sign);
     for (const m of ROOMS) {
       const y = floorY(m.f) - RH, s = new Sprite(tex(RW, RH, c => { ROOM_ART[m.id](c); finishRoom(m.id, c); })); s.position.set(m.x, y); s.eventMode = 'static'; s.cursor = 'zeigen';
-      s.on('pointerover', () => { s.tint = 0xffeecb; }); s.on('pointerout', () => { s.tint = 0xffffff; });
+      s.on('pointerover', () => { if (!input.touch) s.tint = 0xffeecb; }); s.on('pointerout', () => { s.tint = 0xffffff; });
       s.on('pointertap', e => { if (e.button === 0) { sound.play('klick'); this.go(m.f, m.x + m.hot, () => this.onRoom(m.id)); } });
       this.house.addChild(s);
       const label = text(m.name, 0, 0, 15, PAPER), w = Math.ceil(label.width) + 10, bg = new Graphics().rect(0, 0, w, 14).fill(INK); label.position.set(5, 0);
@@ -143,7 +144,7 @@ export class World {
     // Klickfläche über dem Schacht, das Stockwerk unter der Maus leuchtet auf
     const glow = new Graphics(), hit = new Graphics().rect(446, TOP - 70, 68, floorY(0) - TOP + 70).fill({ color: 0xffffff, alpha: 0.001 }); hit.eventMode = 'static'; hit.cursor = 'zeigen'; this.house.addChild(glow, hit);
     const level = (y: number) => { let f = 0; while (f < 4 && y <= floorY(f) - FLOOR) f++; return f; };
-    hit.on('pointermove', e => { const y = floorY(level(e.getLocalPosition(this.house).y)); glow.clear().rect(454, y - 58, 52, 58).fill({ color: 0xffe9a0, alpha: 0.22 }).stroke({ width: 1, color: YOU, alignment: 1 }); }); hit.on('pointerout', () => glow.clear());
+    hit.on('pointermove', e => { if (input.touch) return; const y = floorY(level(e.getLocalPosition(this.house).y)); glow.clear().rect(454, y - 58, 52, 58).fill({ color: 0xffe9a0, alpha: 0.22 }).stroke({ width: 1, color: YOU, alignment: 1 }); }); hit.on('pointerout', () => glow.clear());
     hit.on('pointertap', e => { if (e.button === 0) { sound.play('klick'); this.clickLift(level(e.getLocalPosition(this.house).y)); } });
     const roof = new Graphics().rect(200, TOP - 60, 560, 56).fill({ color: 0xffffff, alpha: 0.001 }); roof.eventMode = 'static'; roof.on('pointertap', e => { const h = e.getLocalPosition(this.house), c = e.getLocalPosition(this.city); if ((h.x < 244 || h.x > 356 || h.y > TOP - 20) && this.eggs.moonAt(c.x, c.y)) return; this.go(4, h.x); }); this.house.addChildAt(roof, 1);
     // Sendemast: wächst mit jeder Ausbaustufe, davor wartet Toni
@@ -254,7 +255,7 @@ this.rivals[i] = this.visitor(s, i); return;
     for (let i = 0; i < 4; i++) { const q = (this.t * 0.5 + i / 4) % 1; F.rect(kx + 90 + Math.round(Math.sin(q * 7 + i) * 3), ky + 42 - Math.round(q * 22), 3, 3).fill({ color: 0xffffff, alpha: 0.7 * (1 - q) }); }
     const hr = m / 720 * 6.283, mi = m / 60 * 6.283; F.rect(px + 188, py + 14, 24, 24).fill({ color: 0xfff4e6, alpha: 0.001 }); F.circle(px + 200, py + 26, 10).fill(0xfff4e6).moveTo(px + 200, py + 26).lineTo(px + 200 + Math.sin(hr) * 5, py + 26 - Math.cos(hr) * 5).stroke({ width: 2, color: INK }).moveTo(px + 200, py + 26).lineTo(px + 200 + Math.sin(mi) * 8, py + 26 - Math.cos(mi) * 8).stroke({ width: 1, color: 0xd6455d });
     if (tick % 4 < 2) F.circle(704, 7, 5).fill(0xff5a4a);
-    const near = active ? this.near() : undefined, msg = !active ? '' : p.mode === 'queue' ? 'Besetzt!' : p.mode === 'call' ? 'Kommt ...' : p.mode === 'lift' ? (L.door === 1 ? 'Hoch/Runter, 0-4' : '') : near ? 'Enter' : this.atLift() ? 'Hoch/Runter' : '';
+    const near = active ? this.near() : undefined, msg = !active ? '' : p.mode === 'queue' ? 'Besetzt!' : p.mode === 'call' ? 'Kommt ...' : p.mode === 'lift' ? (L.door === 1 ? (input.touch ? 'Stockwerk antippen' : 'Hoch/Runter, 0-4') : '') : near ? (input.touch ? 'Antippen' : 'Enter') : this.atLift() ? (input.touch ? 'Stockwerk antippen' : 'Hoch/Runter') : '';
     this.prompt.visible = !!msg; if (msg) { if (this.hint.text !== msg || !this.prompt.children.length) { this.hint.text = msg; this.prompt.removeChildren(); const wd = Math.ceil(this.hint.width) + 12; this.hint.position.set(0, 1); this.prompt.addChild(new Graphics().rect(-wd / 2, 0, wd, 17).fill(INK).rect(-wd / 2 + 2, 2, wd - 4, 13).fill(p.mode === 'queue' ? 0xffb3a8 : PAPER), this.hint); } this.prompt.position.set(p.x, y - 66 + Math.round(Math.sin(this.t * 5))); }
     // Kamera
     const cx = Math.max(0, Math.min(WW - VW, p.x < 200 ? p.x - 320 : p.x > 780 ? p.x - 320 : 160)), cy = Math.max(0, Math.min(WH - VH, this.camBase() + this.look)), k = Math.min(1, dt * 5);

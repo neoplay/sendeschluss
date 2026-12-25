@@ -1,4 +1,5 @@
 // Mauszeiger als Pixelbilder: # Umriss, o Fläche, - Schatten.
+import { input } from './touch';
 import { Sprite, type Application, type Container } from 'pixi.js';
 import { R, tex } from './art';
 const ARROW = `
@@ -50,7 +51,7 @@ export function createCursor(app: Application, root: Container) {
   s.scale.set(2); s.visible = false; s.eventMode = 'none'; root.addChild(s);
   const show = (isHand: boolean) => { s.texture = isHand ? hand : arrow; s.anchor.set(isHand ? 5.5 / 18 : 0, 0); canvas.style.cursor = 'none'; };
   css.default = () => show(false); css.zeigen = () => show(true); show(false);
-  const move = (e: PointerEvent) => { if (e.pointerType === 'touch') { s.visible = false; return; } const r = canvas.getBoundingClientRect(); s.visible = true; s.position.copyFrom(root.toLocal({ x: e.clientX - r.left, y: e.clientY - r.top })); };
+  const move = (e: PointerEvent) => { if (e.pointerType === 'touch' || input.touch) { s.visible = false; return; } const r = canvas.getBoundingClientRect(); s.visible = true; s.position.copyFrom(root.toLocal({ x: e.clientX - r.left, y: e.clientY - r.top })); };
   canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerdown', move); canvas.addEventListener('pointerenter', move);
   canvas.addEventListener('pointerleave', () => { s.visible = false; });
   return s;

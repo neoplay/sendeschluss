@@ -1,3 +1,4 @@
+import { input } from './touch';
 import { Container, Graphics, Text, type FederatedPointerEvent } from 'pixi.js';
 import { sound } from './sound';
 export const INK = 0x1c0d26, PAPER = 0xfff4e6, YOU = 0xffe14d, RIV = 0x4fd8d2, RIV2 = 0xff86c0;
@@ -19,14 +20,14 @@ export function bevel(g: Graphics, x: number, y: number, w: number, h: number, b
   return g.rect(x, y, w, h).fill(INK).rect(x + 2, y + 2, w - 4, h - 4).fill(lo).rect(x + 2, y + 2, w - 4 - e, h - 4 - e).fill(hi).rect(x + 2 + e, y + 2 + e, w - 4 - 2 * e, h - 4 - 2 * e).fill(base);
 }
 export function hot(n: Container, fn: (e: FederatedPointerEvent) => void) {
-  n.eventMode = 'static'; n.cursor = 'zeigen'; n.on('pointerover', () => { n.tint = 0xffffff; n.alpha = 0.86; }); n.on('pointerout', () => { n.alpha = 1; });
+  n.eventMode = 'static'; n.cursor = 'zeigen'; n.on('pointerover', () => { if (!input.touch) n.alpha = 0.86; }); n.on('pointerout', () => { n.alpha = 1; });
   n.on('pointerdown', e => { if (e.button === 0) { sound.play('klick'); fn(e); } }); return n;
 }
 export function button(label: string, x: number, y: number, w: number, fn: () => void, on = true, h = 44): Container {
   const [, name, key] = /^(.*?)(?: \((Esc|F)\))?$/.exec(label)!; // Tastenkürzel in Klammern: klein und rechtsbündig
   const n = new Container(); n.label = 'knopf'; n.position.set(x, y);
   n.addChild(bevel(new Graphics(), 0, 0, w, h, on ? 0xffd23f : 0x8d7c92, on ? 0xfff0a0 : 0xa897ac, on ? 0xb87a14 : 0x66566c), text(name, w / 2, h / 2 - 16, 27, INK, { center: true }));
-  if (key) n.addChild(text(key, w - 12, h / 2 - 10, 19, on ? 0x7a4f0c : INK, { right: true }));
+  if (key && !input.touch) n.addChild(text(key, w - 12, h / 2 - 10, 19, on ? 0x7a4f0c : INK, { right: true }));
   if (on) hot(n, e => { e.stopPropagation(); fn(); }); return n;
 }
 export function bubble(s: string, x: number, y: number, w: number, tail = true): Container {

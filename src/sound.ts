@@ -91,7 +91,7 @@ export class Sound {
   constructor() {
     try { Object.assign(this.level, JSON.parse(localStorage.getItem(KEY) ?? '{}')); } catch { /* Standardwerte */ }
     const wake = () => { if (!this.c) this.start(); else if (this.c.state === 'suspended' && !document.hidden) void this.c.resume(); };
-    addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
+    for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, wake, true); // Tablets erlauben Ton erst beim Loslassen
     document.addEventListener('visibilitychange', () => { if (this.c) void (document.hidden ? this.c.suspend() : this.c.resume()); });
   }
   private start() {

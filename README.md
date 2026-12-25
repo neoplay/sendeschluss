@@ -29,6 +29,8 @@ Im Spiel steht sie hinter dem Fragezeichen auf dem Titelbild und in der Pause.
 | F | Vollbild |
 | Maus | Raum anklicken, Dinge bedienen und ziehen |
 
+Auf Tablets im Querformat geht auch der Finger: tippen, ziehen, halten für Erklärungen, wischen zum Umsehen, Pause oben rechts. Handys sind zu klein und bekommen nur einen Hinweis.
+
 ## Aufbau
 
 | Datei | Inhalt |
