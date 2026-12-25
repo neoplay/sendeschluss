@@ -195,8 +195,11 @@ export class Rooms {
   private tint(kind: S.Kind, id: number) { return kind === 'p' ? num(S.GENRES[S.PROGRAMMES[id].genre].color) : kind === 'n' ? 0xff9a7a : YOU; }
   private take(kind: S.Kind, id: number, x: number, y: number, from: Item | null) {
     const node = new Container(), name = kind !== 'w' ? S.titleOf(this.g.s.stations[0], { k: kind, id }) : this.g.s.stations[0].contracts.find(o => o.id === id)?.brand ?? 'Spot';
-    const a = text(name, 10, 5, 23, INK, { max: 330 }), b = text('', 10, 26, 22, INK), w = Math.max(230, a.width + 22); b.label = 'zeit';
-    node.addChild(bevel(new Graphics(), 0, 0, w, 52, this.tint(kind, id), 0xffffff, 0x59324f, 3), a, b); node.position.set(x + 12, y + 10); node.alpha = 0.93;
+    const a = text(name, 10, 5, 23, INK, { max: 330 }), b = text('', 10, 26, 22, INK), own = kind === 'p' ? this.g.s.stations[0].library.find(o => o.id === id) : undefined; b.label = 'zeit';
+    // Werte der beiden Balken: weiß Qualität, grün Aktualität
+    const info = own ? [text(`Qualität ${S.PROGRAMMES[id].quality}`, 28, 50, 21, INK), text(`Aktualität ${Math.round(own.fresh * 100)} %`, 150, 50, 21, INK)] : [], w = Math.max(own ? 290 : 230, a.width + 22), h = own ? 78 : 52, dots = new Graphics();
+    if (own) dots.rect(10, 54, 12, 12).rect(132, 54, 12, 12).fill(INK).rect(12, 56, 8, 8).fill(PAPER).rect(134, 56, 8, 8).fill(0x7cc576);
+    node.addChild(bevel(new Graphics(), 0, 0, w, h, this.tint(kind, id), 0xffffff, 0x59324f, 3), a, b, dots, ...info); node.position.set(x + 12, y + 10); node.alpha = 0.93;
     sound.play('greif'); this.over.addChild(node); this.said = ''; this.pick = null; this.carry = { kind, id, from, node, sx: x, sy: y, sticky: false }; this.aim(x, y);
   }
   /** Zeigt beim Ziehen, welche Minuten belegt würden. */
