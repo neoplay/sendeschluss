@@ -35,6 +35,7 @@ Im Spiel steht sie hinter dem Fragezeichen auf dem Titelbild und in der Pause.
 |---|---|
 | `src/sim.ts` | Spielregeln und Simulation, ohne Grafik |
 | `src/world.ts` | begehbares Funkhaus, Aufzug, Stadt |
+| `src/eggs.ts` | kleine Überraschungen beim Anklicken, rein optisch |
 | `src/rooms.ts` | Räume von innen |
 | `src/main.ts` | Ablauf, Menüs, Pult, Tastatur |
 | `src/texts.ts` | Schlagzeilen, Sprüche, Gerüchte |

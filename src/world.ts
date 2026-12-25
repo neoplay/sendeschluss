@@ -1,9 +1,10 @@
 // Die Hausansicht: Funkhaus im Querschnitt, Aufzug, Stadt und Figuren. Rechnet in Kunstpixeln (1 = 2 Bildpunkte).
-import { Container, Graphics, RenderTexture, Sprite, Texture, type Renderer, type Text } from 'pixi.js';
+import { Container, Graphics, Rectangle, RenderTexture, Sprite, Texture, type Renderer, type Text } from 'pixi.js';
 import * as S from './sim';
 import { CAST, R, RH, RW, ROOM_ART, box, disc, dither, line, person, tex } from './art';
 import { drawShow } from './shows';
 import { finishHouse, finishRoom } from './detail';
+import { StreetEggs, type Block } from './eggs';
 import { sound } from './sound';
 import { COLORS, INK, PAPER, RIV, YOU, text } from './ui';
 
@@ -31,7 +32,7 @@ export class World {
   lift = { y: 0, door: 0, user: null as Person | null, idle: 0 };
   private city = new Container(); private house = new Container(); private cam = { x: 160, y: WH - VH };
   private frames: Record<string, Texture[]> = {}; private bodies = new Map<string, Sprite>(); private car = new Container(); private riders = new Container(); private walkers = new Container(); private carDoors: Sprite[] = []; private gates: { l: Sprite; r: Sprite; lamp: Graphics; sign: Text }[] = []; private rivalWait = [0, 0]; private tower1 = new Container(); private tower2 = new Container(); private hint: Text; private npcs: Sprite[] = [];
-  private sky: Sprite[] = []; private wins: { s: Sprite; to: number }[] = []; private queue: number[] = []; private order: number[] = [];
+  private sky: Sprite[] = []; private wins: { s: Sprite; to: number; x: number; y: number; layer: number }[] = []; private blocks: Block[] = []; private eggs!: StreetEggs; private queue: number[] = []; private order: number[] = [];
   private t = 0; private shot = 0; private waves = new Graphics(); private mast = new Graphics(); private toni!: Sprite; private sign = text('', 600, TOP - 35, 17, YOU, { title: true, center: true }); private stars: Sprite; private moon: Sprite; private prompt = new Container(); private showG = new Graphics(); private showC = new Container();
   private clouds: Sprite[] = []; private cars: Sprite[] = []; private fx = new Graphics();
   onRoom: (id: string) => void = () => {};
@@ -50,6 +51,11 @@ export class World {
     this.city.addChild(...this.sky, this.stars, this.moon);
     const cloud = tex(70, 22, c => { disc(c, '#e6d3e0', 22, 14, 18, 6); disc(c, '#e6d3e0', 46, 14, 20, 7); disc(c, '#ffffff', 22, 11, 16, 6); disc(c, '#ffffff', 42, 9, 17, 8); disc(c, '#ffffff', 32, 6, 9, 6); });
     for (let i = 0; i < 4; i++) { const s = new Sprite(cloud); s.position.set(i * 230, 18 + (i * 47) % 90); s.scale.x = i % 2 ? -1 : 1; this.clouds.push(s); this.city.addChild(s); } this.buildCity(); this.buildHouse();
+    this.eggs = new StreetEggs(this.house, this.city, this.moon, floorY(0)); this.city.eventMode = 'static'; this.city.hitArea = new Rectangle(0, 0, 800, 420);
+    this.city.on('pointertap', e => {
+      const h = e.getLocalPosition(this.house), c = e.getLocalPosition(this.city); if (e.button || h.y > floorY(0) || (h.x > 190 && h.x < 770 && h.y > TOP - 8)) return; // hinter Mauer oder Straße
+      this.eggs.sky(c.x, c.y, this.blocks, this.wins, this.sky[2].alpha > 0.3, (x, y) => (this.tower1.visible && x > 660 && x < 775 && y > 116) || (this.tower2.visible && x > 60 && x < 184 && y > 40));
+    });
     for (const who of ['zickzack', 'rivalin', 'du']) { const b = new Sprite(this.frames[who][0]); b.anchor.set(0.5, 1); this.bodies.set(who, b); this.walkers.addChild(b); }
     this.hint = text('', 0, 0, 16, INK, { center: true });
     ['#d6455d', '#7cc576'].forEach((col, i) => { const s = new Sprite(tex(58, 24, c => { R(c, col, 0, 10, 58, 9); R(c, 'rgba(255,255,255,0.35)', 0, 10, 58, 1); for (let k = 0; k < 10; k++) R(c, col, 13 - k * 0.5, k, 28 + k, 1); R(c, '#cfe6ee', 14, 3, 11, 7); R(c, '#cfe6ee', 28, 3, 10, 7); R(c, '#fff4e6', 55, 12, 3, 3); R(c, '#8a2f3e', 0, 12, 2, 3); for (const x of [13, 45]) { disc(c, '#1c0d26', x, 19, 5); disc(c, '#9fb2bb', x, 19, 2); } })); s.anchor.set(0.5, 1); s.scale.x = i ? -1 : 1; s.y = floorY(0) + (i ? 20 : 30); this.cars.push(s); });
@@ -63,7 +69,7 @@ export class World {
       const spots: [number, number][] = [];
       const layer = new Sprite(tex(800, 420, c => { for (let x = -6; x < 800;) {
         const w = Math.round(l.w * (0.7 + r() * 0.7)), y = Math.round(l.y + (r() - 0.5) * l.v), k = r();
-        R(c, l.c, x, y, w, 420); R(c, l.d, x + w - 5, y, 5, 420); R(c, l.d, x, y, w, 1);
+        this.blocks.push({ layer: li, x, y, w }); R(c, l.c, x, y, w, 420); R(c, l.d, x + w - 5, y, 5, 420); R(c, l.d, x, y, w, 1);
         if (k < 0.3) for (let i = 0; i < 9; i++) R(c, l.d, x + i * w / 18, y - i, w - i * w / 9, 1);
         else if (k < 0.55) { R(c, l.d, x + 6, y - 11, 12, 8); R(c, l.d, x + 7, y - 3, 2, 3); R(c, l.d, x + 15, y - 3, 2, 3); } else if (k < 0.8) R(c, l.d, x + w / 2, y - 16, 1, 16);
         for (let wy = y + 7; wy < 415; wy += 11) for (let wx = x + 5; wx < x + w - 9; wx += 9) spots.push([wx, wy]);
@@ -72,7 +78,7 @@ export class World {
       } }));
       this.city.addChild(layer);
       if (li === 1) this.buildRival();
-      for (const [x, y] of spots) { const s = new Sprite(Texture.WHITE); s.width = 5; s.height = 6; s.position.set(x, y); s.tint = 0x24122f; this.city.addChild(s); this.wins.push({ s, to: 0x24122f }); }
+      for (const [x, y] of spots) { const s = new Sprite(Texture.WHITE); s.width = 5; s.height = 6; s.position.set(x, y); s.tint = 0x24122f; this.city.addChild(s); this.wins.push({ s, to: 0x24122f, x, y, layer: li }); }
     });
     this.order = this.wins.map((_, i) => i); for (let i = this.order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [this.order[i], this.order[j]] = [this.order[j], this.order[i]]; }
   }
@@ -99,7 +105,7 @@ export class World {
       // Straße und Gehweg
       const gy = floorY(0); R(c, '#6d5a70', 0, gy, WW, 6); R(c, '#a08aa0', 0, gy, WW, 1); for (let x = 0; x < WW; x += 24) R(c, '#574560', x, gy, 1, 6); R(c, '#2b2033', 0, gy + 6, WW, 40); for (let x = 10; x < WW; x += 50) R(c, '#d9cdb8', x, gy + 17, 24, 2);
       for (const x of [60, 150, 830, 910]) { R(c, '#1c0d26', x, gy - 74, 3, 74); R(c, '#1c0d26', x - 8, gy - 76, 19, 3); R(c, '#ffe9a0', x - 7, gy - 73, 7, 5); R(c, '#ffe9a0', x + 3, gy - 73, 7, 5); }
-      for (const x of [105, 870]) { R(c, '#6b4630', x + 10, gy - 24, 5, 24); for (const [a, b, q] of [[12, -44, 17], [0, -34, 12], [25, -35, 12]]) { disc(c, '#316344', x + a + 1, gy + b + 2, q); disc(c, '#5b9a64', x + a - 1, gy + b - 1, q - 2); } }
+      for (const x of [105, 870]) { R(c, '#6b4630', x + 10, gy - 24, 5, 24); for (const [a, b, q] of [[12, -44, 17], [0, -34, 12], [25, -35, 12]]) { if (x === 105) continue; disc(c, '#316344', x + a + 1, gy + b + 2, q); disc(c, '#5b9a64', x + a - 1, gy + b - 1, q - 2); } } // die linke Krone ist beweglich, siehe eggs.ts
       // Fassade
       R(c, '#7d2f3c', bx, T - 4, bw, H - T - 24); for (let y = T; y < gy; y += 5) for (let x = bx + ((y / 5) % 2) * 5; x < bx + bw; x += 10) if (x < 206 || x > 752) R(c, '#9c4450', x, y, 8, 3);
       R(c, '#e3b98a', bx - 6, T - 8, bw + 12, 6); R(c, '#a9764f', bx - 6, T - 3, bw + 12, 2);
@@ -139,7 +145,7 @@ export class World {
     const level = (y: number) => { let f = 0; while (f < 4 && y <= floorY(f) - FLOOR) f++; return f; };
     hit.on('pointermove', e => { const y = floorY(level(e.getLocalPosition(this.house).y)); glow.clear().rect(454, y - 58, 52, 58).fill({ color: 0xffe9a0, alpha: 0.22 }).stroke({ width: 1, color: YOU, alignment: 1 }); }); hit.on('pointerout', () => glow.clear());
     hit.on('pointertap', e => { if (e.button === 0) { sound.play('klick'); this.clickLift(level(e.getLocalPosition(this.house).y)); } });
-    const roof = new Graphics().rect(200, TOP - 60, 560, 56).fill({ color: 0xffffff, alpha: 0.001 }); roof.eventMode = 'static'; roof.on('pointertap', e => this.go(4, e.getLocalPosition(this.house).x)); this.house.addChildAt(roof, 1);
+    const roof = new Graphics().rect(200, TOP - 60, 560, 56).fill({ color: 0xffffff, alpha: 0.001 }); roof.eventMode = 'static'; roof.on('pointertap', e => { const h = e.getLocalPosition(this.house), c = e.getLocalPosition(this.city); if ((h.x < 244 || h.x > 356 || h.y > TOP - 20) && this.eggs.moonAt(c.x, c.y)) return; this.go(4, h.x); }); this.house.addChildAt(roof, 1);
     // Sendemast: wächst mit jeder Ausbaustufe, davor wartet Toni
     const reachIn = new Graphics().rect(672, 0, 90, TOP - 4).fill({ color: 0xffffff, alpha: 0.001 }); reachIn.eventMode = 'static'; reachIn.cursor = 'zeigen'; reachIn.on('pointertap', e => { if (e.button === 0) this.go(4, ROOF.x + ROOF.hot, () => this.onRoom('dach')); });
     this.toni = new Sprite(this.frames.toni[0]); this.toni.anchor.set(0.5, 1); this.toni.position.set(728, floorY(4)); const tag = new Container(), tl = text(ROOF.name, 5, 0, 15, PAPER); tag.addChild(new Graphics().rect(0, 0, Math.ceil(tl.width) + 10, 14).fill(INK), tl); tag.position.set(722, TOP - 66);
@@ -255,6 +261,7 @@ this.rivals[i] = this.visitor(s, i); return;
     this.cam.x += (cx - this.cam.x) * k; this.cam.y += (cy - this.cam.y) * k; const X = Math.round(this.cam.x), Y = Math.round(this.cam.y); this.house.position.set(-X, -Y); this.city.position.set(-Math.round(X / 2), -Math.round(Y / 2));
     // Tageszeit
     const h = m / 60, cl = (n: number) => Math.max(0, Math.min(1, n)); this.sky[1].alpha = cl((h - 15.5) / 3); this.sky[2].alpha = cl((h - 18.5) / 2.5); this.stars.alpha = this.sky[2].alpha; this.moon.alpha = cl(h - 18); this.moon.position.set(Math.round(90 + (h - 18) * 45), Math.round(120 - cl((h - 18) / 5) * 70));
+    this.eggs.update(dt);
     for (let n = Math.ceil(this.queue.length * dt * 3); n > 0 && this.queue.length; n--) { const w = this.wins[this.queue.pop()!]; w.s.tint = w.to; }
     this.shot -= dt; if (this.shot <= 0) { this.shot = 0.14; s.stations.forEach((st, i) => this.snap(this.lives[S.slotOf(st)], this.genre(s, i), this.t + i * 2)); }
     this.waves.clear(); if (s.stations[0].now) for (let i = 0; i < 3 + s.stations[0].up.mast; i++) { const q = (this.t * 0.4 + i / (3 + s.stations[0].up.mast)) % 1; this.waves.circle(0, 0, 6 + Math.round(q * 12) * 5).stroke({ width: 2, color: YOU, alpha: 1 - q }); }

@@ -1,7 +1,7 @@
 // Musik und Geräusche: eigener kleiner Synthesizer, keine Tondateien. Die Melodien entstehen aus Akkorden und Motiven.
 import { dice } from './sim';
 
-export type Sfx = 'klick' | 'ok' | 'fehler' | 'kasse' | 'stift' | 'bau' | 'greif' | 'klack' | 'schritt' | 'tuer' | 'ding' | 'muenze' | 'flop' | 'ticker' | 'fanfare' | 'gong' | 'papier' | 'rein' | 'raus';
+export type Sfx = 'klick' | 'ok' | 'fehler' | 'kasse' | 'stift' | 'bau' | 'greif' | 'klack' | 'schritt' | 'tuer' | 'ding' | 'muenze' | 'flop' | 'ticker' | 'fanfare' | 'gong' | 'papier' | 'rein' | 'raus' | 'rascheln' | 'boing' | 'gaehnen' | 'funkeln' | 'knistern' | 'schnurren';
 export type Track = 'titel' | 'tag' | 'abend' | 'zeitung';
 type Wave = 'dreieck' | 'rechteck' | 'puls' | 'sinus';
 interface Song { bpm: number; root: number; chords: [number, number[]][]; seed: number; drums: number; lead: Wave; swing: number }
@@ -69,6 +69,12 @@ export class Synth {
       case 'fanfare': [523, 659, 784, 1047, 880, 1175].forEach((f, i) => { T(f, i * 0.1, i > 4 ? 0.5 : 0.13, 0.13); T(f / 2, i * 0.1, i > 4 ? 0.5 : 0.13, 0.1, 'dreieck'); }); break;
       case 'gong': [392, 494, 740].forEach((f, i) => { T(f, i * 0.24, 1.1, 0.16, 'sinus'); T(f * 2.01, i * 0.24, 0.5, 0.05, 'sinus'); }); break;
       case 'papier': this.hiss(t, 0.16, 0.13, 2000, o, 'bandpass'); this.hiss(t + 0.13, 0.24, 0.11, 3200, o, 'bandpass'); break;
+      case 'rascheln': for (let i = 0; i < 5; i++) this.hiss(t + i * 0.09, 0.1, 0.07, 2600 + (i % 2) * 1400, o, 'bandpass'); T(1900, 0.2, 0.07, 0.05, 'sinus', 1.4); T(2100, 0.32, 0.07, 0.05, 'sinus', 1.4); break;
+      case 'boing': T(190, 0, 0.28, 0.16, 'dreieck', 1.9); break;
+      case 'gaehnen': T(300, 0.35, 0.5, 0.07, 'sinus', 1.35); T(400, 0.8, 0.9, 0.07, 'sinus', 0.5); break;
+      case 'funkeln': [1047, 1319, 1568, 2093, 2637].forEach((f, i) => T(f, i * 0.07, 0.25, 0.06, 'dreieck')); break;
+      case 'knistern': for (let i = 0; i < 9; i++) this.hiss(t + i * 0.11 + (i % 3) * 0.02, 0.03, 0.1, 4200, o); T(90, 0, 1, 0.05, 'rechteck', 1.2); break;
+      case 'schnurren': for (let i = 0; i < 22; i++) this.hiss(t + i * 0.09, 0.02, 0.07, 3000, o, 'bandpass'); break;
       case 'rein': T(330, 0, 0.07, 0.12, 'dreieck'); T(495, 0.06, 0.1, 0.13, 'dreieck'); break;
       case 'raus': T(495, 0, 0.07, 0.12, 'dreieck'); T(330, 0.06, 0.1, 0.13, 'dreieck'); break;
     }

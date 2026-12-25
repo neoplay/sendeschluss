@@ -5,6 +5,7 @@ import type { Item } from './sim';
 import * as T from './texts';
 import { CAST, R, bust, disc, dither, tex, type C } from './art';
 import { GROUP_COLOR, GROUP_SHORT, finishScene, groupFaces } from './detail';
+import { RoomEggs } from './eggs';
 import { sound, type Sfx } from './sound';
 import type { World } from './world';
 import { COLORS, INK, PAPER, YOU, bevel, bubble, button, hot, text } from './ui';
@@ -55,7 +56,7 @@ const SCENES: Record<string, (c: C) => void> = {
 };
 
 export class Rooms {
-  root = new Container(); id = ''; private body = new Container(); private over = new Container(); private face: Sprite | null = null; private faces: Texture[] = [];
+  root = new Container(); id = ''; private body = new Container(); private over = new Container(); private face: Sprite | null = null; private faces: Texture[] = []; private bare?: Texture[]; private eggs = new RoomEggs();
   private bg: Record<string, Texture> = {}; private busts: Record<string, Texture[]> = {}; private carry: Carry | null = null; private mode = ''; private when = 0; private day = 0; private pick: { day: number; at: number } | null = null; private press: { x: Item; sx: number; sy: number } | null = null; private ghost = new Graphics();
   private mouse = { x: -1, y: -1 }; private bubbleCard: Container | null = null; private tipKey = ''; private spots: { x: number; y: number; w: number; h: number; kind: S.Kind; id: number; key?: string; make?: () => Container }[] = [];
   private said = ''; private talk = 0; private t = 0; private sel = -1; private page = 0; private gossip: string[] | null = null;
@@ -77,20 +78,20 @@ export class Rooms {
     this.root.on('pointerupoutside', () => { this.press = null; this.cancel(); });
   }
   get open() { return this.root.visible; }
-  enter(id: string) { this.id = id; this.sel = -1; this.page = 0; this.mode = ''; this.when = 0; this.day = 0; this.pick = null; this.menu = ''; this.labDay = 0; this.gossip = null; this.root.visible = true; sound.play('rein'); this.say(this.hello()); this.render(); }
-  leave() { this.cancel(); this.spots = []; this.hover(); if (this.open) sound.play('raus'); this.root.visible = false; this.id = ''; }
+  enter(id: string) { this.id = id; this.sel = -1; this.page = 0; this.mode = ''; this.when = 0; this.day = 0; this.pick = null; this.menu = ''; this.labDay = 0; this.gossip = null; this.root.visible = true; this.eggs.enter(id, () => !this.carry && this.sel !== -7); sound.play('rein'); this.say(this.hello()); this.render(); }
+  leave() { this.cancel(); this.eggs.clear(); this.spots = []; this.hover(); if (this.open) sound.play('raus'); this.root.visible = false; this.id = ''; }
   private say(t: string) { this.said = t; this.talk = Math.min(3, t.length / 28); }
   private act(err: string | null, ok: string, sfx: Sfx = 'ok') { sound.play(err ? 'fehler' : sfx); this.say(err ?? ok); this.g.changed(); }
   /** Stimmlage der Figuren in Hertz */
   private static VOICE: Record<string, number> = { boerse: 165, foyer: 140, werbung: 330, kantine: 185, redaktion: 392, labor: 247, dach: 294 };
-  update(dt: number) { const beat = Math.floor(this.t * 11); this.t += dt; this.talk -= dt; if (this.open && this.face && this.talk > 0 && Math.floor(this.t * 11) !== beat) sound.talk(Rooms.VOICE[this.id] ?? 220); if (this.face) this.face.texture = this.faces[this.talk > 0 ? Math.floor(this.t * 8) % 2 : this.t % 3.4 < 0.13 ? 2 : 0]; }
+  update(dt: number) { const beat = Math.floor(this.t * 11); this.t += dt; this.talk -= dt; if (this.open && this.face && this.talk > 0 && Math.floor(this.t * 11) !== beat) sound.talk(Rooms.VOICE[this.id] ?? 220); this.eggs.update(dt); if (this.face) this.face.texture = (this.eggs.hat ? (this.bare ??= [0, 1, 2].map(m => tex(150, 200, c => bust(c, { ...CAST.loeffel, hat: undefined }, m)))) : this.faces)[this.talk > 0 ? Math.floor(this.t * 8) % 2 : this.t % 3.4 < 0.13 ? 2 : 0]; }
 
   private hello() { return T.greeting(this.g.s, this.id); }
   render() {
-    const old = this.body.removeChildren(); old.forEach(n => n.destroy({ children: true })); this.face = null; this.spots = [];
+    const egg = this.eggs; this.body.removeChild(egg.back, egg.hits, egg.front); const old = this.body.removeChildren(); old.forEach(n => n.destroy({ children: true })); this.face = null; this.spots = [];
     if (!this.id) { this.hover(); return; }
-    const key = this.id + (/^(chef|dach)$/.test(this.id) && this.g.s.minute < 1080 ? 'Tag' : ''); this.bg[key] ??= tex(640, 320, c => { SCENES[key](c); finishScene(c, key); }); const b = new Sprite(this.bg[key]); b.scale.set(2); this.body.addChild(b);
-    (this as any)['r_' + this.id]();
+    const key = this.id + (/^(chef|dach)$/.test(this.id) && this.g.s.minute < 1080 ? 'Tag' : ''); this.bg[key] ??= tex(640, 320, c => { SCENES[key](c); finishScene(c, key); }); const b = new Sprite(this.bg[key]); b.scale.set(2); this.body.addChild(b, egg.back, egg.hits);
+    (this as any)['r_' + this.id](); this.body.addChild(egg.front);
     this.body.addChild(button('Raus (Esc)', 1118, 590, 150, () => this.g.close())); if (this.id === 'programm' || this.id === 'boerse') this.drawMenu(); this.tipKey = '-'; this.hover();
   }
   private add(...n: Container[]) { this.body.addChild(...n); }
