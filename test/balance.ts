@@ -80,6 +80,9 @@ if (only === '0') { builds = false; report('Normal ohne Ausbau', 'gut', 1, [0]);
 // Drei Tage vorausplanen: Übermorgen rückt nach und wird genau so gesendet
 { const g = S.newGame(6), q = g.stations[0], id = q.library[1].id; S.sign(g, q, g.offers.sort((x, y) => y.days - x.days)[0].id); const c = q.contracts[0], due = c.due >= 3; assert.equal(S.place(g, q, 3, 'p', id, 1205), null); assert.equal(S.place(g, q, 3, 'w', c.id, 1235) === null, due, 'Spots nur bis Vertragsende');
   for (let d = 0; d < 2; d++) { while (g.phase === 'run') S.tick(g); S.nextDay(g); } assert.equal(g.day, 3); assert(S.planOf(q, 3).some(x => x.k === 'p' && x.id === id && x.at === 1205)); while (g.phase === 'run') S.tick(g); assert(S.planOf(q, 3).find(x => x.k === 'p')!.n! > 0, 'wurde gesendet'); }
+// Quotenarchiv: sieben Abende, Verlauf über alles, nichts Künftiges
+{ const g = S.newGame(21, 1, [0, 1], 30); while (g.day < 10) { if (g.phase === 'report') { S.nextDay(g); continue; } if (g.minute === 1020) S.aiPlan(g, 0, g.day); S.tick(g); if (g.minute === 1200 && g.phase === 'run') for (const st of g.stations) assert(S.shownBy(g, st, g.minute).every(x => x.at <= 1200)); }
+  assert.deepEqual(g.log!.map(e => e.day), [3, 4, 5, 6, 7, 8, 9]); assert.equal(g.trend!.length, 9); const e = g.log![6]; assert.equal(e.shows.length, 3); assert(e.curve.length > 60 && e.curve[0].length === 4 && e.shows.every(l => l.length > 3 && l.every(x => x.v > 0 && x.title && x.end > x.at))); console.log('Spielstand mit Archiv:', Math.round(JSON.stringify(g).length / 1024), 'KB'); }
 // Serien
 const sr = S.newGame(3), z = sr.stations[0], pr = S.PROGRAMMES.find(p => p.eps === 3)!; z.library = [{ id: pr.id, fresh: 1, ep: 0, fans: 0, last: 0 }]; z.plan = {};
 assert(new Set(S.PROGRAMMES.map(p => p.eps)).size > 10, 'unterschiedlich viele Folgen'); assert(S.PROGRAMMES.some(p => p.eps === 1));

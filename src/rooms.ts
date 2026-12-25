@@ -50,7 +50,7 @@ const SCENES: Record<string, (c: C) => void> = {
 export class Rooms {
   root = new Container(); id = ''; private body = new Container(); private over = new Container(); private face: Sprite | null = null; private faces: Texture[] = [];
   private bg: Record<string, Texture> = {}; private busts: Record<string, Texture[]> = {}; private carry: Carry | null = null; private mode = ''; private when = 0; private day = 0; private pick: { day: number; at: number } | null = null; private press: { x: Item; sx: number; sy: number } | null = null; private ghost = new Graphics();
-  private mouse = { x: -1, y: -1 }; private bubbleCard: Container | null = null; private tipKey = ''; private spots: { x: number; y: number; w: number; h: number; kind: S.Kind; id: number }[] = [];
+  private mouse = { x: -1, y: -1 }; private bubbleCard: Container | null = null; private tipKey = ''; private spots: { x: number; y: number; w: number; h: number; kind: S.Kind; id: number; key?: string; make?: () => Container }[] = [];
   private said = ''; private talk = 0; private t = 0; private sel = -1; private page = 0; private tip = 0;
   constructor(private g: Host) {
     this.root.visible = false; this.root.addChild(this.body, this.over); this.root.eventMode = 'static';
@@ -69,7 +69,7 @@ export class Rooms {
     this.root.on('pointerupoutside', () => { this.press = null; this.cancel(); });
   }
   get open() { return this.root.visible; }
-  enter(id: string) { this.id = id; this.sel = -1; this.page = 0; this.mode = ''; this.when = 0; this.day = 0; this.pick = null; this.menu = ''; this.root.visible = true; sound.play('rein'); this.say(this.hello()); this.render(); }
+  enter(id: string) { this.id = id; this.sel = -1; this.page = 0; this.mode = ''; this.when = 0; this.day = 0; this.pick = null; this.menu = ''; this.labDay = 0; this.root.visible = true; sound.play('rein'); this.say(this.hello()); this.render(); }
   leave() { this.cancel(); this.spots = []; this.hover(); if (this.open) sound.play('raus'); this.root.visible = false; this.id = ''; }
   private say(t: string) { this.said = t; this.talk = Math.min(3, t.length / 28); }
   private act(err: string | null, ok: string, sfx: Sfx = 'ok') { sound.play(err ? 'fehler' : sfx); this.say(err ?? ok); this.g.changed(); }
@@ -257,8 +257,8 @@ export class Rooms {
   private beside(n: Container, x: number, y: number) { const b = n.children[0] as Graphics; n.position.set(x + 14 + b.width > 1272 ? x - b.width - 8 : x + 14, Math.min(y + 12, 634 - b.height)); }
   /** Zeigt das Kärtchen zu dem, was unter der Maus liegt */
   private hover() {
-    const { x, y } = this.mouse, h = this.root.visible && !this.carry && !this.press ? [...this.spots].reverse().find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) : undefined, key = h ? h.kind + h.id : '';
-    if (key !== this.tipKey) { this.bubbleCard?.destroy({ children: true }); this.bubbleCard = null; this.tipKey = key; if (h) { this.bubbleCard = h.kind === 'p' && this.g.s.stations[0].library.some(o => o.id === h.id) ? this.tapeCard(h.id) : this.card(h.kind, h.id, false); this.over.addChild(this.bubbleCard); } }
+    const { x, y } = this.mouse, h = this.root.visible && !this.carry && !this.press ? [...this.spots].reverse().find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) : undefined, key = h ? h.key ?? h.kind + h.id : '';
+    if (key !== this.tipKey) { this.bubbleCard?.destroy({ children: true }); this.bubbleCard = null; this.tipKey = key; if (h) { this.bubbleCard = h.make ? h.make() : h.kind === 'p' && this.g.s.stations[0].library.some(o => o.id === h.id) ? this.tapeCard(h.id) : this.card(h.kind, h.id, false); this.over.addChild(this.bubbleCard); } }
     if (this.bubbleCard) this.beside(this.bubbleCard, x, y);
   }
   private take(kind: S.Kind, id: number, x: number, y: number, from: Item | null) {
@@ -297,20 +297,56 @@ export class Rooms {
     S.GROUPS.forEach((q, i) => { const y = 350 + i * 28; this.add(this.who(i, 390, y - 4, 1.8), text(q.name, 424, y - 3, 23, PAPER)); for (let b = 0; b < 24; b++) { const v = S.awake(i, S.OPEN + b * 15 + 7) / q.size; g.rect(X + b * 27, y, 24, 18).fill(0x1b3029).rect(X + b * 27, y + 18 - v * 18, 24, v * 18).fill(GROUP_COLOR[i]); } });
     for (let h = 0; h < 6; h++) this.add(text(`${18 + h} Uhr`, X + h * 108, 460, 19, G));
   }
+  private labDay = 0; // 0 zeigt den neuesten Abend
   r_labor() {
-    const s = this.g.s, G = 0x9be08f; this.npc('prozent', 524, 324);
-    this.add(button(this.sel === -5 ? 'Quoten heute Abend' : 'Zielgruppen erklären', 400, 556, 290, () => { this.sel = this.sel === -5 ? -1 : -5; this.say(this.sel === -5 ? 'Merken Sie sich: Der beste Film nützt nichts, wenn die Falschen zuschauen!' : 'Zahlen lügen nie. Fast nie.'); this.render(); }));
-    if (this.sel === -5) { this.r_groups(); return; }
-    const a = s.stations[0], n3 = s.stations.length > 2, px = n3 ? [390, 820, 1040] : [390, 820];
+    const s = this.g.s, live = s.curve.length > 0 && s.phase === 'run', nights = [...(s.log ?? []).filter(e => !live || e.day !== s.day), ...(live ? [{ day: s.day, curve: s.curve, shows: s.stations.map(st => S.shownBy(s, st, s.minute)) }] : [])];
+    this.npc('prozent', 524, 324); let at = nights.findIndex(e => e.day === this.labDay); if (at < 0) at = nights.length - 1; const night = nights[at], view = this.sel === -5 ? 'gruppen' : this.sel === -6 ? 'verlauf' : 'abend';
+    // Bedienung auf dem Tresen: Abend wählen, Verlauf, Zielgruppen
+    const go = (d: number) => { this.labDay = at + d === nights.length - 1 ? 0 : nights[at + d].day; this.sel = -1; this.render(); }, tab = (id: number, say: string) => { this.sel = this.sel === id ? -1 : id; this.say(this.sel === id ? say : 'Zahlen lügen nie. Fast nie.'); this.render(); };
+    this.add(button('<', 400, 556, 46, () => go(-1), view === 'abend' && at > 0), text(!night ? 'Noch kein Abend' : night.day === s.day && live ? 'Heute, live' : night.day === s.day - 1 ? `Gestern, Tag ${night.day}` : `Tag ${night.day}`, 553, 564, 26, view === 'abend' ? INK : 0x59324f, { center: true }), button('>', 660, 556, 46, () => go(1), view === 'abend' && at >= 0 && at < nights.length - 1),
+      button(view === 'verlauf' ? 'Zum Abend' : 'Verlauf', 724, 556, 150, () => tab(-6, 'Ein Abend ist Zufall, eine Kurve ist Wissenschaft!')), button(view === 'gruppen' ? 'Zum Abend' : 'Zielgruppen', 886, 556, 170, () => tab(-5, 'Merken Sie sich: Der beste Film nützt nichts, wenn die Falschen zuschauen!')));
+    if (view === 'gruppen') this.r_groups(); else if (view === 'verlauf') this.r_trend(); else if (!night) this.add(text('Noch keine Messwerte vorhanden. Gemessen wird ab 18 Uhr.', 390, 230, 26, 0x9be08f)); else { if (live && night.day === s.day) this.r_live(); else this.r_past(night); this.r_curve(night); }
+  }
+  /** Oberer Teil am laufenden Abend: Bildschirme und Zielgruppen */
+  private r_live() {
+    const s = this.g.s, px = s.stations.length > 2 ? [390, 820, 1040] : [390, 820];
     s.stations.forEach((st, i) => { const v = new Sprite(this.g.world.lives[S.slotOf(st)]); v.scale.set(1.6); v.position.set(px[i], 116); this.add(v, text(st.name, px[i], 60, 28, COLORS[S.slotOf(st)], { max: 170 }), text(st.now ? k(st.now.viewers) : 'Sendepause', px[i], 84, 26, PAPER)); });
-    if (a.now) S.GROUPS.forEach((g, i) => { const y = 116 + i * 23, x = 690, bar = new Graphics().rect(x, y, 110, 14).fill(0x2b3440); let end = x + 110; s.stations.forEach((st, n) => { const w = 110 * st.now!.shares[i]; if (n) end -= w; bar.rect(n ? end : x, y, w, 14).fill(COLORS[S.slotOf(st)]); }); this.add(this.who(i, 564, y - 4, 1.5), text(g.name, 588, y - 3, 20, G), bar); });
-    if (!a.now) this.add(text('Messung läuft von 18 bis 24 Uhr.', 566, 140, 24, G, { w: 230 }));
-    const c = s.curve, end = Math.max(1440, ...c.map(q => q[0])), top = Math.max(300, ...c.flatMap(q => q.slice(1))), X = (m: number) => 420 + (m - S.OPEN) / (end - S.OPEN) * 800, Y = (v: number) => 430 - v / top * 158, g = new Graphics(); this.add(g);
-    this.add(text(c.length ? 'Zuschauer heute Abend, in Tausend' : 'Noch keine Messwerte vorhanden.', 390, 222, 24, G));
-    for (let m = S.OPEN; m <= end; m += 60) { g.rect(X(m), 262, 2, 170).fill(0x24433a); this.add(text(String(Math.floor(m / 60) % 24), X(m), 456, 20, G, { center: true })); }
-    for (const v of [0, 0.5, 1]) { g.rect(420, Y(top * v), 800, 2).fill(0x24433a); this.add(text(String(Math.round(top * v)), 412, Y(top * v) - 9, 19, G, { right: true })); }
-    s.stations.map((_, i) => i + 1).reverse().forEach(n => c.forEach((q, i) => { const p = c[i - 1], w = X(S.OPEN + 5) - X(S.OPEN); g.rect(X(q[0]), Y(q[n]) - 2, w + 1, 4).fill(COLORS[S.slotOf(s.stations[n - 1])]); if (p) { const a = Y(p[n]), b = Y(q[n]); g.rect(X(q[0]) - 1, Math.min(a, b) - 2, 4, Math.abs(a - b) + 4).fill(COLORS[S.slotOf(s.stations[n - 1])]); } }));
-    if (c.length) s.stations.forEach((st, n) => S.planOf(st, s.day).filter(x => x.at <= s.minute).forEach(x => { const x0 = X(x.at), x1 = X(Math.min(end, S.endOf(x), s.minute + 5)); g.rect(x0, 437 + n * (n3 ? 6 : 9), Math.max(2, x1 - x0 - 1), n3 ? 5 : 7).fill(x.k === 'w' ? PAPER : this.tint(x.k, x.id)); }));
+    if (s.stations[0].now) S.GROUPS.forEach((g, i) => { const y = 116 + i * 23, x = 690, bar = new Graphics().rect(x, y, 110, 14).fill(0x2b3440); let end = x + 110; s.stations.forEach((st, n) => { const w = 110 * st.now!.shares[i]; if (n) end -= w; bar.rect(n ? end : x, y, w, 14).fill(COLORS[S.slotOf(st)]); }); this.add(this.who(i, 564, y - 4, 1.5), text(g.name, 588, y - 3, 20, 0x9be08f), bar); });
+  }
+  /** Oberer Teil an vergangenen Abenden: Schnitt und stärkste Sendung je Sender */
+  private r_past(e: S.Evening) {
+    const s = this.g.s, avg = s.stations.map((_, i) => e.curve.reduce((n, q) => n + q[i + 1], 0) / Math.max(1, e.curve.length)), top = Math.max(...avg);
+    s.stations.forEach((st, i) => {
+      const y = 56 + i * 52, best = e.shows[i].filter(x => x.what !== 'spot').sort((a, b) => b.v - a.v)[0]; if (best) { const p = new Sprite(this.g.world.covers[best.what as S.GenreId | 'news']); p.scale.set(0.76); p.position.set(390, y); this.add(p); }
+      this.add(text(st.name, 478, y + 1, 26, COLORS[S.slotOf(st)], { max: 180 }), text(`Schnitt ${k(avg[i])}${avg[i] === top ? ', vorn' : ''}`, 478, y + 22, 22, PAPER), text(best ? best.title : 'Nur Testbild', 720, y + 1, 24, PAPER, { max: 510 }), text(best ? `stärkste Sendung, ${S.clock(best.at)} Uhr, ${k(best.v)}` : '', 720, y + 22, 21, 0x9be08f));
+    });
+  }
+  /** Quotenkurve eines Abends, darunter je Sender ein Streifen mit den Sendungen zum Ablesen */
+  private r_curve(e: S.Evening) {
+    const s = this.g.s, G = 0x9be08f, c = e.curve, n3 = s.stations.length > 2, end = Math.max(1440, ...c.map(q => q[0])), top = Math.max(300, ...c.flatMap(q => q.slice(1))), X = (m: number) => 430 + (m - S.OPEN) / (end - S.OPEN) * 790, Y = (v: number) => 398 - v / top * 128, g = new Graphics(); this.add(g, text('Zuschauer in Tausend', 390, 226, 22, G), text('Maus auf die Streifen: Was lief da?', 1236, 226, 21, G, { right: true }));
+    for (let m = S.OPEN; m <= end; m += 60) { g.rect(X(m), 262, 2, 138).fill(0x24433a); this.add(text(String(Math.floor(m / 60) % 24), X(m), 457, 20, G, { center: true })); }
+    for (const v of [0, 0.5, 1]) { g.rect(430, Y(top * v), 790, 2).fill(0x24433a); this.add(text(String(Math.round(top * v)), 422, Y(top * v) - 9, 19, G, { right: true })); }
+    const col = s.stations.map(st => COLORS[S.slotOf(st)]), w = X(S.OPEN + 5) - X(S.OPEN);
+    s.stations.map((_, i) => i + 1).reverse().forEach(n => c.forEach((q, i) => { const p = c[i - 1]; g.rect(X(q[0]), Y(q[n]) - 2, w + 1, 4).fill(col[n - 1]); if (p) { const a = Y(p[n]), b = Y(q[n]); g.rect(X(q[0]) - 1, Math.min(a, b) - 2, 4, Math.abs(a - b) + 4).fill(col[n - 1]); } }));
+    e.shows.forEach((list, i) => {
+      const y = 407 + i * (n3 ? 16 : 24), h = n3 ? 14 : 20; g.rect(412, y, 10, h).fill(col[i]);
+      for (const x of list) { const x0 = X(x.at), x1 = X(Math.min(end, x.end, (c.at(-1)?.[0] ?? end) + 5)), fill = x.what === 'spot' ? PAPER : x.what === 'news' ? 0xff9a7a : num(S.GENRES[x.what].color); if (x1 <= x0) continue; g.rect(x0, y, Math.max(2, x1 - x0 - 1), h).fill(fill);
+        this.spots.push({ x: x0, y, w: x1 - x0, h, kind: 'p', id: -1, key: `${e.day}/${i}/${x.at}`, make: () => this.facts(x.title, [x.what === 'spot' ? 'Werbespot' : x.what === 'news' ? 'Nachrichten' : S.GENRES[x.what].name, `${s.stations[i].name}, ${S.clock(x.at)} bis ${S.clock(x.end)}`, `${k(x.v)} Zuschauer im Schnitt`], fill) }); }
+    });
+  }
+  /** Tagesschnitt aller Sender über die ganze Partie */
+  private r_trend() {
+    const s = this.g.s, G = 0x9be08f, all = s.trend ?? [], t2 = all.slice(-30), g = new Graphics(); this.add(g, text('Tagesschnitt aller Sender, in Tausend', 390, 54, 28, YOU)); if (!t2.length) { this.add(text('Der Verlauf beginnt nach dem ersten Sendeschluss.', 390, 230, 26, G)); return; }
+    const top = Math.max(200, ...t2.flatMap(q => q.avg)), n = Math.max(t2.length, 6), step = 780 / n, X = (i: number) => 440 + (i + 0.5) * step, Y = (v: number) => 420 - v / top * 270, col = s.stations.map(st => COLORS[S.slotOf(st)]), wins = all.filter(q => q.avg.every((v, i) => !i || q.avg[0] > v)).length;
+    this.add(text(`Du lagst an ${wins} von ${all.length} Abenden vorn`, 1236, 58, 23, PAPER, { right: true })); let lx = 390; s.stations.forEach((st, i) => { g.rect(lx, 98, 14, 14).fill(col[i]); const l = text(st.name, lx + 22, 93, 23, PAPER); this.add(l); lx += l.width + 56; });
+    for (const v of [0, 0.5, 1]) { g.rect(430, Y(top * v), 800, 2).fill(0x24433a); this.add(text(String(Math.round(top * v)), 422, Y(top * v) - 9, 19, G, { right: true })); }
+    s.stations.map((_, i) => i).reverse().forEach(i => t2.forEach((q, d) => { const p = t2[d - 1]; if (p) g.moveTo(X(d - 1), Y(p.avg[i])).lineTo(X(d), Y(q.avg[i])).stroke({ width: 4, color: col[i] }); g.rect(X(d) - 5, Y(q.avg[i]) - 5, 10, 10).fill(col[i]); }));
+    const every = Math.ceil(t2.length / 15); t2.forEach((q, d) => { if (d % every === 0) this.add(text(String(q.day), X(d), 432, 20, G, { center: true })); this.spots.push({ x: X(d) - step / 2, y: 130, w: step, h: 320, kind: 'p', id: -1, key: 'tag' + q.day, make: () => this.facts(`Tag ${q.day}`, s.stations.map((st, i) => `${st.name}: ${k(q.avg[i])}`), 0xf1e6cf) }); });
+    this.add(text('Tag', 422, 432, 20, G, { right: true }));
+  }
+  /** Schlichtes Kärtchen mit Überschrift und Zeilen */
+  private facts(title: string, lines: string[], col: number): Container {
+    const n = new Container(), back = new Graphics(), all = [text(title, 12, 6, 24, INK, { max: 380 }), ...lines.map((l, i) => text(l, 12, 31 + i * 22, 21, INK, { max: 380 }))]; n.eventMode = 'none'; n.addChild(back, ...all); bevel(back, 0, 0, Math.max(150, ...all.map(l => l.width)) + 26, 40 + lines.length * 22, col, 0xffffff, 0x59324f, 3); return n;
   }
   r_kantine() {
     this.npc('loeffel', 452, 400); this.add(text('HEUTE', 960, 62, 36, PAPER, { center: true, title: true }));

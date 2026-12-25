@@ -46,7 +46,13 @@ export interface Diary { day: number; pulls: number[][]; genre: GenreId | null; 
 /** Reaktion auf eine Gewohnheit: ausweichen (andere Zielgruppe) oder angreifen (gleiches Genre, früher) */
 export interface Reaction { kind: 'weich' | 'angriff'; genre: GenreId; group: number; at: number }
 export type AwardId = 'million' | 'quote' | 'stamm' | 'staffel' | 'ausbau' | 'werbung' | 'serie' | 'ziele';
+/** Gesendetes für das Quotenlabor: what ist Genre, 'news' oder 'spot', v die Quote in Tausend */
+export interface Shown { title: string; what: GenreId | 'news' | 'spot'; at: number; end: number; v: number }
+/** Ein abgeschlossener Abend: Kurve wie State.curve, dazu die Sendungen je Sender */
+export interface Evening { day: number; curve: number[][]; shows: Shown[][] }
 export interface State {
+  /** Die letzten sieben Abende und der Tagesschnitt aller Sender über die ganze Partie */
+  log?: Evening[]; trend?: { day: number; avg: number[] }[];
   /** Kurzbilanz von gestern für die Sprüche im Haus */
   last?: { failed: number; paid: number; win: boolean };
   /** Schlagzeile von heute, damit morgen eine andere kommt */
@@ -538,6 +544,12 @@ function onAir(s: State, m: number) {
   s.curve.push([m, ...s.stations.map(st => Math.round(st.now!.viewers))]);
 }
 const onAirAfter = (s: State, i: number, m: number) => planOf(s.stations[i], s.day).some(x => endOf(x) > m);
+/** Was ein Sender bis Minute m gezeigt hat; Künftiges bleibt geheim. */
+export const shownBy = (s: State, st: Station, m: number): Shown[] => planOf(st, s.day).filter(x => x.at <= m && x.n).map(x => ({ title: x.k === 'w' ? x.brand ?? st.contracts.find(c => c.id === x.id)?.brand ?? 'Werbung' : titleOf(st, x), what: x.k === 'w' ? 'spot' : x.k === 'n' ? 'news' : PROGRAMMES[x.id].genre, at: x.at, end: endOf(x), v: Math.round(average(x)) }));
+function archive(s: State) {
+  s.log = [...(s.log ?? []), { day: s.day, curve: s.curve, shows: s.stations.map(st => shownBy(s, st, Infinity)) }].slice(-7);
+  s.trend = [...(s.trend ?? []), { day: s.day, avg: s.stations.map((_, i) => Math.round(mean(s, i))) }];
+}
 function endDay(s: State) {
   s.stations.forEach((st, i) => {
     if (i) st.cash += LEVELS[s.level].sponsor * (s.stations.length > 2 ? 1.3 : 1) * growth(s);
@@ -548,7 +560,7 @@ function endDay(s: State) {
     }
     st.contracts = st.contracts.filter(o => o.due > s.day);
   });
-  checkAwards(s); note(s); const own = planOf(s.stations[0], s.day); s.last = { failed: own.filter(x => x.paid === 0).length, paid: own.filter(x => x.paid).length, win: s.stats.wins > 0 };
+  archive(s); checkAwards(s); note(s); const own = planOf(s.stations[0], s.day); s.last = { failed: own.filter(x => x.paid === 0).length, paid: own.filter(x => x.paid).length, win: s.stats.wins > 0 };
   s.phase = s.day >= lastDay(s) || s.stations[0].cash < BANKRUPT ? 'over' : 'report';
 }
 export function nextDay(s: State) {
