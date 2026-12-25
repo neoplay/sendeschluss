@@ -209,12 +209,27 @@ export class Rooms {
     if (dragging) { w = Math.max(w, 160); line('00:00 bis 00:00', 23, 10, 'zeit'); y += 23; }
     bevel(back, 0, 0, w, y + 9, this.tint(kind, id), 0xffffff, 0x59324f, 3); node.alpha = 0.95; return node;
   }
+  /** Ausführliches Kärtchen einer Kassette: Bild, Folge, Werte, Zielgruppen, beste Zeit und Verkaufswert */
+  private tapeCard(id: number): Container {
+    const st = this.g.s.stations[0], own = st.library.find(o => o.id === id)!, p = S.PROGRAMMES[id], gen = S.GENRES[p.genre], series = p.eps > 1, W = 400, SOFT = 0x59324f, node = new Container(), back = new Graphics(), g = new Graphics(); node.eventMode = 'none'; node.addChild(back, g);
+    const add = (v: string, x: number, y: number, size = 21, col = INK, o = {}) => node.addChild(text(v, x, y, size, col, o));
+    // Kopf in Genrefarbe mit Bild
+    const pic = new Sprite(this.g.world.covers[p.genre]); pic.scale.set(1.4); pic.position.set(14, 14); g.rect(5, 5, W - 10, 98).fill(num(gen.color)).rect(5, 103, W - 10, 3).fill(INK).rect(11, 11, 146, 84).fill(INK); node.addChild(pic);
+    add(p.title, 168, 12, 25, INK, { w: W - 182, lines: 2 }); add(gen.name, 168, 56, 22); add(series ? `Folge ${own.ep + 1} von ${p.eps}, je ${p.len} Min` : `Film, ${p.len} Min`.replace('Film', p.genre === 'show' ? 'Show' : p.genre === 'doku' ? 'Doku' : 'Film'), 168, 76, 21);
+    // Werte als Balken; dieselben Farben wie auf der Kassette
+    let y = 114; const bar = (label: string, v: number, shown: string, col: number) => { add(label, 16, y, 21, SOFT); g.rect(124, y + 5, 196, 12).fill(INK).rect(126, y + 7, 192 * Math.max(0, Math.min(1, v)), 8).fill(col); add(shown, W - 16, y, 21, INK, { right: true }); y += 23; };
+    bar('Qualität', p.quality / 100, String(p.quality), PAPER); bar('Aktualität', own.fresh, `${Math.round(own.fresh * 100)} %`, 0x7cc576); if (series) bar('Fans', own.fans, `${Math.round(own.fans * 100)} %`, 0xe0518a);
+    // Wer mag es?
+    y += 6; g.rect(14, y - 2, W - 28, 1).fill(0xb8a898); y += 5; gen.groups.forEach((v, i) => { const x = 16 + i * 94; node.addChild(this.who(i, x, y, 1.7)); g.rect(x + 29, y + 7, 54, 11).fill(INK).rect(x + 31, y + 9, 50 * Math.min(1, v / 1.7), 7).fill(GROUP_COLOR[i]); }); y += 31;
+    add(`Beste Zeit: ${this.best(p.genre)}`, 16, y, 21, SOFT); add(`Wert ${S.euro(S.resale(own))}`, W - 16, y, 21, SOFT, { right: true });
+    bevel(back, 0, 0, W, y + 32, 0xf1e6cf, 0xffffff, 0x8d7c6a, 3); return node;
+  }
   /** Kärtchen neben den Mauszeiger setzen, ohne aus dem Bild zu ragen */
   private beside(n: Container, x: number, y: number) { const b = n.children[0] as Graphics; n.position.set(x + 14 + b.width > 1272 ? x - b.width - 8 : x + 14, Math.min(y + 12, 634 - b.height)); }
   /** Zeigt das Kärtchen zu dem, was unter der Maus liegt */
   private hover() {
     const { x, y } = this.mouse, h = this.root.visible && !this.carry && !this.press ? [...this.spots].reverse().find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) : undefined, key = h ? h.kind + h.id : '';
-    if (key !== this.tipKey) { this.bubbleCard?.destroy({ children: true }); this.bubbleCard = null; this.tipKey = key; if (h) { this.bubbleCard = this.card(h.kind, h.id, false); this.over.addChild(this.bubbleCard); } }
+    if (key !== this.tipKey) { this.bubbleCard?.destroy({ children: true }); this.bubbleCard = null; this.tipKey = key; if (h) { this.bubbleCard = h.kind === 'p' && this.g.s.stations[0].library.some(o => o.id === h.id) ? this.tapeCard(h.id) : this.card(h.kind, h.id, false); this.over.addChild(this.bubbleCard); } }
     if (this.bubbleCard) this.beside(this.bubbleCard, x, y);
   }
   private take(kind: S.Kind, id: number, x: number, y: number, from: Item | null) {
