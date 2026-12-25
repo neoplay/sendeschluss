@@ -5,6 +5,7 @@ import type { Item } from './sim';
 import * as T from './texts';
 import { CAST, R, bust, disc, dither, tex, type C } from './art';
 import { GROUP_COLOR, GROUP_SHORT, finishScene, groupFaces } from './detail';
+import { sound, type Sfx } from './sound';
 import type { World } from './world';
 import { COLORS, INK, PAPER, YOU, bevel, bubble, button, hot, text } from './ui';
 
@@ -56,11 +57,13 @@ export class Rooms {
     this.root.on('pointerupoutside', () => { this.press = null; this.cancel(); });
   }
   get open() { return this.root.visible; }
-  enter(id: string) { this.id = id; this.sel = -1; this.page = 0; this.mode = ''; this.when = 0; this.day = 0; this.pick = null; this.root.visible = true; this.say(this.hello()); this.render(); }
-  leave() { this.cancel(); this.root.visible = false; this.id = ''; }
+  enter(id: string) { this.id = id; this.sel = -1; this.page = 0; this.mode = ''; this.when = 0; this.day = 0; this.pick = null; this.root.visible = true; sound.play('rein'); this.say(this.hello()); this.render(); }
+  leave() { this.cancel(); if (this.open) sound.play('raus'); this.root.visible = false; this.id = ''; }
   private say(t: string) { this.said = t; this.talk = Math.min(3, t.length / 28); }
-  private act(err: string | null, ok: string) { this.say(err ?? ok); this.g.changed(); }
-  update(dt: number) { this.t += dt; this.talk -= dt; if (this.face) this.face.texture = this.faces[this.talk > 0 ? Math.floor(this.t * 8) % 2 : this.t % 3.4 < 0.13 ? 2 : 0]; }
+  private act(err: string | null, ok: string, sfx: Sfx = 'ok') { sound.play(err ? 'fehler' : sfx); this.say(err ?? ok); this.g.changed(); }
+  /** Stimmlage der Figuren in Hertz */
+  private static VOICE: Record<string, number> = { boerse: 165, foyer: 140, werbung: 330, kantine: 185, redaktion: 392, labor: 247, dach: 294 };
+  update(dt: number) { const beat = Math.floor(this.t * 11); this.t += dt; this.talk -= dt; if (this.open && this.face && this.talk > 0 && Math.floor(this.t * 11) !== beat) sound.talk(Rooms.VOICE[this.id] ?? 220); if (this.face) this.face.texture = this.faces[this.talk > 0 ? Math.floor(this.t * 8) % 2 : this.t % 3.4 < 0.13 ? 2 : 0]; }
 
   private hello() { return T.greeting(this.g.s, this.id); }
   render() {
@@ -96,7 +99,7 @@ export class Rooms {
     if (all.length > 8) this.add(button('Mehr', 300, 580, 100, () => { this.page++; this.render(); }));
     if (all.includes(this.sel)) {
       const p = S.PROGRAMMES[this.sel]; this.add(bevel(new Graphics(), 420, 516, 680, 110, 0xfff4e6, 0xffffff, 0xb8a898), text(p.title, 440, 528, 32, INK, { max: 385 }), text(this.info(p.id, sell ? own(p.id)?.fresh : undefined), 440, 562, 21, 0x59324f),
-        button(sell ? 'Weg damit' : 'Kaufen', 940, 570, 140, () => { const e = sell ? S.sell(s, st, p.id) : S.buy(s, st, p.id); if (!e) this.sel = -1; this.act(e, sell ? 'Abgemacht, das Geld ist auf deinem Konto.' : 'Gute Wahl! Liegt schon im Programmbüro.'); }, sell || st.cash >= p.price));
+        button(sell ? 'Weg damit' : 'Kaufen', 940, 570, 140, () => { const e = sell ? S.sell(s, st, p.id) : S.buy(s, st, p.id); if (!e) this.sel = -1; this.act(e, sell ? 'Abgemacht, das Geld ist auf deinem Konto.' : 'Gute Wahl! Liegt schon im Programmbüro.', 'kasse'); }, sell || st.cash >= p.price));
       this.crowd(440, 590, S.GENRES[p.genre].groups.map(q => q / 1.7), 66); this.add(text(`Beste Zeit: ${this.best(p.genre)}`, 1082, 532, 24, INK, { right: true }));
     } else this.add(text(sell ? 'Klick auf eine deiner Kassetten, um sie zu verkaufen.' : 'Klick auf eine Hülle, um sie dir anzusehen.', 440, 552, 28, PAPER));
   }
@@ -135,7 +138,7 @@ export class Rooms {
       const n = new Container(), W = 222; n.position.set(332 + (i % 4) * 232, 42 + Math.floor(i / 4) * 198);
       n.addChild(new Graphics().rect(4, 5, W, 186).fill(0x8a5a34).rect(0, 0, W, 186).fill(PAPER).rect(0, 0, W, 6).fill([0xe8736a, 0xf7b84b, 0x7cc576, 0x79b8e0, 0xf08bb8][i % 5]).rect(W / 2 - 5, -5, 10, 10).fill(0xd6455d),
         text(o.brand, 10, 13, 24, INK, { w: W - 16, lines: 2 }), text(this.offer(o), 10, 58, 21, 0x59324f, { w: W - 16 }), text(`${o.spots} Spots, ${o.days} Tage`, 10, 78, 21, 0x59324f), text(`Strafe ${S.euro(o.penalty)}`, 10, 97, 21, 0xb03a48), text(`${S.euro(S.payFor(st, o))}/Spot`, 10, 116, 25, INK),
-        button('Unterschreiben', 8, 144, W - 16, () => this.act(S.sign(s, st, o.id), `Abgemacht! ${o.brand} freut sich. Im Programmbüro Spots einplanen.`), st.contracts.length < S.MAX_CONTRACTS, 36)); if (o.group >= 0) n.addChild(this.who(o.group, W - 38, 108)); this.add(n);
+        button('Unterschreiben', 8, 144, W - 16, () => this.act(S.sign(s, st, o.id), `Abgemacht! ${o.brand} freut sich. Im Programmbüro Spots einplanen.`, 'stift'), st.contracts.length < S.MAX_CONTRACTS, 36)); if (o.group >= 0) n.addChild(this.who(o.group, W - 38, 108)); this.add(n);
     });
     this.add(text(`Deine Verträge, ${st.contracts.length} von ${S.MAX_CONTRACTS}`, 24, 470, 30, INK));
     st.contracts.forEach((c, i) => { const x = 24 + i * 270; this.add(new Graphics().rect(x + 4, 508, 258, 116).fill(0xcbbfc4).rect(x, 504, 258, 116).fill(YOU), text(c.brand, x + 10, 510, 24, INK, { max: 238 }), text(this.offer(c), x + 10, 534, 21, INK), text(`noch ${c.left} Spots bis Tag ${c.due}`, x + 10, 554, 21, INK), text(`${S.plannedSpots(s, st, c.id)} eingeplant`, x + 10, 574, 21, INK), text(`${S.euro(c.pay)}/Spot`, x + 10, 593, 24, INK)); if (c.group >= 0) this.add(this.who(c.group, x + 220, 584)); });
@@ -193,7 +196,7 @@ export class Rooms {
     const node = new Container(), name = kind !== 'w' ? S.titleOf(this.g.s.stations[0], { k: kind, id }) : this.g.s.stations[0].contracts.find(o => o.id === id)?.brand ?? 'Spot';
     const a = text(name, 10, 5, 23, INK, { max: 330 }), b = text('', 10, 26, 22, INK), w = Math.max(230, a.width + 22); b.label = 'zeit';
     node.addChild(bevel(new Graphics(), 0, 0, w, 52, this.tint(kind, id), 0xffffff, 0x59324f, 3), a, b); node.position.set(x + 12, y + 10); node.alpha = 0.93;
-    this.over.addChild(node); this.said = ''; this.pick = null; this.carry = { kind, id, from, node, sx: x, sy: y, sticky: false }; this.aim(x, y);
+    sound.play('greif'); this.over.addChild(node); this.said = ''; this.pick = null; this.carry = { kind, id, from, node, sx: x, sy: y, sticky: false }; this.aim(x, y);
   }
   /** Zeigt beim Ziehen, welche Minuten belegt würden. */
   private aim(x: number, y: number) {
@@ -204,7 +207,7 @@ export class Rooms {
   cancel() { const c = this.carry; this.ghost.clear(); this.press = null; if (!c) return; c.node.destroy({ children: true }); this.carry = null; if (c.from) { S.place(this.g.s, this.g.s.stations[0], this.date, c.kind, c.id, c.from.at); this.g.changed(); } }
   private drop(e: FederatedPointerEvent) {
     const c = this.carry!, q = e.getLocalPosition(this.root), at = this.minuteAt(q.x, q.y), s = this.g.s, st = s.stations[0], from = c.from; c.from = null; this.cancel();
-    if (at !== null) { const err = S.place(s, st, this.date, c.kind, c.id, at); this.said = err ?? ''; if (err && from) S.place(s, st, this.date, c.kind, c.id, from.at); } this.g.changed();
+    if (at !== null) { const err = S.place(s, st, this.date, c.kind, c.id, at); this.said = err ?? ''; sound.play(err ? 'fehler' : 'klack'); if (err && from) S.place(s, st, this.date, c.kind, c.id, from.at); } this.g.changed();
   }
   /** Senderausbau auf dem Dach: vier Bereiche mit je drei Stufen */
   r_dach() {
@@ -215,7 +218,7 @@ export class Rooms {
       const g = bevel(new Graphics(), 0, 0, 415, 262, 0xfff4e6, 0xffffff, 0xb8a898); for (let k2 = 0; k2 < 3; k2++) g.rect(286 + k2 * 38, 20, 32, 20).fill(INK).rect(289 + k2 * 38, 23, 26, 14).fill(k2 < l ? 0x5b9a64 : now && k2 === l ? 0xffd23f : 0xd9cdb8);
       n.addChild(g, text(u.name, 20, 16, 30, INK, { title: true }), text(u.what, 20, 58, 25, 0x59324f, { w: 375 }), text(`Jetzt: ${l || id === 'lager' ? u.effect(l) : 'noch nichts'}`, 20, 106, 25, INK), text(cost === undefined ? 'Höchste Stufe erreicht' : `Stufe ${l + 1}: ${u.effect(l + 1)}`, 20, 134, 27, 0x2f6431));
       if (now) n.addChild(text('Im Bau, morgen früh fertig', 208, 200, 28, 0xb5532f, { center: true }));
-      else if (cost !== undefined) n.addChild(button(`Ausbauen, ${S.euro(cost)}`, 20, 192, 375, () => this.act(S.order(st, id), 'Wird gemacht! Morgen früh läuft alles.'), !st.build && st.cash >= cost, 50));
+      else if (cost !== undefined) n.addChild(button(`Ausbauen, ${S.euro(cost)}`, 20, 192, 375, () => this.act(S.order(st, id), 'Wird gemacht! Morgen früh läuft alles.', 'bau'), !st.build && st.cash >= cost, 50));
       this.add(n);
     });
   }

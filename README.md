@@ -37,6 +37,7 @@ Im Spiel steht sie hinter dem Fragezeichen auf dem Titelbild und in der Pause.
 | `src/main.ts` | Ablauf, Menüs, Pult, Tastatur |
 | `src/texts.ts` | Schlagzeilen, Sprüche, Gerüchte |
 | `src/art.ts`, `src/detail.ts`, `src/shows.ts` | Pixelgrafik, im Code gemalt |
+| `src/sound.ts` | Musik und Geräusche, im Spiel erzeugt, ohne Tondateien |
 | `src/data/*.json` | Filme und Serien, Genres, Zielgruppen, Werbekunden, Meldungen |
 
 Aller Zufall kommt aus dem Startcode (`dice` in `src/sim.ts`): gleicher Code, gleiches Angebot.
@@ -47,3 +48,4 @@ Aller Zufall kommt aus dem Startcode (`dice` in `src/sim.ts`): gleicher Code, gl
 - `npm run test:layout`: sucht Überlappungen auf allen Bildschirmen, braucht Playwright mit Chromium und vorher `npm run build`
 - `npx tsx test/lang.ts 0|1|2`: Schwierigkeit langer Partien
 - `npx tsx test/ausbau.ts`: ob sich jeder Ausbau lohnt
+- `node test/ton.cjs [Ordner]`: misst alle Stücke und Geräusche und schreibt sie auf Wunsch als WAV

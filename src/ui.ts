@@ -1,4 +1,5 @@
 import { Container, Graphics, Text, type FederatedPointerEvent } from 'pixi.js';
+import { sound } from './sound';
 export const INK = 0x1c0d26, PAPER = 0xfff4e6, YOU = 0xffe14d, RIV = 0x4fd8d2, RIV2 = 0xff86c0;
 /** Senderfarben: du, Tele Tusch, TV Zickzack */
 export const COLORS = [YOU, RIV, RIV2];
@@ -19,7 +20,7 @@ export function bevel(g: Graphics, x: number, y: number, w: number, h: number, b
 }
 export function hot(n: Container, fn: (e: FederatedPointerEvent) => void) {
   n.eventMode = 'static'; n.cursor = 'zeigen'; n.on('pointerover', () => { n.tint = 0xffffff; n.alpha = 0.86; }); n.on('pointerout', () => { n.alpha = 1; });
-  n.on('pointerdown', e => { if (e.button === 0) fn(e); }); return n;
+  n.on('pointerdown', e => { if (e.button === 0) { sound.play('klick'); fn(e); } }); return n;
 }
 export function button(label: string, x: number, y: number, w: number, fn: () => void, on = true, h = 44): Container {
   const n = new Container(); n.label = 'knopf'; n.position.set(x, y);

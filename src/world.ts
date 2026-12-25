@@ -4,6 +4,7 @@ import * as S from './sim';
 import { CAST, R, RH, RW, ROOM_ART, box, disc, dither, line, person, tex } from './art';
 import { drawShow } from './shows';
 import { finishHouse, finishRoom } from './detail';
+import { sound } from './sound';
 import { COLORS, INK, PAPER, RIV, YOU, text } from './ui';
 
 export const VW = 640, VH = 320, WW = 960, FLOOR = 88, TOP = 130, WH = TOP + 4 * FLOOR + 28;
@@ -118,7 +119,7 @@ export class World {
     for (const m of ROOMS) {
       const y = floorY(m.f) - RH, s = new Sprite(tex(RW, RH, c => { ROOM_ART[m.id](c); finishRoom(m.id, c); })); s.position.set(m.x, y); s.eventMode = 'static'; s.cursor = 'zeigen';
       s.on('pointerover', () => { s.tint = 0xffeecb; }); s.on('pointerout', () => { s.tint = 0xffffff; });
-      s.on('pointertap', e => { if (e.button === 0) { this.go(m.f, m.x + m.hot, () => this.onRoom(m.id)); } });
+      s.on('pointertap', e => { if (e.button === 0) { sound.play('klick'); this.go(m.f, m.x + m.hot, () => this.onRoom(m.id)); } });
       this.house.addChild(s);
       const label = text(m.name, 0, 0, 15, PAPER), w = Math.ceil(label.width) + 10, bg = new Graphics().rect(0, 0, w, 14).fill(INK); label.position.set(5, 0);
       const sign = new Container(); sign.addChild(bg, label); sign.position.set(m.x < 480 ? m.x + RW - w : m.x, y); this.house.addChild(sign);
@@ -163,7 +164,7 @@ export class World {
     const e = S.ERRANDS[s.errands[i]], q = newPerson(S.RIVALS[S.slotOf(s.stations[i + 1]) - 1].who, 940); if (!e) return q;
     const room = ROOMS[e.what === 'shop' ? 0 : 2]; q.goal = { f: room.f, x: room.x + room.hot + 24 + i * 22, act: () => { S.runErrand(s, i); this.rivalWait[i] = 2.5; this.fresh = true; } }; return q;
   }
-  private fresh = false; private look = 0;
+  private fresh = false; private look = 0; silent = false;
   /** Blick nach oben (negativ) oder unten verschieben; bleibt stehen, bis die Figur sich bewegt. */
   peek(by: number) { const base = this.camBase(); this.look = Math.max(-base, Math.min(WH - VH - base, this.look + by)); }
   private camBase() { const y = this.p.mode === 'lift' ? floorY(0) - this.lift.y * FLOOR : floorY(this.p.f); return Math.max(0, Math.min(WH - VH, y - 190)); }
@@ -205,10 +206,10 @@ this.rivals[i] = this.visitor(s, i); return;
       const tx = g.f === p.f ? g.x : SHAFT + (p.who === 'du' ? 0 : p.who === 'rivalin' ? -20 : 20), d = tx - p.x;
       if (Math.abs(d) < 5) { p.x = tx; if (g.f !== p.f) { p.wish = g.f; p.mode = 'queue'; } else { p.goal = null; g.act?.(); } } else dx = Math.sign(d);
     }
-    if (dx) { p.face = dx as Dir; p.moving = true; p.x = this.clampX(p.f, p.x + dx * dt * (p.who === 'du' ? 125 : 90)); p.step += dt * 9; }
+    if (dx) { p.face = dx as Dir; p.moving = true; p.x = this.clampX(p.f, p.x + dx * dt * (p.who === 'du' ? 125 : 90)); const foot = Math.floor(p.step / 2); p.step += dt * 9; if (p.who === 'du' && !this.silent && Math.floor(p.step / 2) !== foot) sound.play('schritt'); }
   }
   private runLift(dt: number, ax: number, ay: number) {
-    const L = this.lift, u = L.user, door = (to: number) => { L.door = to > L.door ? Math.min(to, L.door + dt * 3) : Math.max(to, L.door - dt * 3); };
+    const L = this.lift, u = L.user, door = (to: number) => { if (to === 1 && L.door === 0 && u?.who === 'du' && !this.silent) { sound.play('ding'); sound.play('tuer'); } L.door = to > L.door ? Math.min(to, L.door + dt * 3) : Math.max(to, L.door - dt * 3); };
     const drive = (to: number) => { if (L.door > 0) { door(0); return false; } const d = to - L.y, v = dt * 1.05; if (Math.abs(d) <= v) { L.y = to; return true; } L.y += Math.sign(d) * v; return false; };
     if (!u) { if (Number.isInteger(L.y)) door(0); return; }
     if (u.mode === 'call') { if (L.y !== u.f) drive(u.f); else { door(1); if (L.door === 1) { u.mode = 'lift'; u.x = SHAFT; L.idle = 0; } } return; }

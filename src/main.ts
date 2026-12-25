@@ -4,6 +4,7 @@ import vt from '@fontsource/vt323/files/vt323-latin-400-normal.woff2';
 import px from '@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2';
 import * as S from './sim';
 import { headline } from './texts';
+import { sound, SONGS, Synth, type Sfx } from './sound';
 import { World } from './world';
 import { Rooms, type Host } from './rooms';
 import { COLORS, INK, PAPER, YOU, bevel, button, fit as fitText, hot, text } from './ui';
@@ -30,9 +31,16 @@ async function boot(d: { s?: S.State }) {
   const fit = () => { const z = Math.min(app.screen.width / W, app.screen.height / H); stage.scale.set(z); pointerLayer.scale.set(z); stage.position.set(Math.round((app.screen.width - W * z) / 2), Math.round((app.screen.height - H * z) / 2)); }; fit(); app.renderer.on('resize', fit);
   const world = new World(app.renderer), view = new Container(), clip = new Graphics().rect(0, 0, W, H).fill(0xffffff), hud = new Container(), top = new Container(); stage.addChild(clip); stage.mask = clip;
   const save = () => { if (mode === 'titel') return; if (g.s.phase === 'run') g.s.house = world.store(); try { localStorage.setItem(KEY, JSON.stringify(g.s)); } catch { /* ohne Speichern weiter */ } };
+  /** Neue Meldungen im Pult hörbar machen */
+  let heard: S.State | null = null, top1: string | undefined;
+  const NEWS_SFX: [RegExp, Sfx][] = [[/^Tagesziel geschafft|^Auszeichnung/, 'fanfare'], [/zahlt nicht|geplatzt/, 'flop'], [/ zahlt /, 'muenze'], [/^Neue Meldung/, 'ticker'], [/^Fertig ausgebaut/, 'bau']];
+  function listen() {
+    const s = g.s, end = heard === s ? s.news.indexOf(top1 ?? '') : 0, fresh2 = s.news.slice(0, end < 0 ? 3 : end); heard = s; top1 = s.news[0];
+    for (const [re, sfx] of NEWS_SFX) if (fresh2.some(n => re.test(n))) sound.play(sfx);
+  }
   const g: Host = {
     s: saved ?? fresh(), world,
-    changed() { save(); world.sync(g.s); if (rooms.open) rooms.render(); drawHud(); },
+    changed() { listen(); save(); world.sync(g.s); if (rooms.open) rooms.render(); drawHud(); },
     close() { until = 0; rooms.leave(); },
     sleep(m) { until = m; drawTop(); },
   };
@@ -91,7 +99,14 @@ async function boot(d: { s?: S.State }) {
   function open(which: typeof sheet) { sheet = which; drawTop(); }
   function options() {
     const on = !!document.fullscreenElement;
-    top.addChild(shade(0.86), text('OPTIONEN', 640, 96, 72, YOU, { title: true, center: true }), bevel(new Graphics(), 340, 220, 600, 92, 0x3a2544, 0x6d4a78, 0x24122f), text('Vollbild (F)', 370, 252, 32, PAPER), button(on ? 'An' : 'Aus', 760, 244, 150, full), button('Zurück (Esc)', 500, 560, 280, () => open('')));
+    top.addChild(shade(0.86), text('OPTIONEN', 640, 96, 72, YOU, { title: true, center: true }), button('Zurück (Esc)', 500, 560, 280, () => open('')));
+    const row = (i: number, label: string) => top.addChild(bevel(new Graphics(), 340, 210 + i * 104, 600, 92, 0x3a2544, 0x6d4a78, 0x24122f), text(label, 370, 242 + i * 104, 32, PAPER));
+    row(0, 'Vollbild (F)'); top.addChild(button(on ? 'An' : 'Aus', 760, 234, 150, full));
+    (['musik', 'toene'] as const).forEach((k, i) => {
+      const y = 314 + i * 104, v = sound.level[k], set = (by: number) => { sound.change(k, by); drawTop(); }, bars = new Graphics(); row(i + 1, k === 'musik' ? 'Musik' : 'Töne');
+      for (let n = 0; n < 5; n++) bars.rect(664 + n * 34, y + 60 - (14 + n * 7), 26, 14 + n * 7).fill(n < v ? YOU : 0x54305a);
+      top.addChild(button('-', 596, y + 24, 50, () => set(-1), v > 0), bars, button('+', 860, y + 24, 50, () => set(1), v < 5));
+    });
   }
   /** Kompaktes Hilfefenster: Die Größe ergibt sich aus dem Inhalt. */
   function help() {
@@ -204,13 +219,14 @@ async function boot(d: { s?: S.State }) {
     const dt = Math.min(0.1, tk.deltaMS / 1000); t += dt; const s = g.s, run = mode === 'spiel' && s.phase === 'run';
     const ax = axis(['ArrowLeft'], ['ArrowRight']), ay = axis(['ArrowDown'], ['ArrowUp']);
     const rate = until ? 110 : rooms.open ? 1.5 : 3; // Spielminuten je Sekunde
+    world.silent = !!until; sound.mood(mode === 'titel' ? 'titel' : s.phase !== 'run' ? 'zeitung' : s.minute >= S.OPEN ? 'abend' : 'tag', mode === 'pause' || !!until || !!sheet && mode !== 'titel');
     if (mode !== 'pause' && world.update(dt, run ? dt * rate / 3 : 0, s, run ? ax : 0, run ? ay : 0, run && !rooms.open && !until)) g.changed();
     if (run && !moved && (world.p.moving || world.p.mode !== 'walk' || rooms.open)) { moved = true; drawTop(); drawGoal(); }
     rooms.update(dt);
     if (run && moved) {
       acc += dt * rate; let ch = false;
-      while (acc >= 1 && s.phase === 'run') { acc--; ch = S.tick(s, true) || ch; if (until && s.minute >= until) { until = 0; acc = 0; ch = true; drawTop(); if (rooms.open) rooms.render(); break; } }
-      setClock(); if (ch) { g.changed(); if (s.phase as string !== 'run') { until = 0; rooms.cancel(); drawTop(); } }
+      while (acc >= 1 && s.phase === 'run') { acc--; ch = S.tick(s, true) || ch; if (s.minute === S.OPEN) sound.play('gong'); if (until && s.minute >= until) { until = 0; acc = 0; ch = true; drawTop(); if (rooms.open) rooms.render(); break; } }
+      setClock(); if (ch) { g.changed(); if (s.phase as string !== 'run') { sound.play('papier'); until = 0; rooms.cancel(); drawTop(); } }
     }
   });
   buildHud(); world.sync(g.s); drawHud(); drawTop();
@@ -218,7 +234,7 @@ async function boot(d: { s?: S.State }) {
   setInterval(() => { if (mode === 'spiel' && moved && g.s.phase === 'run') save(); }, 1000); addEventListener('pagehide', save); document.addEventListener('visibilitychange', save);
   const h = (window as any).claude?.hot; h?.snapshot?.(() => { if (mode === 'titel') return {}; if (g.s.phase === 'run') g.s.house = world.store(); return { s: g.s }; });
   const pointer = createCursor(app, pointerLayer);
-  (window as any).sendeschluss = { S, sheet: open, top, hud, note, pointer, g, world, rooms, stage, begin };
+  (window as any).sendeschluss = { sound, SONGS, Synth, S, sheet: open, top, hud, note, pointer, g, world, rooms, stage, begin };
 }
 const hotApi = (window as any).claude?.hot;
 hotApi?.ready ? hotApi.ready(boot) : boot(hotApi?.data ?? {});
