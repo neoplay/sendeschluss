@@ -416,7 +416,11 @@ export class Rooms {
   r_foyer() {
     const s = this.g.s;
     this.npc('portier', 452, 400); this.add(text('ANSCHLAG', 960, 58, 36, INK, { center: true, title: true }));
-    this.add(text('Filmbörse im Erdgeschoss: Filme kaufen und verkaufen.\n\nWerbeagentur im 1. Stock: Verträge holen.\n\nKantine im 1. Stock: Gerüchte über die Konkurrenz hören.\n\nRedaktion im 2. Stock: 15 Minuten Nachrichten füllen.\n\nProgrammbüro im 3. Stock: alles auf die Minute planen.\n\nAb 18 Uhr wird gesendet. Im Quotenlabor siehst du, wer zuschaut.\n\nAuf dem Dach: den Sender ausbauen.\n\nAufzug: nur eine Person, rotes Licht heißt besetzt.\n\n' + (s.days ? `Nach ${s.days} Tagen gewinnt der wertvollste Sender.` : 'Endlosspiel: Halte dich, so lange du kannst.'), 696, 100, 20, INK, { w: 530 }));
+    // Von oben nach unten wie das Haus, das Stockwerk steht nur beim ersten Raum
+    ([['Dach', 'Sendemast', 'Den Sender ausbauen'], ['3. Stock', 'Programmbüro', 'Sendungen und Werbung planen'], ['', 'Dein Büro', 'Tagesziel, alte Zeitungen, Nickerchen'], ['2. Stock', 'Redaktion', '15 Minuten Nachrichten füllen'], ['', 'Quotenlabor', 'Wer schaut zu, und wer mag was?'], ['1. Stock', 'Werbeagentur', 'Verträge holen'], ['', 'Kantine', 'Gerüchte über die Konkurrenz'], ['Erdgeschoss', 'Filmbörse', 'Filme kaufen und verkaufen']]).forEach(([f, room, what], n) => {
+      const y = 104 + n * 25; if (f && n) this.add(new Graphics().rect(692, y - 1, 528, 1).fill(0xd9c9b0)); this.add(text(f, 692, y, 20, 0x8d5a34), text(room, 794, y, 21, 0xb03a48), text(what, 916, y, 20, INK));
+    });
+    this.add(new Graphics().rect(692, 308, 528, 3).fill(INK), text(`Gesendet wird ab 18 Uhr.\n${s.days ? `Nach ${s.days} Tagen gewinnt der wertvollste Sender. Es zählen Geld, Filme und Ausbau.` : 'Endlosspiel: Halte dich, so lange du kannst.'}\nMit mehr als 150.000 € Schulden ist sofort Schluss.`, 692, 320, 21, INK, { w: 528 }));
   }
   r_chef() {
     const s = this.g.s, on = s.phase === 'run', next = (Math.floor(s.minute / 60) + 1) * 60, board = this.sel === -7;
