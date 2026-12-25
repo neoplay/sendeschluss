@@ -11,6 +11,16 @@ import { COLORS, INK, PAPER, YOU, bevel, bubble, button, hot, text } from './ui'
 
 export interface Host { s: S.State; world: World; changed(): void; close(): void; sleep(until: number): void }
 interface Carry { kind: S.Kind; id: number; from: Item | null; node: Container; sx: number; sy: number; sticky: boolean }
+/** Sortierungen der Kassetten im Programmbüro */
+const SORTS = {
+  stark: ['Stärkste zuerst', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[b.id].quality * b.fresh - S.PROGRAMMES[a.id].quality * a.fresh],
+  qual: ['Qualität', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[b.id].quality - S.PROGRAMMES[a.id].quality],
+  frisch: ['Aktualität', (a: S.Owned, b: S.Owned) => b.fresh - a.fresh || S.PROGRAMMES[b.id].quality - S.PROGRAMMES[a.id].quality],
+  quote: ['Letzte Quote', (a: S.Owned, b: S.Owned) => (b.seen?.viewers ?? -1) - (a.seen?.viewers ?? -1)],
+  lang: ['Längste zuerst', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[b.id].len - S.PROGRAMMES[a.id].len],
+  kurz: ['Kürzeste zuerst', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[a.id].len - S.PROGRAMMES[b.id].len],
+  titel: ['Titel A bis Z', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[a.id].title.localeCompare(S.PROGRAMMES[b.id].title, 'de')],
+} as const satisfies Record<string, readonly [string, (a: S.Owned, b: S.Owned) => number]>;
 const PX = 92, PY = 98, PH = 73, CELL = 61; // Raster des Sendeplans
 const num = (c: string) => parseInt(c.slice(1), 16), cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '.' : s);
 const k = (n: number) => Math.round(n) + ' Tsd.';
@@ -59,7 +69,7 @@ export class Rooms {
     this.root.on('pointerupoutside', () => { this.press = null; this.cancel(); });
   }
   get open() { return this.root.visible; }
-  enter(id: string) { this.id = id; this.sel = -1; this.page = 0; this.mode = ''; this.when = 0; this.day = 0; this.pick = null; this.root.visible = true; sound.play('rein'); this.say(this.hello()); this.render(); }
+  enter(id: string) { this.id = id; this.sel = -1; this.page = 0; this.mode = ''; this.when = 0; this.day = 0; this.pick = null; this.menu = ''; this.root.visible = true; sound.play('rein'); this.say(this.hello()); this.render(); }
   leave() { this.cancel(); this.spots = []; this.hover(); if (this.open) sound.play('raus'); this.root.visible = false; this.id = ''; }
   private say(t: string) { this.said = t; this.talk = Math.min(3, t.length / 28); }
   private act(err: string | null, ok: string, sfx: Sfx = 'ok') { sound.play(err ? 'fehler' : sfx); this.say(err ?? ok); this.g.changed(); }
@@ -73,7 +83,7 @@ export class Rooms {
     if (!this.id) { this.hover(); return; }
     const key = this.id + (/^(chef|dach)$/.test(this.id) && this.g.s.minute < 1080 ? 'Tag' : ''); this.bg[key] ??= tex(640, 320, c => { SCENES[key](c); finishScene(c, key); }); const b = new Sprite(this.bg[key]); b.scale.set(2); this.body.addChild(b);
     (this as any)['r_' + this.id]();
-    this.body.addChild(button('Raus (Esc)', 1118, 590, 150, () => this.g.close())); this.tipKey = '-'; this.hover();
+    this.body.addChild(button('Raus (Esc)', 1118, 590, 150, () => this.g.close())); if (this.id === 'programm') this.drawMenu(); this.tipKey = '-'; this.hover();
   }
   private add(...n: Container[]) { this.body.addChild(...n); }
   private npc(who: string, y: number, w = 380) { // Porträt steht hinter dem Tresen
@@ -147,6 +157,24 @@ export class Rooms {
     st.contracts.forEach((c, i) => { const x = 24 + i * 270; this.add(new Graphics().rect(x + 4, 508, 258, 116).fill(0xcbbfc4).rect(x, 504, 258, 116).fill(YOU), text(c.brand, x + 10, 510, 24, INK, { max: 238 }), text(this.offer(c), x + 10, 534, 21, INK), text(`noch ${c.left} Spots bis Tag ${c.due}`, x + 10, 554, 21, INK), text(`${S.plannedSpots(s, st, c.id)} eingeplant`, x + 10, 574, 21, INK), text(`${S.euro(c.pay)}/Spot`, x + 10, 593, 24, INK)); if (c.group >= 0) this.add(this.who(c.group, x + 220, 584)); });
     if (!st.contracts.length) this.add(text('Noch keine. Such dir oben etwas aus, das deine Quote schafft.', 24, 520, 26, 0x59324f));
   }
+  // ---------- Filter und Sortierung der Kassetten ----------
+  private filter = ''; private sort: keyof typeof SORTS = 'stark'; private menu: '' | 'filter' | 'sort' = '';
+  private fits(o: S.Owned, f: string) { const p = S.PROGRAMMES[o.id]; return !f || (f === 'serien' ? p.eps > 1 : f === 'einzeln' ? p.eps === 1 : p.genre === f); }
+  private filterName(f: string) { return f === '' ? 'Alle' : f === 'serien' ? 'Serien' : f === 'einzeln' ? 'Einzeln' : S.GENRES[f as S.GenreId].name; }
+  private toggleMenu(m: 'filter' | 'sort') { this.menu = this.menu === m ? '' : m; this.render(); }
+  /** Ausklappmenü unter den Knöpfen; ein Klick daneben schließt es */
+  private drawMenu() {
+    if (!this.menu) return; const lib = this.g.s.stations[0].library, isF = this.menu === 'filter';
+    const rows = isF ? ['', 'einzeln', 'serien', ...Object.keys(S.GENRES)].map(f => ({ id: f, name: this.filterName(f), n: lib.filter(o => this.fits(o, f)).length })).filter(r => r.n || !r.id || r.id === this.filter) : (Object.keys(SORTS) as (keyof typeof SORTS)[]).map(id => ({ id, name: SORTS[id][0], n: -1 }));
+    const close = hot(new Graphics().rect(0, 0, 1280, 640).fill({ color: INK, alpha: 0.001 }), e => { e.stopPropagation(); this.menu = ''; this.render(); }), w = 258, x = 998, y = 64, box = new Container(); close.cursor = 'default'; box.position.set(x, y);
+    box.addChild(bevel(new Graphics(), 0, 0, w, rows.length * 34 + 12, 0xf1e6cf, 0xffffff, 0x8d7c6a, 3));
+    rows.forEach((r, i) => {
+      const on = r.id === (isF ? this.filter : this.sort), row = new Container(); row.position.set(6, 6 + i * 34); const g = new Graphics().rect(0, 0, w - 12, 33).fill(on ? YOU : 0xf1e6cf); if (r.id in S.GENRES) g.rect(8, 9, 14, 14).fill(INK).rect(10, 11, 10, 10).fill(num(S.GENRES[r.id as S.GenreId].color));
+      row.addChild(g, text(r.name, isF ? 32 : 12, 5, 24, INK)); if (r.n >= 0) row.addChild(text(String(r.n), w - 24, 5, 24, 0x59324f, { right: true }));
+      hot(row, e => { e.stopPropagation(); if (isF) this.filter = r.id; else this.sort = r.id as keyof typeof SORTS; this.menu = ''; this.page = 0; this.render(); }); box.addChild(row);
+    });
+    this.add(close, box); this.spots = [];
+  }
   private get date() { return this.g.s.day + this.day; }
   /** Bildpunkt auf dem Plan in Sendeminute: je Zeile eine Stunde, je Kästchen fünf Minuten. */
   private minuteAt(x: number, y: number): number | null { const row = Math.floor((y - PY) / PH), col = Math.floor((x - PX) / CELL); return row >= 0 && row < 6 && col >= 0 && col < 12 && x < PX + 12 * CELL ? S.OPEN + row * 60 + col * 5 : null; }
@@ -184,8 +212,9 @@ export class Rooms {
       this.add(text(this.said || (sel.k !== 'w' ? `${cut(S.titleOf(st, { ...sel, ep: undefined }), 42)}\n${S.clock(sel.at)} bis ${S.clock(S.endOf(sel))}, ${this.episode(sel) && `${this.episode(sel)}, `}${sel.n ? 'gesehen ' + k(S.average(sel)) : (this.episode(sel) ? '~' : 'Prognose ') + k(r?.viewers ?? 0)}` : `Spot ${sel.brand ?? c?.brand ?? ''}\n${S.clock(sel.at)}, ${c && r ? `braucht ${k(c.min)}, Prognose ${k(S.reached(c, r))}` : sel.paid ? 'bezahlt' : 'nicht bezahlt'}`), 40, y - 7, 22, PAPER, { w: 400 })); if (r && !this.said) this.crowd(40, y + 35, r.groups.map((v, g) => v / 160), 56, undefined, 1.5);
       this.add(button('-5 Min', 450, y, 116, () => go(-5), free, 38), button('+5 Min', 572, y, 116, () => go(5), free, 38), button('Weg', 700, y, 120, () => { S.remove(s, st, day, sel); this.pick = null; this.g.changed(); }, free, 38));
     } else this.add(text(this.said || 'Kassetten und Spots auf ein 5-Minuten-Kästchen ziehen. Was im Weg ist, rückt nach hinten. Rechtsklick entfernt.', 40, y - 1, 23, 0xe3c5d6, { w: 780 }));
-    const per = 8, lib = [...st.library].sort((a, b) => S.PROGRAMMES[b.id].quality * b.fresh - S.PROGRAMMES[a.id].quality * a.fresh); if (this.page * per >= lib.length) this.page = 0;
-    this.add(text('Kassetten', 874, 30, 28, PAPER), text('Qualität/Aktualität', 1250, 33, 20, 0xe3c5d6, { right: true }));
+    const per = 8, lib = st.library.filter(o => this.fits(o, this.filter)).sort(SORTS[this.sort][1]); if (this.page * per >= lib.length) this.page = 0;
+    this.add(text('Kassetten', 874, 30, 28, PAPER), button(this.filter ? this.filterName(this.filter) : 'Filter', 998, 27, 122, () => this.toggleMenu('filter'), true, 32), button('Sortieren', 1126, 27, 130, () => this.toggleMenu('sort'), true, 32));
+    if (!lib.length) this.add(text('Keine Kassette passt zum Filter.', 876, 106, 24, 0xe3c5d6));
     lib.slice(this.page * per, this.page * per + per).forEach((o, i) => { const n = new Container(); this.spine(n, o.id, o.fresh, 384, 34); n.position.set(872, 98 + i * 36); this.add(n); this.grab(n, 'p', o.id); });
     const nn = new Container(), full = S.newsUsed(s, st); nn.addChild(bevel(new Graphics(), 0, 0, 384, 34, 0xff9a7a, 0xfff0d8, 0x59324f, 3), text(S.NEWS, 10, 4, 23, INK), text(`${full}/15 gefüllt  15 Min`, 374, 4, 22, INK, { right: true })); nn.position.set(872, 62); this.add(nn); this.grab(nn, 'n', 0);
     if (lib.length > per) this.add(button('Mehr', 1160, 388, 96, () => { this.page++; this.render(); }, true, 32));
