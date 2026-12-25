@@ -3,7 +3,7 @@ import { Application, Container, Graphics, Rectangle, Sprite, TextureSource } fr
 import vt from '@fontsource/vt323/files/vt323-latin-400-normal.woff2';
 import px from '@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2';
 import * as S from './sim';
-import { headline } from './texts';
+import { keepPaper, paperOf } from './texts';
 import { sound, SONGS, Synth, type Sfx } from './sound';
 import { World } from './world';
 import { Rooms, type Host } from './rooms';
@@ -45,6 +45,7 @@ async function boot(d: { s?: S.State }) {
     changed() { listen(); save(); world.sync(g.s); if (rooms.open) rooms.render(); drawHud(); },
     close() { until = 0; rooms.leave(); },
     sleep(m) { until = m; drawTop(); },
+    papers() { issue = (g.s.papers ?? []).length - 1; if (issue >= 0) { sound.play('papier'); open('zeitung'); } },
   };
   const rooms = new Rooms(g), note = new Container(); view.addChild(world.root, note, rooms.root); stage.addChild(view, hud, top);
   world.onRoom = id => { if (!until) rooms.enter(id); };
@@ -98,7 +99,7 @@ async function boot(d: { s?: S.State }) {
   /** Spiel verlassen: Stand sichern und zum Titelbild */
   function leave() { save(); saved = g.s.phase === 'over' ? null : g.s; until = 0; rooms.leave(); mode = 'titel'; page = 'start'; hint = ''; typing = ''; code = String(newCode()); note.visible = false; drawTop(); }
   /** Unterseite über Titelbild oder Pausenmenü */
-  let sheet: '' | 'optionen' | 'hilfe' = '';
+  let sheet: '' | 'optionen' | 'hilfe' | 'zeitung' = '';
   function open(which: typeof sheet) { sheet = which; drawTop(); }
   function options() {
     const on = !!document.fullscreenElement;
@@ -128,8 +129,8 @@ async function boot(d: { s?: S.State }) {
   /** Esc: erst den Raum verlassen, sonst Pause an und aus */
   function escape() { if (performance.now() - escAt < 250) return; escAt = performance.now(); if (sheet) { open(''); return; } if (mode === 'titel') return; if (mode === 'spiel' && rooms.open && !until && g.s.phase === 'run') g.close(); else pause(); }
   function drawTop() {
-    top.removeChildren().forEach(n => n.destroy({ children: true })); hud.visible = mode !== 'titel'; view.y = mode === 'titel' ? 40 : 0; const s = g.s, me = s.stations[0];
-    if (sheet) { if (sheet === 'hilfe') help(); else options(); return; }
+    top.removeChildren().forEach(n => n.destroy({ children: true })); hud.visible = mode !== 'titel'; view.y = mode === 'titel' ? 40 : 0; const s = g.s;
+    if (sheet) { if (sheet === 'hilfe') help(); else if (sheet === 'zeitung') archive(); else options(); return; }
     if (mode === 'titel' && page === 'wahl') setup();
     else if (mode === 'titel') {
       top.addChild(shade(0.55), new Graphics().rect(0, 0, W, 40).rect(0, 680, W, 40).fill(INK)); const x = 640;
@@ -142,7 +143,7 @@ async function boot(d: { s?: S.State }) {
         button('Weiter (Esc)', 460, 290, 360, pause), button('Optionen', 460, 348, 308, () => open('optionen')), button('?', 776, 348, 44, () => open('hilfe')), button('Beenden', 460, 406, 360, leave),
         text('Dein Spielstand ist gespeichert. Beenden führt zum Titelbild, dort geht es jederzeit weiter.', 640, 474, 25, 0xe3c5d6, { center: true }));
     }
-    else if (s.phase !== 'run') paper(s, me);
+    else if (s.phase !== 'run') { paper(paperOf(s)); top.addChild(button(s.phase === 'over' ? 'Neues Spiel' : `Tag ${s.day + 1} beginnen`, 500, 612, 280, morning)); }
     else if (until) top.addChild(new Graphics().rect(0, 0, W, 640).fill({ color: INK, alpha: 0.7 }), text('Zzz ...', 640, 230, 100, PAPER, { title: true, center: true }), button('Aufwachen', 540, 380, 200, () => { until = 0; drawTop(); }));
     else if (!moved) top.addChild(new Graphics().rect(170, 16, 940, 80).fill(INK).rect(174, 20, 932, 72).fill(PAPER), text('Willkommen im Funkhaus! Die Uhr startet, sobald du losläufst. Esc: Pause und Hilfe\nTipp: Zuerst links in die Filmbörse, bevor die Konkurrenz dort einkauft.', 640, 30, 28, INK, { center: true }));
   }
@@ -168,23 +169,26 @@ async function boot(d: { s?: S.State }) {
     top.addChild(field, button('Würfeln', 670, 612, 140, () => { code = String(newCode()); typing = ''; drawTop(); }, true, 52));
     top.addChild(button('Zurück', 150, 612, 200, () => { page = 'start'; drawTop(); }, true, 52), button('Auf Sendung!', 830, 612, 300, () => begin(fresh(level, rivals, Number(code) || newCode(), days, name.trim() || 'Kanal Kurbel')), true, 52));
   }
-  function paper(s: S.State, me: S.Station) { // Tagesabschluss als Zeitung
-    const l = me.dayLog, a = S.worth(me), foes = s.stations.slice(1), lead = foes.reduce((p, q) => (S.worth(q) > S.worth(p) ? q : p)), b = S.worth(lead), over = s.phase === 'over', av = (q: number) => Math.round(s.curve.reduce((n, h) => n + h[q], 0) / Math.max(1, s.curve.length));
-    const { head, sub } = headline(s), top2 = text(head, 640, 152, 46, INK, { title: true, center: true, w: 690, lines: 2 });
-    const X = 270; top.addChild(shade(0.72), new Graphics().rect(X + 10, 40, 740, 650).fill(0x0d0613).rect(X, 30, 740, 650).fill(0xf1e6cf).rect(X + 24, 112, 692, 4).rect(X + 24, 142, 692, 2).rect(X + 365, 420, 2, 170).fill(INK), text('Das Funkblatt', 640, 42, 62, INK, { title: true, center: true }), text(`Tag ${s.day}     Sendeschluss ${S.clock(s.minute)}     Preis: zwei Knöpfe`, 640, 118, 24, INK, { center: true }), top2); if (top2.height < 70) top.addChild(text(sub, 640, 210, 28, 0x59324f, { center: true, max: 690 }));
-    const best = S.planOf(me, s.day).filter(x => x.k !== 'w').sort((p, q) => S.average(q) - S.average(p))[0], gen = best ? (best.k === 'n' ? 'news' as const : S.PROGRAMMES[best.id].genre) : null;
-    const title = best ? S.titleOf(me, { ...best, ep: undefined }) : '';
-    if (gen) { const pic = new Sprite(world.covers[gen]); pic.scale.set(2.4); pic.position.set(X + 30, 266); top.addChild(new Graphics().rect(X + 26, 262, 248, 142).fill(INK), pic); }
-    top.addChild(text(gen ? `Meistgesehen bei ${me.name}: „${title.length > 26 ? title.slice(0, 25).trimEnd() + '...' : title}“ um ${S.clock(best.at)} Uhr mit ${Math.round(S.average(best))} Tsd. Zuschauern.` : `Zuschauer ratlos: ${me.name} zeigte den ganzen Abend nur das Testbild.`, X + 296, 266, 30, INK, { w: 420 }), text(`Im Schnitt: ${s.stations.map((st, i) => `${st.name} ${av(i + 1)} Tsd.`).join(', ')}`, X + 296, 358, 26, 0x59324f, { w: 420 }));
+  /** Das Funkblatt: abends als Tagesabschluss, später aus dem Archiv im Büro */
+  function paper(p: S.Paper) {
+    const s = g.s, me = s.stations[0], l = p.log, top2 = text(p.head, 640, 152, 46, INK, { title: true, center: true, w: 690, lines: 2 });
+    const X = 270; top.addChild(shade(0.72), new Graphics().rect(X + 10, 40, 740, 650).fill(0x0d0613).rect(X, 30, 740, 650).fill(0xf1e6cf).rect(X + 24, 112, 692, 4).rect(X + 24, 142, 692, 2).rect(X + 365, 420, 2, 170).fill(INK), text('Das Funkblatt', 640, 42, 62, INK, { title: true, center: true }), text(`Tag ${p.day}     Sendeschluss ${S.clock(p.end)}     Preis: zwei Knöpfe`, 640, 118, 24, INK, { center: true }), top2); if (top2.height < 70) top.addChild(text(p.sub, 640, 210, 28, 0x59324f, { center: true, max: 690 }));
+    const b = p.best; if (b) { const pic = new Sprite(world.covers[b.what]); pic.scale.set(2.4); pic.position.set(X + 30, 266); top.addChild(new Graphics().rect(X + 26, 262, 248, 142).fill(INK), pic); }
+    top.addChild(text(b ? `Meistgesehen bei ${me.name}: „${b.title.length > 26 ? b.title.slice(0, 25).trimEnd() + '...' : b.title}“ um ${S.clock(b.at)} Uhr mit ${b.v} Tsd. Zuschauern.` : `Zuschauer ratlos: ${me.name} zeigte den ganzen Abend nur das Testbild.`, X + 296, 266, 30, INK, { w: 420 }), text(`Im Schnitt: ${s.stations.map((st, i) => `${st.name} ${p.avg[i]} Tsd.`).join(', ')}`, X + 296, 358, 26, 0x59324f, { w: 420 }));
     const row = (t2: string, v: number, x: number, y: number) => top.addChild(text(t2, x, y, 26, INK), text(S.euro(v), x + 320, y, 26, v < 0 ? 0xb03a48 : INK, { right: true }));
-    row('Werbeeinnahmen', l.ads, X + 26, 424); row('Sendekosten', -l.costs, X + 26, 449); row('Strafen', -l.penalties, X + 26, 474); row('Filme und Meldungen', -l.bought, X + 26, 499); row('Ausbau', -l.built, X + 26, 524); row('Prämien', l.bonus, X + 26, 549); row('Kontostand', me.cash, X + 26, 574);
-    s.stations.forEach((st, i) => row(st.name, S.worth(st), X + 390, 454 + i * 30)); top.addChild(text('Senderwert', X + 390, 424, 26, 0x59324f), text(over ? 'Das war die letzte Ausgabe.' : !s.days ? 'Endlosspiel, weiter geht es!' : `Noch ${s.days - s.day} ${s.days - s.day === 1 ? 'Tag' : 'Tage'} bis zur Wertung.`, X + 390, 566, 24, 0x59324f));
-    top.addChild(text(s.goal.state === 'geschafft' ? `Tagesziel geschafft, +${S.euro(s.goal.reward)}` : 'Tagesziel verfehlt', X + 390, 540, 24, s.goal.state === 'geschafft' ? 0x2f6431 : 0xb03a48));
-    top.addChild(button(over ? 'Neues Spiel' : `Tag ${s.day + 1} beginnen`, 500, 612, 280, morning));
+    row('Werbeeinnahmen', l.ads, X + 26, 424); row('Sendekosten', -l.costs, X + 26, 449); row('Strafen', -l.penalties, X + 26, 474); row('Filme und Meldungen', -l.bought, X + 26, 499); row('Ausbau', -l.built, X + 26, 524); row('Prämien', l.bonus, X + 26, 549); row('Kontostand', p.cash, X + 26, 574);
+    s.stations.forEach((st, i) => row(st.name, p.worth[i], X + 390, 454 + i * 30)); top.addChild(text('Senderwert', X + 390, 424, 26, 0x59324f), text(p.over ? 'Das war die letzte Ausgabe.' : p.left === null ? 'Endlosspiel, weiter geht es!' : `Noch ${p.left} ${p.left === 1 ? 'Tag' : 'Tage'} bis zur Wertung.`, X + 390, 566, 24, 0x59324f));
+    top.addChild(text(p.prize ? `Tagesziel geschafft, +${S.euro(p.prize)}` : 'Tagesziel verfehlt', X + 390, 540, 24, p.prize ? 0x2f6431 : 0xb03a48));
+  }
+  let issue = 0;
+  /** Zeitungsarchiv im Büro: blättern durch alle Ausgaben, die Uhr steht dabei */
+  function archive() {
+    const all = g.s.papers ?? [], turn = (by: number) => { issue += by; sound.play('papier'); drawTop(); }; paper(all[issue]);
+    top.addChild(button('<', 296, 616, 46, () => turn(-1), issue > 0), text(`${issue + 1} von ${all.length}`, 425, 624, 26, INK, { center: true }), button('>', 508, 616, 46, () => turn(1), issue < all.length - 1), button('Weglegen (Esc)', 764, 616, 220, () => open('')));
   }
   /** Nach der letzten Zeitung geht es zur Auswahl für ein neues Spiel */
   function again() { saved = null; rooms.leave(); until = 0; mode = 'titel'; page = 'wahl'; hint = ''; typing = ''; code = String(newCode()); note.visible = false; drawTop(); }
-  function morning() { if (g.s.phase === 'over') { again(); return; } S.nextDay(g.s); until = 0; rooms.leave(); world.reset(); g.changed(); drawTop(); }
+  function morning() { if (g.s.phase === 'over') { again(); return; } keepPaper(g.s); S.nextDay(g.s); until = 0; rooms.leave(); world.reset(); g.changed(); drawTop(); }
   /** Vollbild: Esc soll dort pausieren. Wo der Browser es erlaubt, wird Esc dem Spiel überlassen, sonst zählt das Verlassen des Vollbilds als Esc. */
   let byKey = false;
   function full() {
@@ -219,10 +223,10 @@ async function boot(d: { s?: S.State }) {
   addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
   const axis = (a: string[], b: string[]) => Number(b.some(k => down.has(k))) - Number(a.some(k => down.has(k)));
   app.ticker.add(tk => {
-    const dt = Math.min(0.1, tk.deltaMS / 1000); t += dt; const s = g.s, run = mode === 'spiel' && s.phase === 'run';
+    const dt = Math.min(0.1, tk.deltaMS / 1000); t += dt; const s = g.s, run = mode === 'spiel' && s.phase === 'run' && sheet !== 'zeitung';
     const ax = axis(['ArrowLeft'], ['ArrowRight']), ay = axis(['ArrowDown'], ['ArrowUp']);
     const rate = until > 9999 ? TEMPO.sendeschluss : until ? TEMPO.nickerchen : rooms.open ? TEMPO.raum : TEMPO.haus;
-    world.silent = !!until; sound.mood(mode === 'titel' ? 'titel' : s.phase !== 'run' ? 'zeitung' : s.minute >= S.OPEN ? 'abend' : 'tag', mode === 'pause' || !!until || !!sheet && mode !== 'titel');
+    world.silent = !!until; sound.mood(mode === 'titel' ? 'titel' : s.phase !== 'run' ? 'zeitung' : s.minute >= S.OPEN ? 'abend' : 'tag', mode === 'pause' || !!until || !!sheet && sheet !== 'zeitung' && mode !== 'titel');
     if (mode !== 'pause' && world.update(dt, run ? dt * rate / TEMPO.haus : 0, s, run ? ax : 0, run ? ay : 0, run && !rooms.open && !until)) g.changed();
     if (run && !moved && (world.p.moving || world.p.mode !== 'walk' || rooms.open)) { moved = true; drawTop(); drawGoal(); }
     rooms.update(dt);

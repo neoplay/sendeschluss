@@ -10,10 +10,19 @@ export function evening(s: S.State) {
     failed: items.filter(x => x.paid === 0).length, paid: items.filter(x => x.paid).length, spots: items.filter(x => x.k === 'w').length, late: s.minute - 1440, news: items.find(x => x.k === 'n' && x.n) };
 }
 
+/** Die Ausgabe des gerade beendeten Tages */
+export function paperOf(s: S.State): S.Paper {
+  const me = s.stations[0], b = S.planOf(me, s.day).filter(x => x.k !== 'w').sort((p, q) => S.average(q) - S.average(p))[0], av = (q: number) => Math.round(s.curve.reduce((n, h) => n + h[q], 0) / Math.max(1, s.curve.length));
+  return { day: s.day, end: s.minute, left: s.days ? s.days - s.day : null, over: s.phase === 'over', ...headline(s), best: b ? { what: b.k === 'n' ? 'news' : S.PROGRAMMES[b.id].genre, title: S.titleOf(me, { ...b, ep: undefined }), at: b.at, v: Math.round(S.average(b)) } : null,
+    avg: s.stations.map((_, i) => av(i + 1)), log: { ...me.dayLog }, cash: me.cash, worth: s.stations.map(S.worth), prize: s.goal.state === 'geschafft' ? s.goal.reward : 0 };
+}
+/** Legt die heutige Ausgabe ins Archiv, die ältesten fallen nach 60 Tagen heraus */
+export function keepPaper(s: S.State) { s.papers = [...(s.papers ?? []).filter(p => p.day !== s.day), paperOf(s)].slice(-60); }
+
 /** Schlagzeile und Unterzeile des Funkblatts, nie dieselbe wie am Vortag */
 export function headline(s: S.State): { head: string; sub: string } {
-  if (s.press?.day === s.day) return s.press;
-  const h = compose(s, s.press?.head ?? ''); s.press = { day: s.day, ...h }; return s.press;
+  if (s.press?.day !== s.day) s.press = { day: s.day, ...compose(s, s.press?.head ?? '') };
+  return { head: s.press!.head, sub: s.press!.sub };
 }
 function compose(s: S.State, before: string): { head: string; sub: string } {
   const e = evening(s), me = e.me.name, foe = e.foe.name, over = s.phase === 'over';

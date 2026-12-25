@@ -39,6 +39,8 @@ export interface House { x: number; f: number; lift: number; rivals: ({ x: numbe
 export type GoalKind = 'titel' | 'schnitt' | 'spots' | 'sieg' | 'gruppe' | 'nachrichten' | 'mischung' | 'luecke';
 /** Tagesziel: need ist der Zielwert, g die Zielgruppe, state das Ergebnis */
 export interface Goal { kind: GoalKind; need: number; g: number; reward: number; state: 'offen' | 'geschafft' | 'verfehlt' }
+/** Eine Ausgabe des Funkblatts mit allem, was darin steht; left: Tage bis zur Wertung, null im Endlosspiel */
+export interface Paper { day: number; end: number; left: number | null; over: boolean; head: string; sub: string; best: { what: GenreId | 'news'; title: string; at: number; v: number } | null; avg: number[]; log: Station['dayLog']; cash: number; worth: number[]; prize: number }
 /** peak: Tageshöchstwert je Zielgruppe, full: volle Nachrichten gesendet; der Rest zählt über die ganze Partie */
 export interface Stats { peak: number[]; full: boolean; spots: number; wins: number; best: number; season: boolean; goals: number }
 /** Was die Konkurrenz über einen vergangenen Abend von dir weiß: Anziehungskraft je halbe Stunde und Zielgruppe, Hauptfilm mit Beginn */
@@ -56,7 +58,7 @@ export interface State {
   /** Kurzbilanz von gestern für die Sprüche im Haus */
   last?: { failed: number; paid: number; win: boolean };
   /** Schlagzeile von heute, damit morgen eine andere kommt */
-  press?: { day: number; head: string; sub: string };
+  press?: { day: number; head: string; sub: string }; papers?: Paper[];
   v: 9; diary: Diary[]; pulls: number[][]; days: number; goal: Goal; stats: Stats; awards: AwardId[]; level: number; seed: number; day: number; minute: number; stations: Station[]; market: number[]; offers: Offer[]; signed: number[];
   curve: number[][]; errands: number[]; wire: Report[]; house: House | null; news: string[]; phase: 'run' | 'report' | 'over';
 }

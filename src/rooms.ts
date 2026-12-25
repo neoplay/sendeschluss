@@ -9,7 +9,7 @@ import { sound, type Sfx } from './sound';
 import type { World } from './world';
 import { COLORS, INK, PAPER, YOU, bevel, bubble, button, hot, text } from './ui';
 
-export interface Host { s: S.State; world: World; changed(): void; close(): void; sleep(until: number): void }
+export interface Host { s: S.State; world: World; changed(): void; close(): void; sleep(until: number): void; papers(): void }
 interface Carry { kind: S.Kind; id: number; from: Item | null; node: Container; sx: number; sy: number; sticky: boolean }
 /** Sortierungen der Kassetten im Programmbüro */
 const SORTS = {
@@ -424,7 +424,8 @@ export class Rooms {
     if (board) this.goals(); else this.add(text('Das Sofa sieht bequem aus.', 780, 40, 36, PAPER), text('Ein Nickerchen lässt die Zeit schneller laufen. Das Geschäft geht dabei weiter.', 780, 84, 26, 0xf0c9d0, { w: 440 }));
     const x = board ? 890 : 780, w = board ? 360 : 420;
     this.add(button(board ? 'Tafel schließen' : 'Ziele und Auszeichnungen', x, 160, w, () => { this.sel = board ? -1 : -7; this.render(); }));
-    this.add(button(board ? 'Bis zur vollen Stunde' : 'Bis zur nächsten vollen Stunde', x, 240, w, () => this.g.sleep(next), on), button('Bis Sendebeginn um 18 Uhr', x, 296, w, () => this.g.sleep(1080), on && s.minute < 1080), button('Bis Sendeschluss', x, 352, w, () => this.g.sleep(99999), on));
+    const n = (s.papers ?? []).length; this.add(button(n ? 'Alte Zeitungen' : 'Noch keine alten Zeitungen', x, 212, w, () => this.g.papers(), n > 0));
+    this.add(button(board ? 'Bis zur vollen Stunde' : 'Bis zur nächsten vollen Stunde', x, 288, w, () => this.g.sleep(next), on), button('Bis Sendebeginn um 18 Uhr', x, 340, w, () => this.g.sleep(1080), on && s.minute < 1080), button('Bis Sendeschluss', x, 392, w, () => this.g.sleep(99999), on));
   }
   /** Tafel mit Tagesziel und Auszeichnungen */
   private goals() {
