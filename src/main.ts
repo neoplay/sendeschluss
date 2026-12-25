@@ -35,7 +35,6 @@ async function boot(d: { s?: S.State }) {
     changed() { save(); world.sync(g.s); if (rooms.open) rooms.render(); drawHud(); },
     close() { until = 0; rooms.leave(); },
     sleep(m) { until = m; drawTop(); },
-    restart() { saved = g.s.phase === 'over' ? null : g.s; rooms.leave(); until = 0; mode = 'titel'; page = 'wahl'; code = String(newCode()); typing = ''; drawTop(); },
   };
   const rooms = new Rooms(g), note = new Container(); view.addChild(world.root, note, rooms.root); stage.addChild(view, hud, top);
   world.onRoom = id => { if (!until) rooms.enter(id); };
@@ -163,7 +162,9 @@ async function boot(d: { s?: S.State }) {
     top.addChild(text(s.goal.state === 'geschafft' ? `Tagesziel geschafft, +${S.euro(s.goal.reward)}` : 'Tagesziel verfehlt', X + 390, 540, 24, s.goal.state === 'geschafft' ? 0x2f6431 : 0xb03a48));
     top.addChild(button(over ? 'Neues Spiel' : `Tag ${s.day + 1} beginnen`, 500, 612, 280, morning));
   }
-  function morning() { if (g.s.phase === 'over') { g.restart(); return; } S.nextDay(g.s); until = 0; rooms.leave(); world.reset(); g.changed(); drawTop(); }
+  /** Nach der letzten Zeitung geht es zur Auswahl für ein neues Spiel */
+  function again() { saved = null; rooms.leave(); until = 0; mode = 'titel'; page = 'wahl'; hint = ''; typing = ''; code = String(newCode()); note.visible = false; drawTop(); }
+  function morning() { if (g.s.phase === 'over') { again(); return; } S.nextDay(g.s); until = 0; rooms.leave(); world.reset(); g.changed(); drawTop(); }
   /** Vollbild: Esc soll dort pausieren. Wo der Browser es erlaubt, wird Esc dem Spiel überlassen, sonst zählt das Verlassen des Vollbilds als Esc. */
   let byKey = false;
   function full() {

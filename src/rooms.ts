@@ -8,7 +8,7 @@ import { GROUP_COLOR, GROUP_SHORT, finishScene, groupFaces } from './detail';
 import type { World } from './world';
 import { COLORS, INK, PAPER, YOU, bevel, bubble, button, hot, text } from './ui';
 
-export interface Host { s: S.State; world: World; changed(): void; close(): void; sleep(until: number): void; restart(): void }
+export interface Host { s: S.State; world: World; changed(): void; close(): void; sleep(until: number): void }
 interface Carry { kind: S.Kind; id: number; from: Item | null; node: Container; sx: number; sy: number; sticky: boolean }
 const PX = 92, PY = 98, PH = 73, CELL = 61; // Raster des Sendeplans
 const num = (c: string) => parseInt(c.slice(1), 16), cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '.' : s);
@@ -259,7 +259,6 @@ export class Rooms {
     const x = board ? 890 : 780, w = board ? 360 : 420;
     this.add(button(board ? 'Tafel schließen' : 'Ziele und Auszeichnungen', x, 160, w, () => { this.sel = board ? -1 : -7; this.render(); }));
     this.add(button(board ? 'Bis zur vollen Stunde' : 'Bis zur nächsten vollen Stunde', x, 240, w, () => this.g.sleep(next), on), button('Bis Sendebeginn um 18 Uhr', x, 296, w, () => this.g.sleep(1080), on && s.minute < 1080), button('Bis Sendeschluss', x, 352, w, () => this.g.sleep(99999), on));
-    this.add(button(this.sel === -9 ? 'Wirklich neu anfangen?' : 'Neues Spiel', x, 450, w, () => { if (this.sel === -9) this.g.restart(); else { this.sel = -9; this.render(); } }));
   }
   /** Tafel mit Tagesziel und Auszeichnungen */
   private goals() {
