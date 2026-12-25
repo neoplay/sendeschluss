@@ -192,15 +192,15 @@ export class Rooms {
     this.add(g);
     for (const x of plan) {
       const lock = S.locked(s, day, x), len = S.dur(x), sp = this.spans(x.at, len), on = this.pick?.day === day && this.pick.at === x.at, r = f.get(x), n = new Container();
-      const con = x.k === 'w' ? st.contracts.find(c => c.id === x.id) : undefined, low = con && r ? S.reached(con, r) < con.min : false;
-      const empty = x.k === 'n' && x.n === undefined && day === s.day && !S.newsUsed(s, st), col = empty ? 0xffb3a8 : x.k !== 'w' ? this.tint(x.k, x.id) : x.paid !== undefined ? (x.paid ? 0x9be08f : 0xff9d93) : low ? 0xffb3a8 : YOU, big = sp.reduce((a, b) => (b.w > a.w + 1 ? b : a)), box = new Graphics(); n.addChild(box);
+      const con = x.k === 'w' ? st.contracts.find(c => c.id === x.id) : undefined, odds = con && r ? S.spotOdds(con, r) : 'knapp';
+      const empty = x.k === 'n' && x.n === undefined && day === s.day && !S.newsUsed(s, st), col = empty ? 0xffb3a8 : x.k !== 'w' ? this.tint(x.k, x.id) : x.paid !== undefined ? (x.paid ? 0x9be08f : 0xff9d93) : { sicher: 0xc4ec94, knapp: YOU, 'zu wenig': 0xffb3a8 }[odds], big = sp.reduce((a, b) => (b.w > a.w + 1 ? b : a)), box = new Graphics(); n.addChild(box);
       if (x.k !== 'w' || con) sp.forEach(b => this.spots.push({ x: b.x, y: b.y, w: b.w, h: PH - 6, kind: x.k, id: x.id }));
       sp.forEach(b => bevel(box, b.x, b.y, b.w - 1, PH - 6, col, on ? 0xffffff : 0xfff0d8, on ? 0xffffff : 0x59324f, on ? 5 : 3));
       if (x.k !== 'w') {
         const ep = empty ? 'noch leer!' : this.episode(x), p = { title: S.titleOf(st, { ...x, ep: undefined }) }, v = x.n ? k(S.average(x)) : '~' + k(r?.viewers ?? 0), one = big.w < 200;
         n.addChild(text(p.title, big.x + 8, big.y + 3, 22, INK, one ? { w: big.w - 12, lines: big.w > 100 ? 1 : 2 } : { max: big.w - 16 })); n.addChild(text(one ? S.clock(x.at) + (empty && big.w > 150 ? ' noch leer!' : '') : `${S.clock(x.at)} bis ${S.clock(S.endOf(x))}${ep && ` ${ep}`}`, big.x + 8, big.y + PH - 35, 21, INK)); if (big.w > (ep ? 340 : 280)) n.addChild(text(v, big.x + big.w - 9, big.y + PH - 35, 21, INK, { right: true }));
         if (big !== sp[0] && sp[0].w >= 58) n.addChild(text(S.clock(x.at), sp[0].x + 7, sp[0].y + 5, 21, INK));
-      } else n.addChild(text(cut((con?.brand ?? x.brand ?? 'Spot').split(' ')[0], 7), big.x + 30, big.y + 5, 18, INK, { center: true }), text(x.paid !== undefined ? (x.paid ? 'bezahlt' : 'zu leer') : low ? 'knapp' : 'passt', big.x + 30, big.y + 23, 18, INK, { center: true }), ...(con && con.group >= 0 ? [] : [text(S.clock(x.at), big.x + 30, big.y + PH - 31, 18, INK, { center: true })])); if (con && con.group >= 0) n.addChild(this.who(con.group, big.x + 20, big.y + 42, 1.4)); // statt der Uhrzeit, die steht im Raster und in der Auswahl
+      } else n.addChild(text(cut((con?.brand ?? x.brand ?? 'Spot').split(' ')[0], 7), big.x + 30, big.y + 5, 18, INK, { center: true }), text(x.paid !== undefined ? (x.paid ? 'bezahlt' : 'zu leer') : odds, big.x + 30, big.y + 23, odds === 'zu wenig' && x.paid === undefined ? 17 : 18, INK, { center: true }), ...(con && con.group >= 0 ? [] : [text(S.clock(x.at), big.x + 30, big.y + PH - 31, 18, INK, { center: true })])); if (con && con.group >= 0) n.addChild(this.who(con.group, big.x + 20, big.y + 42, 1.4)); // statt der Uhrzeit, die steht im Raster und in der Auswahl
       if (lock) n.alpha = 0.62; n.eventMode = 'static'; n.cursor = 'zeigen'; this.add(n);
       n.on('pointerdown', e => { if (this.carry) return; if (e.button === 2) { if (S.remove(s, st, day, x)) { this.pick = null; this.g.changed(); } return; } const q = e.getLocalPosition(this.root); if (lock) { this.pick = { day, at: x.at }; this.render(); } else this.press = { x, sx: q.x, sy: q.y }; });
     }

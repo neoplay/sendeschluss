@@ -334,6 +334,8 @@ export function bestStart(s: State, prog: number): number {
   return best;
 }
 export const reached = (c: Offer, r: Rating) => (c.group < 0 ? r.viewers : r.groups[c.group]);
+/** Wie sicher ein geplanter Spot seine Mindestquote schafft: sicher erst ab 15 % Luft, denn die Prognose kennt den echten Gegner nicht. */
+export const spotOdds = (c: Offer, r: Rating): 'sicher' | 'knapp' | 'zu wenig' => { const v = reached(c, r); return v >= c.min * 1.15 ? 'sicher' : v >= c.min ? 'knapp' : 'zu wenig'; };
 
 // ---------- Programmplanung ----------
 export const locked = (s: State, day: number, x: Item) => day < s.day || (day === s.day && x.at <= s.minute);
