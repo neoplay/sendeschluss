@@ -124,7 +124,7 @@ function blend(hours: number[], m: number): number {
  * likes: Vorlieben je Genre und Gruppe, size: Größe der Gruppen in Tausend, shift: Minuten, die eine Gruppe später fernsieht.
  */
 export interface City { likes: Record<GenreId, number[]>; size: number[]; shift: number[]; marks: { genre: GenreId; group: number; up: boolean }[]; more: number; less: number; late: number; talk: string[] }
-const MANY: Record<GenreId, string> = { krimi: 'Krimis', komoedie: 'Komödien', abenteuer: 'Abenteuer', doku: 'Dokus', show: 'Shows', kinder: 'Kindersendungen', romanze: 'Romanzen', grusel: 'Gruselfilme' };
+export const MANY: Record<GenreId, string> = { krimi: 'Krimis', komoedie: 'Komödien', abenteuer: 'Abenteuer', doku: 'Dokus', show: 'Shows', kinder: 'Kindersendungen', romanze: 'Romanzen', grusel: 'Gruselfilme' };
 const cities = new Map<string, City>();
 export function cityOf(s: { seed: number; city?: boolean }): City {
   const key = s.city ? String(s.seed) : ''; let c = cities.get(key); if (c) return c;

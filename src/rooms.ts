@@ -295,10 +295,16 @@ export class Rooms {
     S.GROUPS.forEach((q, i) => { const x = X + i * 165; this.add(this.who(i, x, 54), text(q.name, x + 34, 52, 22, PAPER), text(`${Math.round(c.size[i])} Tsd.`, x + 34, 68, 19, G)); });
     // Pixelpfeile aus 3er-Quadraten: hoch mehr, runter weniger, rechts später als üblich
     const ARROW = ['...#...', '..###..', '.#####.', '#######'], arrow = (x: number, y: number, dir: 'hoch' | 'runter' | 'rechts') => { ARROW.forEach((line, r) => [...line].forEach((on, q) => { if (on !== '#') return; const [a, b] = dir === 'hoch' ? [q, r] : dir === 'runter' ? [q, 3 - r] : [3 - r, q]; g.rect(x + a * 3, y + b * 3, 3, 3); })); g.fill(dir === 'runter' ? 0xff9d93 : G); };
+    // Erklärung beim Drüberfahren, die ganze markierte Stelle reagiert
+    const tip = (key: string, x: number, y: number, w: number, h: number, title: string, line: string) => this.spots.push({ x, y, w, h, kind: 'p', id: -1, key: 'stadt' + key, make: () => this.facts(title, [line], 0xf1e6cf) });
+    if (c.more >= 0) {
+      tip('mehr', X + c.more * 165, 50, 150, 42, `Viele ${S.GROUPS[c.more].name}`, 'Diese Gruppe ist hier größer als üblich.'); tip('weniger', X + c.less * 165, 50, 150, 42, `Wenige ${S.GROUPS[c.less].name}`, 'Diese Gruppe ist hier kleiner als üblich.');
+      tip('spaet', 390, 346 + c.late * 28, 816, 26, `${S.GROUPS[c.late].name} bleiben länger wach`, `Hier etwa ${c.shift[c.late]} Minuten länger als üblich.`);
+    }
     if (c.more >= 0) { arrow(X + c.more * 165 + 100, 76, 'hoch'); arrow(X + c.less * 165 + 100, 76, 'runter'); arrow(X - 20, 349 + c.late * 28, 'rechts'); }
     // Fünf Kästchen; Vorlieben der Stadt machen genau ein Kästchen mehr oder weniger aus
     const boxes = (id: S.GenreId, i: number) => { const v = S.GENRES[id].groups[i], mark = c.marks.find(m => m.genre === id && m.group === i), n = v >= 1.1 ? 5 : v >= 0.95 ? 4 : v >= 0.7 ? 3 : v >= 0.4 ? 2 : 1; return Math.max(1, Math.min(5, n + (mark ? (mark.up ? 1 : -1) : 0))); };
-    ids.forEach((id, n) => { const y = 94 + n * 27; this.add(text(S.GENRES[id].name, 390, y, 23, PAPER)); g.rect(X - 14, y + 3, 9, 16).fill(num(S.GENRES[id].color)); S.GROUPS.forEach((_, i) => { const pts = boxes(id, i); for (let b = 0; b < 5; b++) g.rect(X + i * 165 + b * 25, y + 6, 21, 11).fill(b < pts ? GROUP_COLOR[i] : 0x24433a); const m = c.marks.find(q => q.genre === id && q.group === i); if (m) arrow(X + i * 165 + 129, y + 5, m.up ? 'hoch' : 'runter'); }); });
+    ids.forEach((id, n) => { const y = 94 + n * 27; this.add(text(S.GENRES[id].name, 390, y, 23, PAPER)); g.rect(X - 14, y + 3, 9, 16).fill(num(S.GENRES[id].color)); S.GROUPS.forEach((_, i) => { const pts = boxes(id, i); for (let b = 0; b < 5; b++) g.rect(X + i * 165 + b * 25, y + 6, 21, 11).fill(b < pts ? GROUP_COLOR[i] : 0x24433a); const m = c.marks.find(q => q.genre === id && q.group === i); if (m) { arrow(X + i * 165 + 129, y + 5, m.up ? 'hoch' : 'runter'); tip(id, X + i * 165, y, 152, 25, `${S.GROUPS[i].name} und ${S.MANY[id]}`, m.up ? 'Kommen hier besser an als üblich.' : 'Kommen hier schlechter an als üblich.'); } }); });
     S.GROUPS.forEach((q, i) => { const y = 350 + i * 28; this.add(this.who(i, 390, y - 4, 1.8), text(q.name, 424, y - 3, 23, PAPER)); for (let b = 0; b < 24; b++) { const v = S.awake(s, i, S.OPEN + b * 15 + 7) / c.size[i]; g.rect(X + b * 27, y, 24, 18).fill(0x1b3029).rect(X + b * 27, y + 18 - v * 18, 24, v * 18).fill(GROUP_COLOR[i]); } });
     for (let h = 0; h < 6; h++) this.add(text(`${18 + h} Uhr`, X + h * 108, 460, 19, G));
   }
