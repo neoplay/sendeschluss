@@ -350,10 +350,13 @@ export class Rooms {
   /** Tagesschnitt aller Sender über die ganze Partie */
   private r_trend() {
     const s = this.g.s, G = 0x9be08f, all = s.trend ?? [], t2 = all.slice(-30), g = new Graphics(); this.add(g, text('Tagesschnitt aller Sender, in Tausend', 390, 54, 28, YOU)); if (!t2.length) { this.add(text('Der Verlauf beginnt nach dem ersten Sendeschluss.', 390, 230, 26, G)); return; }
-    const top = Math.max(200, ...t2.flatMap(q => q.avg)), n = Math.max(t2.length, 6), step = 780 / n, X = (i: number) => 440 + (i + 0.5) * step, Y = (v: number) => 420 - v / top * 270, col = s.stations.map(st => COLORS[S.slotOf(st)]), wins = all.filter(q => q.avg.every((v, i) => !i || q.avg[0] > v)).length;
+    const top = Math.max(200, ...t2.flatMap(q => q.avg)), n = Math.max(t2.length, 6), step = 780 / n, X = (i: number) => 440 + (i + 0.5) * step, Y = (v: number) => 420 - v / top * 270, col = s.stations.map(st => COLORS[S.slotOf(st)]), cols = Math.max(2, Math.round(step / 11)), w = step / cols, snap = (v: number) => Math.round(v / 2) * 2, wins = all.filter(q => q.avg.every((v, i) => !i || q.avg[0] > v)).length;
     this.add(text(`Du lagst an ${wins} von ${all.length} Abenden vorn`, 1236, 58, 23, PAPER, { right: true })); let lx = 390; s.stations.forEach((st, i) => { g.rect(lx, 98, 14, 14).fill(col[i]); const l = text(st.name, lx + 22, 93, 23, PAPER); this.add(l); lx += l.width + 56; });
     for (const v of [0, 0.5, 1]) { g.rect(430, Y(top * v), 800, 2).fill(0x24433a); this.add(text(String(Math.round(top * v)), 422, Y(top * v) - 9, 19, G, { right: true })); }
-    s.stations.map((_, i) => i).reverse().forEach(i => t2.forEach((q, d) => { const p = t2[d - 1]; if (p) g.moveTo(X(d - 1), Y(p.avg[i])).lineTo(X(d), Y(q.avg[i])).stroke({ width: 4, color: col[i] }); g.rect(X(d) - 5, Y(q.avg[i]) - 5, 10, 10).fill(col[i]); }));
+    s.stations.map((_, i) => i).reverse().forEach(i => t2.forEach((q, d) => { const p = t2[d - 1], y1 = snap(Y(q.avg[i]));
+      // Pixelstufen wie in der Abendkurve, der Tageswert selbst sitzt genau auf dem Quadrat
+      if (p) { let last = snap(Y(p.avg[i])); for (let j = 1; j <= cols; j++) { const y = snap(Y(p.avg[i] + (q.avg[i] - p.avg[i]) * j / cols)), x = Math.round(X(d - 1) + (j - 0.5) * w), x2 = j === cols ? Math.round(X(d)) : Math.round(X(d - 1) + (j + 0.5) * w); if (j === 1) g.rect(Math.round(X(d - 1)), last - 2, x - Math.round(X(d - 1)) + 2, 4).fill(col[i]); g.rect(x - 1, Math.min(last, y) - 2, 4, Math.abs(last - y) + 4).rect(x, y - 2, x2 - x + 2, 4).fill(col[i]); last = y; } }
+      g.rect(Math.round(X(d)) - 6, y1 - 6, 12, 12).fill(col[i]); }));
     const every = Math.ceil(t2.length / 15); t2.forEach((q, d) => { if (d % every === 0) this.add(text(String(q.day), X(d), 432, 20, G, { center: true })); this.spots.push({ x: X(d) - step / 2, y: 130, w: step, h: 320, kind: 'p', id: -1, key: 'tag' + q.day, make: () => this.facts(`Tag ${q.day}`, s.stations.map((st, i) => `${st.name}: ${k(q.avg[i])}`), 0xf1e6cf) }); });
     this.add(text('Tag', 422, 432, 20, G, { right: true }));
   }
