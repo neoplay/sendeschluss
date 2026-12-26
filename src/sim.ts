@@ -451,11 +451,15 @@ export function buy(s: State, st: Station, prog: number): string | null {
 export const resale = (o: Owned) => Math.round(PROGRAMMES[o.id].price * 0.75 * (0.4 + 0.6 * o.fresh * (1 - 0.5 * o.ep / PROGRAMMES[o.id].eps)) / 1000) * 1000;
 /** Station value: bank balance, resale value of the tapes and half of all upgrade costs. This decides the final result. */
 export const worth = (st: Station) => st.cash + invested(st) / 2 + st.library.reduce((n, o) => n + resale(o), 0);
+/** Next broadcast of a tape that is scheduled or running right now. Until it is over the tape cannot be sold. */
+export function nextAiring(s: State, st: Station, prog: number): { day: number; at: number } | null {
+  for (const day of Object.keys(st.plan).map(Number).filter(d => d >= s.day).sort((a, b) => a - b)) { const x = st.plan[day].find(q => q.k === 'p' && q.id === prog && (day > s.day || endOf(q) > s.minute)); if (x) return { day, at: x.at }; }
+  return null;
+}
 export function sell(s: State, st: Station, prog: number): string | null {
   const o = st.library.find(q => q.id === prog);
   if (!o) return 'Dieser Titel gehört dir nicht.';
-  const on = slotAt(planOf(st, s.day), s.minute); if (on?.k === 'p' && on.id === prog) return 'Der Titel läuft gerade.';
-  for (const d of Object.keys(st.plan)) st.plan[+d] = st.plan[+d].filter(x => x.k !== 'p' || x.id !== prog || locked(s, +d, x));
+  const next = nextAiring(s, st, prog); if (next) return next.day === s.day && next.at <= s.minute ? 'Der Titel läuft gerade.' : 'Der Titel steht noch im Sendeplan.';
   st.library = st.library.filter(q => q !== o); const v = resale(o); st.cash += v; st.dayLog.bought -= v;
   return null;
 }

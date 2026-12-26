@@ -135,8 +135,9 @@ export class Rooms {
     });
     this.add(button(sell ? 'Kaufen' : 'Verkaufen', 1118, 536, 150, () => { this.mode = sell ? '' : 'sell'; this.menu = ''; this.sel = -1; this.page = 0; this.say(T.reply(s, sell ? 'toBuy' : 'toSell')); this.render(); }));
     if (all.includes(this.sel)) {
-      const p = S.PROGRAMMES[this.sel]; this.add(bevel(new Graphics(), 420, 516, 680, 110, 0xfff4e6, 0xffffff, 0xb8a898), text(p.title, 442, 534, 36, INK, { max: 480 }), text(`${sell ? 'Erlös' : 'Preis'} ${S.euro(price(p.id))}`, 442, 576, 28, 0x59324f),
-        button(sell ? 'Weg damit' : 'Kaufen', 940, 570, 140, () => { const e = sell ? S.sell(s, st, p.id) : S.buy(s, st, p.id); if (!e) this.sel = -1; this.act(e, e ? '' : T.reply(s, sell ? 'sold' : 'bought'), 'till'); }, sell || st.cash >= p.price));
+      const p = S.PROGRAMMES[this.sel], next = sell ? S.nextAiring(s, st, p.id) : null; this.add(bevel(new Graphics(), 420, 516, 680, 110, 0xfff4e6, 0xffffff, 0xb8a898), text(p.title, 442, 534, 36, INK, { max: 480 }), text(`${sell ? 'Erlös' : 'Preis'} ${S.euro(price(p.id))}`, 442, 576, 28, 0x59324f),
+        button(sell ? 'Weg damit' : 'Kaufen', 940, 570, 140, () => { const e = sell ? S.sell(s, st, p.id) : S.buy(s, st, p.id); if (!e) this.sel = -1; this.act(e, e ? '' : T.reply(s, sell ? 'sold' : 'bought'), 'till'); }, sell ? !next : st.cash >= p.price));
+      if (next) this.spots.push({ x: 940, y: 570, w: 140, h: 44, kind: 'p', id: -1, key: 'planned', make: () => this.facts(next.day === s.day && next.at <= s.minute ? 'Läuft gerade' : 'Steht im Sendeplan', [next.day === s.day && next.at <= s.minute ? 'Verkaufen geht nach dem Ende.' : `${['Heute', 'Morgen', 'Übermorgen'][next.day - s.day]} um ${S.clock(next.at)} Uhr. Erst dort herausnehmen.`], 0xf1e6cf) });
     } else this.add(text(sell ? `${input.touch ? 'Tippe' : 'Klick'} auf eine deiner Kassetten, um sie zu verkaufen.` : `${input.touch ? 'Tippe' : 'Klick'} auf eine Hülle, um sie dir anzusehen.`, 440, 552, 28, PAPER));
   }
   /** Newsroom: the ticker on the left, the 15 minutes of airtime of the news show at the bottom */
