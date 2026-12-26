@@ -74,9 +74,9 @@ export const lastDay = (s: { days: number }) => s.days || Infinity;
 export const MAX_CONTRACTS = 4, BANKRUPT = -150_000;
 /** Schwierigkeit: Startgeld, Sendekosten und wie sorgfältig die Konkurrenz plant (noise 0 = immer die beste Wahl). learn: wie stark dein bisheriges Programm in ihre Planung eingeht, react: Abende bis zur Reaktion, buys: Titel je Einkauf, sponsor: tägliches Sponsorengeld der Konkurrenz, grow: dessen Wachstum je Tag ab Tag 11 */
 export const LEVELS = [
-  { name: 'Leicht', cash: 340_000, rival: 200_000, cost: 30_000, noise: 0.9, spots: 1, learn: 0.2, react: 4, buys: 1, sponsor: 10_000, grow: 0, text: 'Mehr Startgeld, schusselige Konkurrenz' },
-  { name: 'Normal', cash: 260_000, rival: 260_000, cost: 40_000, noise: 0.12, spots: 2, learn: 0.6, react: 3, buys: 2, sponsor: 78_000, grow: 0.06, text: 'Gleiche Chancen für alle' },
-  { name: 'Schwer', cash: 200_000, rival: 360_000, cost: 50_000, noise: 0.03, spots: 2, learn: 1, react: 2, buys: 2, sponsor: 90_000, grow: 0.06, text: 'Knappe Kasse, reiche und schlaue Gegner' },
+  { name: 'Leicht', cash: 340_000, rival: 200_000, cost: 30_000, noise: 0.9, spots: 1, learn: 0.2, react: 4, buys: 1, deals: 1, sponsor: 0, grow: 0, text: 'Mehr Startgeld, schusselige Konkurrenz' },
+  { name: 'Normal', cash: 260_000, rival: 260_000, cost: 40_000, noise: 0.12, spots: 2, learn: 0.6, react: 3, buys: 2, deals: 2, sponsor: 32_000, grow: 0.01, text: 'Gleiche Chancen für alle' },
+  { name: 'Schwer', cash: 200_000, rival: 360_000, cost: 50_000, noise: 0.03, spots: 2, learn: 1, react: 2, buys: 2, deals: 2, sponsor: 47_000, grow: 0.01, text: 'Knappe Kasse, reiche und schlaue Gegner' },
 ];
 /** Konkurrenzsender. fav sind Lieblingsgenres beim Einkauf. */
 /** Startausstattung: Summe der Neupreise in Tausend, Sendeminuten am Stück und Durchschnittsqualität */
@@ -480,12 +480,20 @@ export function aiShop(s: State, me: number) {
     say(s, `${st.name} kauft „${PROGRAMMES[best].title}“.`);
   }
 }
+/** Was ein Gegner heute Abend je Zielgruppe und insgesamt (letzter Wert) erreichen dürfte: Er plant den Abend probeweise und rechnet mit einer mittleren Sendung. */
+function expects(s: State, me: number): number[] {
+  const c = structuredClone(s), st = c.stations[me]; st.contracts = []; st.plan[c.day] = []; aiPlan(c, me, c.day);
+  const shows = [...forecast(c, st, c.day)].filter(([x]) => x.k !== 'w').map(([, r]) => [...r.groups, r.viewers]);
+  return [0, 1, 2, 3, 4].map(g => shows.map(v => v[g]).sort((a, b) => b - a)[Math.min(shows.length - 1, g < 4 ? 1 : 2)] * 0.85);
+}
+/** Verträge aussuchen: das bestbezahlte zuerst, was zur eigenen Quote passt. Gegner lassen am Brett immer drei Angebote hängen. */
 export function aiSign(s: State, me: number) {
-  const st = s.stations[me], crowd = crowding(s), caps = [31, 62, 80, 75].map(v => v * crowd);
-  const ok = s.offers.filter(o => o.min <= (o.group < 0 ? 200 * crowd : caps[o.group])).sort((a, b) => b.pay - a.pay);
+  const st = s.stations[me], crowd = crowding(s), caps = me ? expects(s, me) : [31, 62, 80, 75, 200].map(v => v * crowd);
+  const ok = s.offers.filter(o => o.min <= caps[o.group < 0 ? 4 : o.group]).sort((a, b) => b.pay - a.pay);
   for (const o of ok) {
+    if (me && s.offers.length <= 3) return;
     if (st.contracts.reduce((n, c) => n + c.left, 0) + o.spots > 12) continue;
-    if (st.contracts.length < 3) sign(s, st, o.id);
+    if (st.contracts.length < (me ? LEVELS[s.level].deals : 3)) sign(s, st, o.id);
   }
 }
 /** Füllt den Abend lückenlos: die zwei stärksten Titel ab etwa 20 Uhr, nach jeder Sendung bis zu zwei Spots. */
@@ -580,7 +588,7 @@ function archive(s: State) {
 }
 function endDay(s: State) {
   s.stations.forEach((st, i) => {
-    if (i) st.cash += LEVELS[s.level].sponsor * (s.stations.length > 2 ? 1.3 : 1) * growth(s);
+    if (i) st.cash += LEVELS[s.level].sponsor * (s.stations.length > 2 ? 1.5 : 1) * growth(s);
     const cost = dailyCost(s, st); st.cash -= cost; st.dayLog.costs += cost; st.now = null; st.air = null;
     for (const c of st.contracts.filter(o => o.due <= s.day)) {
       const fine = c.left * c.penalty; st.cash -= fine; st.dayLog.penalties += fine;
@@ -601,7 +609,7 @@ export function nextDay(s: State) {
   }
   fillMarket(s); fillOffers(s); fillWire(s); s.house = null; s.goal = makeGoal(s); s.stats.peak = [0, 0, 0, 0]; s.stats.full = false;
   say(s, `Tag ${s.day}: neue Filme und Werbekunden sind da.`);
-  if (s.day === 11 && LEVELS[s.level].grow) say(s, 'Die Konkurrenz hat neue Geldgeber! Ab jetzt rüstet sie Tag für Tag auf.');
+  if (s.day === 11 && LEVELS[s.level].grow) say(s, 'Die Konkurrenz ist gut im Geschäft und schnappt sich auch große Werbekunden.');
   if (built) say(s, `Fertig ausgebaut: ${built}!`);
 }
 /** Eine Spielminute weiter; true, wenn sich Sichtbares geändert hat. Mit walked erledigt die Hausansicht die Besorgungen. */
