@@ -213,6 +213,11 @@ export class Rooms {
   private minuteAt(x: number, y: number): number | null { const row = Math.floor((y - PY) / PH), col = Math.floor((x - PX) / CELL); return row >= 0 && row < 6 && col >= 0 && col < 12 && x < PX + 12 * CELL ? S.OPEN + row * 60 + col * 5 : null; }
   /** Colour blocks of a scheduled item, wrapped at full hours */
   private spans(at: number, len: number) { const out: { x: number; y: number; w: number }[] = []; for (let m = at, end = Math.min(1440, at + len); m < end;) { const row = Math.floor((m - S.OPEN) / 60), stop = Math.min(end, S.OPEN + row * 60 + 60); out.push({ x: PX + (m - S.OPEN - row * 60) / 5 * CELL, y: PY + row * PH, w: (stop - m) / 5 * CELL }); m = stop; } return out; }
+  /** Ad break as a window in the tape: the show goes on above and below it. Without a colour it is still empty. */
+  private slot(g: Graphics, x: number, y: number, col?: number, on = false) {
+    const X = x + 2, Y = y + 7, w = 56, h = PH - 20; if (col !== undefined) { bevel(g, X, Y, w, h, col, on ? 0xffffff : 0x59324f, on ? 0xffffff : 0xfff0d8, on ? 4 : 2); return; }
+    g.rect(X, Y, w, h).fill({ color: 0xffffff, alpha: 0.28 }); for (let i = 0; i < w; i += 8) g.rect(X + i, Y, 4, 2).rect(X + i, Y + h - 2, 4, 2); for (let i = 0; i < h; i += 8) g.rect(X, Y + i, 2, 4).rect(X + w - 2, Y + i, 2, 4); g.fill(0x59324f);
+  }
   r_planning() {
     const s = this.g.s, st = s.stations[0]; if (this.date > S.lastDay(s)) this.day = 0;
     const day = this.date, plan = S.planOf(st, day), f = S.forecast(s, st, day), g = new Graphics();
@@ -224,16 +229,18 @@ export class Rooms {
     for (let row = 0; row < 6; row++) { this.add(text(String(18 + row), 58, PY + row * PH + 1, 32, PAPER, { center: true, title: true })); S.GROUPS.forEach((q, i) => { const v = S.awake(s, i, S.OPEN + row * 60 + 30) / S.cityOf(s).size[i]; g.rect(33 + i * 13, PY + row * PH + 40, 11, 26).fill(0x1c0d26).rect(33 + i * 13, PY + row * PH + 66 - v * 26, 11, v * 26).fill(GROUP_COLOR[i]); }); for (let c = 0; c < 12; c++) g.rect(PX + c * CELL, PY + row * PH, CELL - 1, PH - 6).fill(S.OPEN + row * 60 + c * 5 <= past ? 0x35203d : c % 3 ? 0x4a2a52 : 0x5b3562); }
     this.add(g);
     for (const x of S.withBreaks(plan)) {
-      const host = plan.find(q => q.mid === x), lock = S.locked(s, day, host ?? x), sp = x.mid ? [...this.spans(x.at, x.mid.at - x.at), ...this.spans(S.endOf(x.mid), S.endOf(x) - S.endOf(x.mid))] : this.spans(x.at, S.dur(x)), on = this.pick?.day === day && this.pick.at === x.at, r = f.get(x), n = new Container();
+      const host = plan.find(q => q.mid === x), lock = S.locked(s, day, host ?? x), gap = x.mid?.at ?? (lock ? null : S.breakOf(x)), all = this.spans(x.at, S.dur(x)), sp = gap === null ? all : [...this.spans(x.at, gap - x.at), ...this.spans(gap + S.SPOT, S.endOf(x) - gap - S.SPOT)], // the text of a show keeps clear of its ad break
+        on = this.pick?.day === day && this.pick.at === x.at, r = f.get(x), n = new Container(); if (!all.length) continue;
       const con = x.k === 'w' ? st.contracts.find(c => c.id === x.id) : undefined, odds = S.doubled(plan, x) ? 'doppelt' : con && r ? S.spotOdds(con, r) : 'knapp';
       const empty = x.k === 'n' && x.n === undefined && day === s.day && !S.newsUsed(s, st), col = empty ? 0xffb3a8 : x.k !== 'w' ? this.tint(x.k, x.id) : x.paid !== undefined ? (x.paid ? 0x9be08f : 0xff9d93) : { sicher: 0xc4ec94, knapp: YOU, 'zu wenig': 0xffb3a8, doppelt: 0xffb3a8 }[odds], big = sp.reduce((a, b) => (b.w > a.w + 1 ? b : a)), box = new Graphics(); n.addChild(box);
-      if (x.k !== 'w' || con) sp.forEach(b => this.spots.push({ x: b.x, y: b.y, w: b.w, h: PH - 6, kind: x.k, id: x.id }));
-      sp.forEach(b => bevel(box, b.x, b.y, b.w - 1, PH - 6, col, on ? 0xffffff : 0xfff0d8, on ? 0xffffff : 0x59324f, on ? 5 : 3));
+      if (x.k !== 'w' || con) all.forEach(b => this.spots.push({ x: b.x, y: b.y, w: b.w, h: PH - 6, kind: x.k, id: x.id }));
+      if (host) this.slot(box, big.x, big.y, col, on); else all.forEach(b => bevel(box, b.x, b.y, b.w - 1, PH - 6, col, on ? 0xffffff : 0xfff0d8, on ? 0xffffff : 0x59324f, on ? 5 : 3));
+      if (gap !== null && !x.mid) { const [b] = this.spans(gap, S.SPOT); this.slot(box, b.x, b.y); n.addChild(text('Pause', b.x + 30, b.y + 14, 18, INK, { center: true }), text(S.clock(gap), b.x + 30, b.y + 32, 18, INK, { center: true })); }
       if (x.k !== 'w') {
         const ep = empty ? 'noch leer!' : this.episode(x), p = { title: S.titleOf(st, { ...x, ep: undefined }) }, v = x.n ? k(S.average(x)) : '~' + k(r?.viewers ?? 0), one = big.w < 200;
         n.addChild(text(p.title, big.x + 8, big.y + 3, 22, INK, one ? { w: big.w - 12, lines: big.w > 100 ? 1 : 2 } : { max: big.w - 16 })); n.addChild(text(one ? S.clock(x.at) + (empty && big.w > 150 ? ' noch leer!' : '') : `${S.clock(x.at)} bis ${S.clock(S.endOf(x))}${ep && ` ${ep}`}`, big.x + 8, big.y + PH - 35, 21, INK)); if (big.w > (ep ? 340 : 280)) n.addChild(text(v, big.x + big.w - 9, big.y + PH - 35, 21, INK, { right: true }));
         if (big !== sp[0] && sp[0].w >= 58) n.addChild(text(S.clock(x.at), sp[0].x + 7, sp[0].y + 5, 21, INK));
-      } else n.addChild(text(cut((con?.brand ?? x.brand ?? 'Spot').split(' ')[0], 7), big.x + 30, big.y + 5, 18, INK, { center: true }), text(x.paid !== undefined ? (x.paid ? 'bezahlt' : S.doubled(plan, x) ? 'doppelt' : 'zu leer') : odds, big.x + 30, big.y + 23, (odds === 'zu wenig' || odds === 'doppelt') && !x.paid ? 17 : 18, INK, { center: true }), ...(con && con.group >= 0 ? [] : [text(S.clock(x.at), big.x + 30, big.y + PH - 31, 18, INK, { center: true })])); if (con && con.group >= 0) n.addChild(this.who(con.group, big.x + 20, big.y + 42, 1.4)); // instead of the time, which is shown in the grid and in the selection
+      } else n.addChild(text(cut((con?.brand ?? x.brand ?? 'Spot').split(' ')[0], 7), big.x + 30, big.y + (host ? 14 : 5), 18, INK, { center: true }), text(x.paid !== undefined ? (x.paid ? 'bezahlt' : S.doubled(plan, x) ? 'doppelt' : 'zu leer') : odds, big.x + 30, big.y + (host ? 32 : 23), (odds === 'zu wenig' || odds === 'doppelt') && !x.paid ? 17 : 18, INK, { center: true }), ...(host || (con && con.group >= 0) ? [] : [text(S.clock(x.at), big.x + 30, big.y + PH - 31, 18, INK, { center: true })])); if (!host && con && con.group >= 0) n.addChild(this.who(con.group, big.x + 20, big.y + 42, 1.4)); // instead of the time, which is shown in the grid and in the selection
       if (lock) n.alpha = 0.62; n.eventMode = 'static'; n.cursor = 'point'; this.add(n);
       n.on('pointerdown', e => { if (this.carry) return; if (e.button === 2) { if (S.remove(s, st, day, x)) { this.pick = null; this.g.changed(); } return; } const q = e.getLocalPosition(this.root); if (lock) { this.pick = { day, at: x.at }; this.render(); } else this.press = { x, sx: q.x, sy: q.y }; });
     }

@@ -126,7 +126,9 @@ export const endOf = (x: Item) => x.at + dur(x);
 export const slotAt = (plan: Item[], m: number) => plan.find(x => x.at <= m && m < endOf(x));
 /** What is really on the screen at this minute, including the spot inside a show */
 export const itemAt = (plan: Item[], m: number) => { const x = slotAt(plan, m); return x?.mid && x.mid.at <= m && m < endOf(x.mid) ? x.mid : x; };
-const midOf = (x: Item) => x.at + Math.round(PROGRAMMES[x.id].len / 2 / STEP) * STEP;
+const midOf = (x: Item) => x.at + Math.ceil(PROGRAMMES[x.id].len / 2 / STEP) * STEP;
+/** Start of the ad break inside a show: half of its length, rounded up to the grid. null if it is too short or the break would come after 23:55 */
+export const breakOf = (x: Item): number | null => (x.k === 'p' && PROGRAMMES[x.id].len >= LONG && midOf(x) <= LAST_START ? midOf(x) : null);
 /** Schedule with the spots inside shows as items of their own, each right after its show */
 export const withBreaks = (plan: Item[]): Item[] => plan.flatMap(x => (x.mid ? [x, x.mid] : [x]));
 export const spotsOf = (plan: Item[]): Item[] => withBreaks(plan).filter(x => x.k === 'w');
@@ -397,16 +399,17 @@ export function place(s: State, st: Station, day: number, k: Kind, id: number, w
   const first = earliest(s, day); let at = Math.round(want / STEP) * STEP;
   if (at < first) at = first;
   const old = planOf(st, day), plan = old.map(x => ({ ...x })), hit = slotAt(plan, at);
-  const host = k === 'w' && hit?.k === 'p' && !hit.mid && PROGRAMMES[hit.id].len >= LONG && !locked(s, day, hit) && at - hit.at >= 10 && endOf(hit) - at > 10 ? hit : undefined;
+  const host = k === 'w' && hit && !hit.mid && breakOf(hit) !== null && !locked(s, day, hit) && at - hit.at >= 10 && endOf(hit) - at > 10 ? hit : undefined;
   if (host) { host.mid = { k, id, at }; at = host.at; }
   else if (hit && hit.at < at) at = locked(s, day, hit) || at - hit.at >= dur(hit) / 2 ? endOf(hit) : hit.at;
   if (at > LAST_START) return 'Der letzte Programmpunkt muss spätestens um 23:55 beginnen.';
   const item: Item = host ?? { k, id, at, ...(opt.mid && !noSpot(opt.mid.id) ? { mid: opt.mid } : {}) };
+  if (item.mid && breakOf(item) === null) return 'Das passt nicht: Die Werbepause würde erst nach 23:55 beginnen.';
   let free = endOf(item);
   for (const x of plan) if (x !== host && x.at >= at && !locked(s, day, x)) {
     if (x.at >= free) break;
     x.at = free; free = endOf(x);
-    if (x.at > LAST_START) return 'Das passt nicht: Ein späterer Programmpunkt würde erst nach 23:55 beginnen.';
+    if (x.at > LAST_START || (x.mid && breakOf(x) === null)) return 'Das passt nicht: Ein späterer Programmpunkt würde erst nach 23:55 beginnen.';
   }
   for (const x of [...plan, item]) if (x.mid) x.mid = { ...x.mid, at: midOf(x) };
   if (host) { opt.item = host.mid; st.plan[day] = plan; return null; }
@@ -549,7 +552,7 @@ export function aiPlan(s: State, me: number, day: number) {
     const best = pool.sort((a, b) => score.get(b)! - score.get(a)!)[0];
     if (!best || place(s, st, day, 'p', best.id, m)) return;
     const x = planOf(st, day)[planOf(st, day).length - 1], r = forecast(s, st, day).get(x)!, wish = [...st.contracts].sort((a, b) => b.pay - a.pay);
-    if (PROGRAMMES[x.id].len >= LONG) wish.some(c => reached(c, r) * 0.86 >= c.min && !place(s, st, day, 'w', c.id, midOf(x)));
+    const gap = breakOf(x); if (gap !== null) wish.some(c => reached(c, r) * 0.86 >= c.min && !place(s, st, day, 'w', c.id, gap));
     m = Math.max(...planOf(st, day).map(endOf));
     let f = 0.86, left = spots;
     for (const c of wish) if (left > 0 && m <= LAST_START && reached(c, r) * f >= c.min && !place(s, st, day, 'w', c.id, m)) { m += SPOT; f -= 0.16; left--; }
