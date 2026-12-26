@@ -30,6 +30,7 @@ const SORTS = {
   cheap: ['Niedrigster Erlös', (a: S.Owned, b: S.Owned) => S.resale(a) - S.resale(b)],
   title: ['Titel A bis Z', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[a.id].title.localeCompare(S.PROGRAMMES[b.id].title, 'de')],
 } satisfies Record<string, Sort>;
+const LOSS = 0xb03a48; // text about something you are about to lose
 const PX = 92, PY = 98, PH = 73, CELL = 61; // grid of the schedule
 const num = (c: string) => parseInt(c.slice(1), 16), cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '.' : s);
 const k = (n: number) => Math.round(n) + ' Tsd.';
@@ -173,6 +174,8 @@ export class Rooms {
   }
   /** Four faces with bars; v between 0 and 1 */
   private crowd(x: number, y: number, v: number[], w = 56, label?: string[], z = 2) { v.forEach((q, g) => { const X = x + g * (w + 44); this.add(this.who(g, X, y, z), new Graphics().rect(X + 32, y + 4, w, 9).fill(INK).rect(X + 32, y + 4, Math.max(2, Math.min(1, q) * w), 9).fill(GROUP_COLOR[g])); if (label) this.add(text(label[g], X + 32, y + 13, 18, PAPER)); }); }
+  /** Red on the last day of a contract as long as spots are still missing in the schedule */
+  private dueColor(c: S.Contract, normal: number) { const s = this.g.s; return c.due === s.day && c.left > S.plannedSpots(s, s.stations[0], c.id) ? LOSS : normal; }
   private offer(o: S.Offer): string { return `ab ${k(o.min)} ${o.group < 0 ? 'Zuschauer' : S.GROUPS[o.group].name}`; }
   r_ads() {
     const s = this.g.s, st = s.stations[0]; this.npc('dita', 452, 288);
@@ -183,7 +186,7 @@ export class Rooms {
         button('Unterschreiben', 8, 144, W - 16, () => this.act(S.sign(s, st, o.id), `Abgemacht! ${o.brand} freut sich. Im Programmbüro Spots einplanen.`, 'pen'), st.contracts.length < S.MAX_CONTRACTS, 36)); if (o.group >= 0) n.addChild(this.who(o.group, W - 38, 108)); this.add(n);
     });
     this.add(text(`Deine Verträge, ${st.contracts.length} von ${S.MAX_CONTRACTS}`, 24, 470, 30, INK));
-    st.contracts.forEach((c, i) => { const x = 24 + i * 270; this.add(new Graphics().rect(x + 4, 508, 258, 116).fill(0xcbbfc4).rect(x, 504, 258, 116).fill(YOU), text(c.brand, x + 10, 510, 24, INK, { max: 238 }), text(this.offer(c), x + 10, 534, 21, INK), text(`noch ${c.left} Spots bis Tag ${c.due}`, x + 10, 554, 21, INK), text(`${S.plannedSpots(s, st, c.id)} eingeplant`, x + 10, 574, 21, INK), text(`${S.euro(c.pay)}/Spot`, x + 10, 593, 24, INK)); if (c.group >= 0) this.add(this.who(c.group, x + 220, 584)); });
+    st.contracts.forEach((c, i) => { const x = 24 + i * 270; this.add(new Graphics().rect(x + 4, 508, 258, 116).fill(0xcbbfc4).rect(x, 504, 258, 116).fill(YOU), text(c.brand, x + 10, 510, 24, INK, { max: 238 }), text(this.offer(c), x + 10, 534, 21, INK), text(`noch ${c.left} ${c.left === 1 ? 'Spot' : 'Spots'} bis Tag ${c.due}`, x + 10, 554, 21, this.dueColor(c, INK)), text(`${S.plannedSpots(s, st, c.id)} eingeplant`, x + 10, 574, 21, INK), text(`${S.euro(c.pay)}/Spot`, x + 10, 593, 24, INK)); if (c.group >= 0) this.add(this.who(c.group, x + 220, 584)); });
     if (!st.contracts.length) this.add(text('Noch keine. Such dir oben etwas aus, das deine Quote schafft.', 24, 520, 26, 0x59324f));
   }
   // ---------- Filtering and sorting tapes ----------
@@ -291,7 +294,7 @@ export class Rooms {
     st.contracts.forEach((c, i) => {
       const n = new Container(), planned = S.plannedSpots(s, st, c.id), left = c.left - planned;
       n.addChild(new Graphics().rect(4, 5, W, H).fill(0x3d2015).rect(0, 0, W, H).fill(left ? PAPER : 0xb9a9a4).rect(0, 0, W, 6).fill(left ? [0xe8736a, 0xf7b84b, 0x7cc576, 0x79b8e0][i % 4] : 0x8d7c92).rect(W / 2 - 5, -5, 10, 10).fill(0xd6455d),
-        text(c.brand, 10, 13, 24, INK, { w: W - 16, lines: 2 }), text(this.offer(c), 10, 63, 19, C, { max: W - 14 }), text(`${S.euro(c.pay)}/Spot`, 10, 84, 21, C), text(`bis Tag ${c.due}`, 10, 106, 21, C), text(left ? `noch ${left} ${left === 1 ? 'Spot' : 'Spots'}` : 'verplant', 10, 132, 27, INK), text(`${planned} eingeplant`, 10, 160, 20, C));
+        text(c.brand, 10, 13, 24, INK, { w: W - 16, lines: 2 }), text(this.offer(c), 10, 63, 19, C, { max: W - 14 }), text(`${S.euro(c.pay)}/Spot`, 10, 84, 21, C), text(`bis Tag ${c.due}`, 10, 106, 21, this.dueColor(c, C)), text(left ? `noch ${left} ${left === 1 ? 'Spot' : 'Spots'}` : 'verplant', 10, 132, 27, INK), text(`${planned} eingeplant`, 10, 160, 20, C));
       if (c.group >= 0) n.addChild(this.who(c.group, W - 40, 104)); n.position.set(870 + (i % 2) * 195, 82 + Math.floor(i / 2) * 206); this.add(n); if (left) this.grab(n, 'w', c.id, W, H);
     });
     this.add(text(st.contracts.length ? `Zettel auf den Sendeplan ziehen. Ab ${S.LONG} Minuten Länge passt ein Spot mitten in die Sendung.` : 'Keine Verträge. Die gibt es bei Dita in der Werbeagentur.', 876, st.contracts.length ? 502 : 84, 24, 0xe3c5d6, { w: 370 }));
@@ -307,7 +310,7 @@ export class Rooms {
     const line = (v: string, size = 21, x = 10, label = '') => { const l = text(v, x, y, size, INK, { max: 340 }); l.label = label; node.addChild(l); w = Math.max(w, x + l.width + 12); return l; };
     line(name, 24); y += 23;
     line(p ? `Genre: ${S.GENRES[p.genre].name}${p.eps > 1 ? `, Serie mit ${p.eps} Folgen` : ''}` : kind === 'n' ? `${S.newsUsed(s, st)} von 15 Minuten gefüllt` : con ? this.offer(con) : 'Werbespot'); y += 21;
-    if (con) { line(`${S.euro(con.pay)} je Spot, bis Tag ${con.due}`); y += 21; }
+    if (con) { line(`${S.euro(con.pay)} je Spot, bis Tag ${con.due}`).style.fill = this.dueColor(con, INK); y += 21; if (!dragging) { line(`Strafe ${S.euro(con.penalty)} je offenem Spot`); y += 21; } }
     if (dragging) { w = Math.max(w, 160); line('00:00 bis 00:00', 23, 10, 'time'); y += 23; line(con ? `~000 Tsd. ${con.group < 0 ? 'Zuschauer' : S.GROUPS[con.group].name}, zu wenig` : '~000 Tsd. Zuschauer', 22, 10, 'rating'); y += 22; }
     bevel(back, 0, 0, w, y + 9, this.tint(kind, id), 0xffffff, 0x59324f, 3); node.alpha = 0.95; return node;
   }
@@ -321,7 +324,7 @@ export class Rooms {
     // Values as bars, in the same colours as on the tape
     let y = 114; const bar = (label: string, v: number, shown: string, col: number) => { add(label, 16, y, 21, SOFT); g.rect(124, y + 5, 196, 12).fill(INK).rect(126, y + 7, 192 * Math.max(0, Math.min(1, v)), 8).fill(col); add(shown, W - 16, y, 21, INK, { right: true }); y += 23; };
     bar('Qualität', p.quality / 100, String(p.quality), PAPER); if (own) bar('Aktualität', own.fresh, `${Math.round(own.fresh * 100)} %`, 0x7cc576);
-    if (note) { add(note, 16, y, 21, 0xb03a48); y += 23; }
+    if (note) { add(note, 16, y, 21, LOSS); y += 23; }
     // Who likes it?
     y += 6; g.rect(14, y - 2, W - 28, 1).fill(0xb8a898); y += 5; S.cityOf(this.g.s).likes[p.genre].forEach((v, i) => { const x = 16 + i * 94; node.addChild(this.who(i, x, y, 1.7)); g.rect(x + 29, y + 7, 54, 11).fill(INK).rect(x + 31, y + 9, 50 * Math.min(1, v / 1.7), 7).fill(GROUP_COLOR[i]); }); y += 31;
     if (own) { add(own.seen ? `Zuletzt: Tag ${own.seen.day}, ${S.clock(own.seen.at)}` : 'Bei dir noch nicht gelaufen', 16, y); if (own.seen) add(k(own.seen.viewers), W - 16, y, 21, INK, { right: true }); y += 22; }
