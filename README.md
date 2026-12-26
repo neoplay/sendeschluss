@@ -31,6 +31,12 @@ Drei Schwierigkeitsgrade, 10 Tage, 30 Tage oder endlos.
 
 Sendeschluss läuft direkt im Browser: **[neoplay.github.io/sendeschluss](https://neoplay.github.io/sendeschluss/)**
 
+Das Spiel lässt sich als App installieren und funktioniert danach auch offline:
+
+- **Computer:** Installieren-Symbol in der Adresszeile
+- **Android-Tablet:** Menü → „App installieren“
+- **iPad:** Teilen → „Zum Home-Bildschirm“
+
 Gemacht für den Computer. Auf Tablets im Querformat geht es auch mit dem Finger, Handys sind zu klein.
 
 | | Computer | Tablet |
@@ -69,9 +75,11 @@ Danach läuft das Spiel auf `http://localhost:8080`. `npm run build` legt es fer
 | `src/art.ts`, `src/detail.ts`, `src/shows.ts` | Pixelgrafik, im Code gemalt |
 | `src/sound.ts` | Musik und Geräusche |
 | `src/save.ts` | Spielstand laden, prüfen und sichern |
+| `src/pwa.ts`, `src/pwa/` | installierbare App: Manifest, Icons, Service Worker |
 | `src/touch.ts` | Erkennung von Finger und Maus |
 | `src/eggs.ts` | kleine Überraschungen, bitte nicht spicken |
 | `src/data/*.json` | Filme und Serien, Genres, Zielgruppen, Werbekunden, Meldungen |
+| `scripts/build.mjs` | baut alles nach `dist/`, setzt Version und Prüfsummen ein |
 | `docs/` | Icon und Headerbild für diese Seite |
 
 Aller Zufall kommt aus dem Startcode (`dice` in `src/sim.ts`), Neuladen ändert also nichts.
@@ -83,6 +91,7 @@ Die Lizenztexte von PixiJS, den Schriften und den übrigen Bibliotheken landen b
 
 - `npm test`: Regeln, Startcode, Texte und Balance in simulierten Partien
 - `npm run test:start`: startet mit guten, alten und kaputten Spielständen
+- `npm run test:pwa`: Installation, Offline-Betrieb und Updates
 - `npm run test:layout`: sucht Überlappungen auf allen Bildschirmen, braucht Playwright mit Chromium und vorher `npm run build`
 - `node test/touch.cjs`: spielt alle Fingergesten durch, braucht ebenfalls Playwright
 - `npx tsx test/lang.ts 0|1|2`: Schwierigkeit langer Partien

@@ -2,7 +2,7 @@
 
 ## Commits
 - Jedes fertige Feature und jede Korrektur wird sofort committet und nach `main` gepusht, außer es wird ausdrücklich etwas anderes verlangt (zum Beispiel „noch nicht committen“ oder „erst Vorschlag“).
-- Vorher müssen Build und passende Tests durchlaufen: `npm run build`, `npm test`, `npm run test:layout`, bei Änderungen an der Bedienung auch `node test/touch.cjs`.
+- Vorher müssen Build und passende Tests durchlaufen: `npm run build`, `npm test`, `npm run test:layout`, bei Änderungen an der Bedienung auch `node test/touch.cjs`, bei Änderungen an Build, Service Worker oder Laden auch `npm run test:pwa` und `npm run test:start`.
 
 ## Spielstand
 - Laufende Partien sollen Updates überstehen. Neue Felder in `State` deshalb möglichst so ergänzen, dass alte Stände weiter passen.
@@ -22,4 +22,6 @@
   1. `npm version <patch|minor|major> --no-git-tag-version`, committen und pushen
   2. `scripts/pages.sh` baut das Spiel und pusht es auf den Zweig `gh-pages`; Version und Quell-Commit stehen dort in der Commit-Nachricht
   3. prüfen, dass die neue Fassung unter der Adresse läuft
+- Die Version aus `package.json` steht klein unten auf dem Titelbild. Installierte Apps holen sich eine neue Fassung von selbst, der Service Worker bekommt seine Prüfsummen beim Bauen.
+- Unter `neoplay.github.io` laufen noch andere Spiele. Speicher und Einträge deshalb immer mit `sendeschluss` beginnen lassen und nie fremde löschen.
 - Auf `gh-pages` liegt nur das gebaute Spiel. Dort nie von Hand arbeiten.

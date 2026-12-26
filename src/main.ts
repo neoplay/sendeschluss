@@ -3,6 +3,7 @@ import { Application, Container, Graphics, Rectangle, Sprite, TextureSource } fr
 import vt from '@fontsource/vt323/files/vt323-latin-400-normal.woff2';
 import px from '@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2';
 import * as S from './sim';
+import * as pwa from './pwa';
 import * as disk from './save';
 import { input, tiny, watchInput } from './touch';
 import { TAGLINES, keepPaper, paperOf } from './texts';
@@ -15,6 +16,7 @@ import { createCursor } from './cursor';
 import { GROUP_COLOR, groupFaces } from './detail';
 
 const NAME = /^[\p{L}\p{N} .!&-]$/u; // erlaubte Zeichen im Sendernamen
+declare const VERSION: string; // aus package.json, siehe scripts/build.mjs
 const W = 1280, H = 720;
 /** Spielminuten je Sekunde. Figuren und Aufzug laufen im Haus immer in Echtzeit, egal wie schnell die Uhr geht. */
 const TEMPO = { haus: 2, raum: 1, nickerchen: 20, sendeschluss: 60 };
@@ -102,7 +104,7 @@ async function boot(d: { s?: S.State }) {
   const begin = (s: S.State) => { g.s = s; mode = 'spiel'; moved = s.minute > S.DAY_START || s.day > 1; world.load(s); buildHud(); g.changed(); drawTop(); };
   function pause() { if (mode === 'titel') return; mode = mode === 'pause' ? 'spiel' : 'pause'; drawTop(); }
   /** Spiel verlassen: Stand sichern und zum Titelbild */
-  function leave() { save(); saved = g.s.phase === 'over' ? null : g.s; until = 0; rooms.leave(); mode = 'titel'; page = 'start'; tagline = nextLine(); hint = ''; typing = ''; code = String(newCode()); note.visible = false; drawTop(); }
+  function leave() { save(); saved = g.s.phase === 'over' ? null : g.s; until = 0; rooms.leave(); mode = 'titel'; page = 'start'; tagline = nextLine(); hint = ''; typing = ''; code = String(newCode()); note.visible = false; drawTop(); pwa.update(); }
   /** Unterseite über Titelbild oder Pausenmenü */
   let sheet: '' | 'optionen' | 'hilfe' | 'zeitung' | 'klein' = tiny() ? 'klein' : '';
   function open(which: typeof sheet) { sheet = which; drawTop(); }
@@ -146,6 +148,7 @@ async function boot(d: { s?: S.State }) {
       top.addChild(shade(0.55), new Graphics().rect(0, 0, W, 40).rect(0, 680, W, 40).fill(INK)); const x = 640;
       for (const [o, c] of [[8, INK], [4, 0xd6455d], [0, YOU]]) top.addChild(text('SENDESCHLUSS', x + o, 130 + o, 128, c, { title: true, center: true }));
       top.addChild(text(tagline, x, 286, 38, PAPER, { center: true }));
+      top.addChild(text(`v${VERSION}`, x, 688, 20, 0x9a7fa3, { center: true }));
       let y = 370; const sv = saved; if (sv) { top.addChild(button(`Weiterspielen, Tag ${sv.day}`, 460, y, 360, () => begin(sv))); y += 58; }
       top.addChild(button('Neues Spiel', 460, y, 360, () => { page = 'wahl'; hint = ''; code = String(newCode()); typing = ''; drawTop(); }), button('Optionen', 460, y + 58, 308, () => open('optionen')), button('?', 776, y + 58, 44, () => open('hilfe')));
       if (lost) top.addChild(text('Dein letzter Spielstand passt nicht mehr zu dieser Fassung. Bitte beginne ein neues Spiel.', x, y + 122, 26, 0xffb3a8, { center: true }));
@@ -264,7 +267,7 @@ async function boot(d: { s?: S.State }) {
       setClock(); if (ch) { g.changed(); if (s.phase as string !== 'run') { sound.play('papier'); until = 0; rooms.cancel(); drawTop(); } }
     }
   });
-  buildHud(); world.sync(g.s); drawHud(); drawTop();
+  buildHud(); world.sync(g.s); drawHud(); drawTop(); pwa.install(() => mode === 'titel' && page === 'start' && !sheet);
   // Laufend und beim Schließen sichern: Neuladen soll weder Zeit zurückgeben noch jemanden versetzen
   setInterval(() => { if (mode === 'spiel' && moved && g.s.phase === 'run') save(); }, 1000); addEventListener('pagehide', save); document.addEventListener('visibilitychange', save);
   const h = (window as any).claude?.hot; h?.snapshot?.(() => { if (mode === 'titel') return {}; if (g.s.phase === 'run') g.s.house = world.store(); return { s: g.s }; });
