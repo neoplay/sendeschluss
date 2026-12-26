@@ -89,6 +89,7 @@ export function greeting(s: S.State, room: string): string {
   } else if (room === 'ads') {
     add(s.day === 1, 'Dita Knapp, Werbung. Quote gegen Geld. Keine Quote, kein Geld.'); add(y && y.failed >= 2, `Gestern ${y?.failed} geplatzte Spots. Soll ich das einrahmen?`, 'Die Kunden haben angerufen. Leise war es nicht.');
     add(y && y.paid >= 5, `${y?.paid} bezahlte Spots gestern. Du darfst dich setzen.`, 'Die Kunden schwärmen. Ich bin fast gerührt.'); add(me.contracts.some(c => c.due === s.day), 'Heute läuft ein Vertrag aus. Nur so als Hinweis.');
+    add(s.offers.some(o => o.night) && !me.contracts.some(c => c.night), 'Blaue Zettel: Nachtkunden. Kleine Quote, etwas weniger Geld, ab 22 Uhr.', 'Nachtkunden. Wollen erst ab 22 Uhr. Ich nicht.');
     add(me.contracts.length >= S.MAX_CONTRACTS, 'Vier Verträge? Mehr passt nicht in meine Mappe.'); add(!me.contracts.length && s.day > 1, 'Kein einziger Vertrag? Mutig. Oder pleite.'); add(s.day > 1, 'Kurz und knapp: Was willst du unterschreiben?', 'Kaffee ist alle, Verträge sind da.', 'Lies das Kleingedruckte. Ich habe es selbst verkleinert.');
   } else if (room === 'newsroom') {
     add(s.day === 1, 'Ida Eilig, Redaktion! 15 Minuten, gute Mischung, das Stärkste zuerst. Los, los!'); add((me.habit?.streak ?? 0) >= 3, `${me.habit?.streak} Tage zur gleichen Zeit! Die Leute stellen ihre Uhr nach uns.`);

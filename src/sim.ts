@@ -4,13 +4,14 @@ import genresJson from './data/genres.json';
 import groupsJson from './data/groups.json';
 import programmesJson from './data/programmes.json';
 import advertisersJson from './data/advertisers.json';
+import nightJson from './data/nightAdvertisers.json';
 import topicsJson from './data/topics.json';
 import reportsJson from './data/reports.json';
 
 export type GenreId = keyof typeof genresJson;
 export interface Genre { name: string; color: string; groups: number[]; hours: number[] }
 export interface Programme { id: number; title: string; genre: GenreId; len: number; eps: number; quality: number; price: number }
-export interface Offer { id: number; brand: string; group: number; min: number; spots: number; days: number; pay: number; penalty: number }
+export interface Offer { id: number; brand: string; group: number; min: number; spots: number; days: number; pay: number; penalty: number; night?: boolean }
 export interface Contract extends Offer { left: number; due: number }
 export type TopicId = keyof typeof topicsJson;
 /** Report on the ticker: text is the number in reports.json, at the time it came in, power its pull */
@@ -75,8 +76,8 @@ export const MAX_CONTRACTS = 4, BANKRUPT = -150_000;
 /** Difficulty: starting money, broadcast costs and how carefully the rivals plan (noise 0 = always the best choice). learn: how strongly your past schedule enters their planning, react: evenings until they react, buys: titles per purchase, sponsor: the rivals' daily sponsorship money, grow: its growth per day from day 11 */
 export const LEVELS = [
   { name: 'Leicht', cash: 340_000, rival: 200_000, cost: 30_000, noise: 0.9, spots: 1, learn: 0.2, react: 4, buys: 1, deals: 1, sponsor: 25_000, grow: 0, text: 'Mehr Startgeld, schusselige Konkurrenz' },
-  { name: 'Normal', cash: 260_000, rival: 260_000, cost: 40_000, noise: 0.12, spots: 2, learn: 0.6, react: 3, buys: 2, deals: 2, sponsor: 45_000, grow: 0.055, text: 'Gleiche Chancen für alle' },
-  { name: 'Schwer', cash: 200_000, rival: 360_000, cost: 50_000, noise: 0.03, spots: 2, learn: 1, react: 2, buys: 2, deals: 2, sponsor: 55_000, grow: 0.04, text: 'Knappe Kasse, reiche und schlaue Gegner' },
+  { name: 'Normal', cash: 260_000, rival: 260_000, cost: 40_000, noise: 0.12, spots: 2, learn: 0.6, react: 3, buys: 2, deals: 2, sponsor: 45_000, grow: 0.04, text: 'Gleiche Chancen für alle' },
+  { name: 'Schwer', cash: 200_000, rival: 360_000, cost: 50_000, noise: 0.03, spots: 2, learn: 1, react: 2, buys: 2, deals: 2, sponsor: 55_000, grow: 0.03, text: 'Knappe Kasse, reiche und schlaue Gegner' },
 ];
 /** Starting stock: sum of the original prices in thousands, minutes of airtime in total and average quality */
 export interface Start { price: number; minutes: number; quality: number }
@@ -384,6 +385,8 @@ export function remove(s: State, st: Station, day: number, x: Item): boolean {
 /** The same spot twice without anything in between: cannot be scheduled and is not paid if it happens by taking out what was in between. A pause does not count, the next day does. */
 export function doubled(plan: Item[], x: Item): boolean { const before = plan[plan.indexOf(x) - 1]; return x.k === 'w' && before?.k === 'w' && before.id === x.id; }
 export const TWICE = 'Denselben Spot zweimal nacheinander will keiner sehen. Dazwischen muss etwas anderes laufen.';
+/** Night customers only want spots from this minute on */
+export const NIGHT = 22 * 60, TOO_EARLY = 'Dieser Nachtkunde will erst ab 22 Uhr laufen.';
 export function plannedSpots(s: State, st: Station, contract: number): number {
   return Object.entries(st.plan).reduce((n, [d, plan]) => n + (+d < s.day ? 0 : spotsOf(plan).filter(x => x.id === contract && x.paid === undefined).length), 0);
 }
@@ -401,6 +404,7 @@ export function place(s: State, st: Station, day: number, k: Kind, id: number, w
     if (day > c.due) return `Der Vertrag mit ${c.brand} endet schon an Tag ${c.due}.`;
     return plannedSpots(s, st, spot) >= c.left ? `Für ${c.brand} sind schon alle offenen Spots eingeplant.` : null;
   };
+  const early = (spot: number, start: number) => start < NIGHT && st.contracts.some(c => c.id === spot && c.night); // spots of night customers
   if (k === 'w') { const err = noSpot(id); if (err) return err; }
   const first = earliest(s, day); let at = Math.round(want / STEP) * STEP;
   if (at < first) at = first;
@@ -409,7 +413,9 @@ export function place(s: State, st: Station, day: number, k: Kind, id: number, w
   if (host) { host.mid = { k, id, at }; at = host.at; }
   else if (hit && hit.at < at) at = locked(s, day, hit) || at - hit.at >= dur(hit) / 2 ? endOf(hit) : hit.at;
   if (at > LAST_START) return 'Der letzte Programmpunkt muss spätestens um 23:55 beginnen.';
+  if (k === 'w' && early(id, host ? midOf(host) : at)) return TOO_EARLY;
   const item: Item = host ?? { k, id, at, ...(opt.mid && !noSpot(opt.mid.id) ? { mid: opt.mid } : {}) };
+  if (!host && item.mid && early(item.mid.id, midOf(item))) return TOO_EARLY;
   if (item.mid && breakOf(item) === null) return 'Das passt nicht: Die Werbepause würde erst nach 23:55 beginnen.';
   let free = endOf(item);
   for (const x of plan) if (x !== host && x.at >= at && !locked(s, day, x)) {
@@ -429,7 +435,7 @@ export function preview(s: State, st: Station, day: number, k: Kind, id: number,
   const r = forecast(s, st, day).get(out.item!); st.plan[day] = old; return r ? { at: out.item!.at, r } : null;
 }
 /** Why something cannot be scheduled there, null if it can; the schedule stays as it is */
-export function refusal(s: State, st: Station, day: number, k: Kind, id: number, want: number): string | null { const old = planOf(st, day), err = place(s, st, day, k, id, want); st.plan[day] = old; return err; }
+export function refusal(s: State, st: Station, day: number, k: Kind, id: number, want: number, mid?: Item): string | null { const old = planOf(st, day), err = place(s, st, day, k, id, want, { mid }); st.plan[day] = old; return err; }
 /** Moves an item by minutes; what follows is pushed back if necessary. */
 export function shift(s: State, st: Station, day: number, x: Item, by: number): string | null {
   if (locked(s, day, x)) return 'Das läuft schon oder ist vorbei.';
@@ -463,10 +469,12 @@ export function sell(s: State, st: Station, prog: number): string | null {
   st.library = st.library.filter(q => q !== o); const v = resale(o); st.cash += v; st.dayLog.bought -= v;
   return null;
 }
+/** Night customers have a place of their own next to the normal contracts */
+export const hasRoom = (st: Station, o: Offer) => st.contracts.filter(c => !c.night === !o.night).length < (o.night ? 1 : MAX_CONTRACTS);
 export function sign(s: State, st: Station, offer: number): string | null {
   const o = s.offers.find(q => q.id === offer);
   if (!o) return 'Der Werbekunde hat schon woanders unterschrieben.';
-  if (st.contracts.length >= MAX_CONTRACTS) return `Mehr als ${MAX_CONTRACTS} Verträge gleichzeitig schafft deine Werbeabteilung nicht.`;
+  if (!hasRoom(st, o)) return o.night ? 'Mehr als ein Nachtvertrag gleichzeitig geht nicht.' : `Mehr als ${MAX_CONTRACTS} Verträge gleichzeitig schafft deine Werbeabteilung nicht.`;
   s.offers = s.offers.filter(q => q !== o); s.signed.push(o.id); st.contracts.push({ ...o, pay: payFor(st, o), left: o.spots, due: s.day + o.days - 1 });
   return null;
 }
@@ -474,7 +482,7 @@ export function sign(s: State, st: Station, offer: number): string | null {
 export function unsign(s: State, st: Station, contract: number): string | null {
   const c = st.contracts.find(q => q.id === contract); if (!c) return 'Diesen Vertrag gibt es nicht mehr.';
   if (c.left < c.spots || plannedSpots(s, st, c.id)) return 'Für diesen Vertrag sind schon Spots eingeplant.';
-  st.contracts = st.contracts.filter(q => q !== c); s.signed = s.signed.filter(id => id !== c.id); s.offers = [...s.offers, makeOffer(s, c.id - OFFER_ID)].sort((a, b) => a.id - b.id); return null;
+  st.contracts = st.contracts.filter(q => q !== c); s.signed = s.signed.filter(id => id !== c.id); s.offers = [...s.offers, c.night ? makeNight(s, c.id - NIGHT_ID) : makeOffer(s, c.id - OFFER_ID)].sort((a, b) => a.id - b.id); return null;
 }
 
 /** With more stations the audience is split, so advertisers ask for fewer viewers. */
@@ -493,9 +501,18 @@ function makeOffer(s: State, n: number): Offer {
   const min = Math.round(top * level * more / 5) * 5, spots = 2 + Math.floor(r() * 3), pay = Math.round((7 + 38 * level ** 1.3) * (group < 0 ? 1 : 1.12) * (0.88 + r() * 0.24) * more) * 1000;
   return { id: OFFER_ID + n, brand, group, min, spots, days: Math.ceil(spots / 2) + 1 + Math.floor(r() * 2), pay, penalty: Math.round(pay * 0.4 / 1000) * 1000 };
 }
+/** Night customer number n: fewer viewers, a bit less money, own brands. Two in the morning, a third one comes in the afternoon after the rivals have been there. */
+function makeNight(s: State, n: number): Offer {
+  const list = nightJson as [string, number][], r = dice(s, 'nachtkunde', n), [brand, group] = list[shuffled(list.length, dice(s, 'nachtkunden', Math.floor(n / list.length)))[n % list.length]];
+  const level = 0.35 + r() * 0.6, top = (group < 0 ? 330 : [62, 110, 130, 115][group]) * crowding(s) * NIGHT_SHARE, spots = 2 + Math.floor(r() * 2), pay = Math.round((7 + 38 * level ** 1.3) * 0.75 * (0.88 + r() * 0.24)) * 1000;
+  return { id: NIGHT_ID + n, brand, group, min: Math.round(top * level / 5) * 5, spots, days: spots + Math.floor(r() * 2), pay, penalty: Math.round(pay * 0.4 / 1000) * 1000, night: true };
+}
+/** Share of the evening audience a night customer asks for, when the third one of the day arrives, and how many offers fit on the board */
+const NIGHT_SHARE = 0.5, NIGHT_ID = 50_000, LATE_OFFER = 14 * 60 + 30, BOARD = 8;
 const OFFER_ID = 10_000, DAILY_NEW = 5;
 function fillOffers(s: State) {
-  s.offers = []; for (let n = (s.day - 1) * DAILY_NEW; s.offers.length < 7; n++) if (!s.signed.includes(OFFER_ID + n)) s.offers.push(makeOffer(s, n));
+  s.offers = []; for (let n = (s.day - 1) * DAILY_NEW; s.offers.length < 6; n++) if (!s.signed.includes(OFFER_ID + n)) s.offers.push(makeOffer(s, n));
+  s.offers.push(makeNight(s, s.day * 3 - 3), makeNight(s, s.day * 3 - 2));
 }
 
 // ---------- Rivals ----------
@@ -546,11 +563,11 @@ function expects(s: State, me: number): number[] {
 /** Choosing contracts: the best paid first, as long as they fit the station's own rating. Rivals always leave three offers on the board. */
 export function aiSign(s: State, me: number) {
   const st = s.stations[me], crowd = crowding(s), caps = me ? expects(s, me) : [31, 62, 80, 75, 200].map(v => v * crowd);
-  const ok = s.offers.filter(o => o.min <= caps[o.group < 0 ? 4 : o.group]).sort((a, b) => b.pay - a.pay);
+  const ok = s.offers.filter(o => o.min <= caps[o.group < 0 ? 4 : o.group] * (o.night ? NIGHT_SHARE : 1)).sort((a, b) => b.pay - a.pay);
   for (const o of ok) {
     if (me && s.offers.length <= 3) return;
     if (st.contracts.reduce((n, c) => n + c.left, 0) + o.spots > 12) continue;
-    if (st.contracts.length < (me ? LEVELS[s.level].deals : 3)) sign(s, st, o.id);
+    if (o.night || st.contracts.filter(c => !c.night).length < (me ? LEVELS[s.level].deals : 3)) sign(s, st, o.id);
   }
 }
 /** Fills the evening without gaps: the two strongest titles from about 20:00, up to two spots after every show. */
@@ -677,6 +694,7 @@ export function tick(s: State, walked = false): boolean {
   const m = ++s.minute; let ch = false;
   s.errands.forEach((n, r) => { if (!walked && n < ERRANDS.length && m >= ERRANDS[n].at + delay(s, r)) { runErrand(s, r); ch = true; } });
   for (const r of s.wire) if (r.at === m) { say(s, `Neue Meldung: ${REPORTS[r.text][0]}.`); ch = true; }
+  if (m === LATE_OFFER && s.offers.length < BOARD) { const o = makeNight(s, s.day * 3 - 1); s.offers.push(o); say(s, `Neuer Nachtkunde bei Dita: ${o.brand}.`); ch = true; }
   if (m === 17 * 60 + 50) s.errands.forEach((_, r) => { aiPlan(s, r + 1, s.day); aiBuild(s, r + 1); });
   if (m < OPEN || m % STEP) return ch;
   onAir(s, m); checkGoal(s, false);
