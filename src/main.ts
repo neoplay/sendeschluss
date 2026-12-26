@@ -22,7 +22,7 @@ const W = 1280, H = 720;
 /** Game minutes per second. Characters and the lift always move in real time in the house, however fast the clock runs. */
 const TEMPO = { house: 1.5, room: 0.75, nap: 60 };
 /** Selectable game speeds. Like the sound levels the choice belongs to the browser, not to the saved game. */
-const SPEEDS = [{ name: 'Normal', house: 1.5, room: 0.75 }, { name: 'Schnell', house: 2, room: 1 }], SPEED_KEY = 'sendeschluss-speed';
+const SPEEDS = [{ name: 'Normal', house: 1.5, room: 0.75 }, { name: 'Schnell', house: 2, room: 1 }, { name: 'Gemütlich', house: 1, room: 0.5 }], SPEED_KEY = 'sendeschluss-speed';
 const newCode = () => 1 + Math.floor(Math.random() * 999_999); // only the start code itself is truly random
 const fresh = (level = 1, rivals = [0], code = newCode(), days = 10, name = 'Kanal Kurbel') => S.newGame(code, level, rivals, days, name);
 
@@ -128,7 +128,7 @@ async function boot(d: { s?: S.State }) {
     top.addChild(shade(0.86), text('OPTIONEN', 640, 96, 72, YOU, { title: true, center: true }), button('Zurück (Esc)', 500, 580, 280, () => open('')));
     const row = (i: number, label: string) => top.addChild(bevel(new Graphics(), 340, 190 + i * 92, 600, 82, 0x3a2544, 0x6d4a78, 0x24122f), text(label, 370, 212 + i * 92, 32, PAPER));
     row(0, 'Vollbild'); top.addChild(button(on ? 'An (F)' : 'Aus (F)', 760, 209, 150, full));
-    row(1, 'Spieltempo'); SPEEDS.forEach((q, i) => top.addChild(tab(button(q.name, 624 + i * 148, 301, 138, () => { setSpeed(i); drawTop(); }), i === speed)));
+    row(1, 'Spieltempo'); ([[2, 528, 130], [0, 666, 118], [1, 792, 118]] as const).forEach(([i, x, w]) => top.addChild(tab(button(SPEEDS[i].name, x, 301, w, () => { setSpeed(i); drawTop(); }), i === speed))); // slow to fast, the stored numbers stay as they are
     (['music', 'sounds'] as const).forEach((k, i) => {
       const y = 374 + i * 92, v = sound.level[k], set = (by: number) => { sound.change(k, by); drawTop(); }, bars = new Graphics(); row(i + 2, k === 'music' ? 'Musik' : 'Töne');
       for (let n = 0; n < 5; n++) bars.rect(664 + n * 34, y + 62 - (14 + n * 7), 26, 14 + n * 7).fill(n < v ? YOU : 0x54305a);

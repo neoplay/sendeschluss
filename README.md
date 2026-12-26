@@ -28,7 +28,7 @@ Herzlichen Glückwunsch, du leitest jetzt einen Fernsehsender! Vier Stockwerke, 
 - 🛋️ **Die Familie vor dem Fernseher:** Ein Klick auf einen Sender, und du sitzt mit im Wohnzimmer. Wer jubelt, wer gähnt, und wer ist schon wieder in der Küche?
 - 🎲 **Startcodes:** Gleicher Code, gleiche Stadt, gleiche Kassetten. Neuladen hilft also nicht, wir haben es versucht.
 
-Drei Schwierigkeitsgrade, zwei Geschwindigkeiten, 10 Tage, 30 Tage oder endlos. Bitte bleiben Sie dran.
+Drei Schwierigkeitsgrade, drei Geschwindigkeiten, 10 Tage, 30 Tage oder endlos. Bitte bleiben Sie dran.
 
 ## Spielen
 
