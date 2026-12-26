@@ -36,7 +36,8 @@ Sendeschluss ist eine TV-Sender-Simulation in Pixelgrafik für den Browser. Aufb
 ## Balance
 - Nach jeder Änderung an Regeln, Titeln, Werbung oder Gegnern messen: `npx tsx test/measure.ts` vergleicht mit dem letzten Commit bei gleichen Startcodes. Alle Gegnerkombinationen, Normal und Schwer, 10 und 30 Tage, dazu ein Spieler, der spät zur Werbung geht (`--ads 870`).
 - Mindestens 300 Partien je Zeile und mit anderen Startcodes bestätigen (`--from 3000`). Unterschiede von wenigen Punkten sind meist Zufall.
-- Richtwerte auf 10 Tagen für Tele Tusch, TV Zickzack und beide: Normal rund 72, 86 und 70 % Siege, Schwer rund 30, 52 und 16 %, Leicht fast immer.
+- Richtwerte auf 10 Tagen für Tele Tusch, TV Zickzack und beide: Normal rund 73, 88 und 77 % Siege, Schwer rund 33, 55 und 19 %, Leicht fast immer.
+- Die vier Ausbauten sollen etwa gleich viel bringen, `npx tsx test/upgrades.ts` vergleicht sie. Die Werte stehen in `PER_LEVEL`.
 - Die Schwierigkeit nie ungefragt erhöhen. Nachgestellt wird zuerst über den Zuschuss der Gegner (`sponsor` in `LEVELS`).
 
 ## Praktisches

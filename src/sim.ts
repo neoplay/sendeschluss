@@ -202,17 +202,20 @@ function checkAwards(s: State) {
 
 // ---------- Station upgrades ----------
 export interface Upgrade { name: string; what: string; costs: number[]; effect: (level: number) => string }
+/** Effect of one level: reach, fee per spot and broadcast costs as a share, storage as extra freshness per day. All four should be worth about the same, see test/upgrades.ts. */
+const PER_LEVEL: Record<UpgradeId, number> = { mast: 0.10, ads: 0.10, power: 0.20, storage: 0.04 };
+const percent = (id: UpgradeId, level: number, base = 0) => Math.round((base + PER_LEVEL[id] * level) * 100);
 export const UPGRADES: Record<UpgradeId, Upgrade> = {
-  mast: { name: 'Sendemast', what: 'Mehr Haushalte empfangen dich', costs: [35_000, 55_000, 80_000], effect: l => `+${l * 8} % Zuschauer` },
-  ads: { name: 'Werbeabteilung', what: 'Neue Verträge bringen mehr Geld', costs: [40_000, 65_000, 95_000], effect: l => `+${l * 6} % je Spot` },
-  power: { name: 'Stromsparen', what: 'Der Sendebetrieb wird günstiger', costs: [30_000, 45_000, 65_000], effect: l => `-${l * 15} % Sendekosten` },
-  storage: { name: 'Klimaraum', what: 'Kassetten erholen sich schneller', costs: [25_000, 40_000, 55_000], effect: l => `+${8 + l * 6} % Aktualität am Tag` },
+  mast: { name: 'Sendemast', what: 'Mehr Haushalte empfangen dich', costs: [35_000, 55_000, 80_000], effect: l => `+${percent('mast', l)} % Zuschauer` },
+  ads: { name: 'Werbeabteilung', what: 'Neue Verträge bringen mehr Geld', costs: [40_000, 65_000, 95_000], effect: l => `+${percent('ads', l)} % je Spot` },
+  power: { name: 'Stromsparen', what: 'Der Sendebetrieb wird günstiger', costs: [30_000, 45_000, 65_000], effect: l => `-${percent('power', l)} % Sendekosten` },
+  storage: { name: 'Klimaraum', what: 'Kassetten erholen sich schneller', costs: [35_000, 55_000, 80_000], effect: l => `+${percent('storage', l, RECOVERY)} % Aktualität am Tag` },
 };
 export const UPGRADE_IDS = Object.keys(UPGRADES) as UpgradeId[];
-const reachOf = (st: Station) => 1 + st.up.mast * 0.08, recovery = (st: Station) => RECOVERY + st.up.storage * 0.06;
+const reachOf = (st: Station) => 1 + st.up.mast * PER_LEVEL.mast, recovery = (st: Station) => RECOVERY + st.up.storage * PER_LEVEL.storage;
 /** Fee per spot if this station signs now */
-export const payFor = (st: Station, o: Offer) => Math.round(o.pay * (1 + st.up.ads * 0.06) / 500) * 500;
-export const dailyCost = (s: State, st: Station) => Math.round(LEVELS[s.level].cost * (1 - st.up.power * 0.15));
+export const payFor = (st: Station, o: Offer) => Math.round(o.pay * (1 + st.up.ads * PER_LEVEL.ads) / 500) * 500;
+export const dailyCost = (s: State, st: Station) => Math.round(LEVELS[s.level].cost * (1 - st.up.power * PER_LEVEL.power));
 export function order(st: Station, id: UpgradeId): string | null {
   const cost = UPGRADES[id].costs[st.up[id]];
   if (cost === undefined) return 'Da geht nichts mehr, das ist die höchste Stufe.';
