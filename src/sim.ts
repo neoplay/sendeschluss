@@ -275,9 +275,17 @@ export function buyReport(s: State, st: Station, id: number): string | null {
   if (st.cash < r.price) return `Dafür fehlen dir ${euro(r.price - st.cash)}.`;
   st.cash -= r.price; st.dayLog.bought += r.price; st.clips.push(id); return null;
 }
+/** While the news is on air, the show cannot be changed */
+export const newsLocked = (s: State, st: Station): string | null => (st.now && itemAt(planOf(st, s.day), s.minute)?.k === 'n' ? 'Wir sind auf Sendung! Danach gern.' : null);
+/** The reports of the show with id moved to the given position; position 0 is the lead story */
+export const reordered = (desk: number[], id: number, to: number): number[] => { const rest = desk.filter(q => q !== id); rest.splice(to, 0, id); return rest; };
+/** Move a report within the show */
+export function moveReport(s: State, st: Station, id: number, to: number): string | null {
+  const e = newsLocked(s, st); if (e) return e; if (st.desk.includes(id)) st.desk = reordered(st.desk, id, to); return null;
+}
 /** Add a report to the show or take it out again */
 export function toggleReport(s: State, st: Station, id: number): string | null {
-  const x = itemAt(planOf(st, s.day), s.minute); if (st.now && x?.k === 'n') return 'Wir sind auf Sendung! Danach gern.';
+  const e = newsLocked(s, st); if (e) return e;
   if (st.desk.includes(id)) { st.desk = st.desk.filter(q => q !== id); return null; }
   const r = s.wire.find(q => q.id === id); if (!r || !st.clips.includes(id)) return 'Die Meldung musst du erst kaufen.';
   const free = NEWS_LEN - newsUsed(s, st); if (r.len > free) return free ? `Zu lang: Es ${free === 1 ? 'ist nur noch 1 Minute' : `sind nur noch ${free} Minuten`} frei.` : 'Die 15 Minuten sind schon voll.';
