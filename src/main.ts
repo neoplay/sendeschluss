@@ -86,7 +86,7 @@ async function boot(d: { s?: S.State }) {
       panels.addChild(pic, text(small ? st.name.trim().split(' ').pop()!.toUpperCase().slice(0, 8) : st.name.toUpperCase(), x + 110, 10, 19, col), o.rest, o.title, o.num);
       // The whole panel is the button, a little sofa shows that somebody is at home
       const sofa = new Sprite(tex(20, 11, c => { R(c, '#1c0d26', 1, 0, 18, 9); R(c, '#1c0d26', 0, 3, 20, 7); R(c, '#d0708a', 2, 1, 16, 5); R(c, '#b04a64', 1, 4, 3, 5); R(c, '#b04a64', 16, 4, 3, 5); R(c, '#dc829a', 4, 6, 12, 3); R(c, '#1c0d26', 2, 10, 2, 1); R(c, '#1c0d26', 16, 10, 2, 1); R(c, '#1c0d26', 10, 1, 1, 7); }));
-      sofa.scale.set(2); sofa.position.set(x + gap - 64, 48); o.set.addChild(new Graphics().rect(x - 6, 8, gap - 10, 68).fill({ color: 0xffffff, alpha: 0.001 }), sofa); o.set.visible = false; hot(o.set, () => watch(i)); panels.addChild(o.set);
+      sofa.scale.set(2); sofa.position.set(x + gap - 64, 52); o.set.addChild(new Graphics().rect(x - 6, 8, gap - 10, 68).fill({ color: 0xffffff, alpha: 0.001 }), sofa); o.set.visible = false; hot(o.set, () => watch(i)); panels.addChild(o.set);
       return o;
     });
   }
@@ -315,11 +315,11 @@ async function boot(d: { s?: S.State }) {
     world.silent = !!until; sound.mood(mode === 'title' ? 'title' : s.phase !== 'run' ? 'paper' : s.minute >= S.OPEN ? 'evening' : 'day', mode === 'pause' || !!until || !!sheet && sheet !== 'paper' && sheet !== 'records' && mode !== 'title');
     if (mode !== 'pause' && world.update(dt, run ? dt * rate / TEMPO.house : 0, s, run ? ax : 0, run ? ay : 0, run && !rooms.open && !family.open && !until)) g.changed();
     if (run && !moved && (world.p.moving || world.p.mode !== 'walk' || rooms.open)) { moved = true; drawTop(); drawGoal(); }
-    rooms.update(dt); if (family.open && (mode === 'title' || s.phase !== 'run')) family.hide(); if (mode !== 'pause') family.update(dt); pad.visible = input.touch && inHouse();
+    rooms.update(dt); if (family.open && (mode === 'title' || until || s.phase !== 'run')) family.hide(); if (mode !== 'pause') family.update(dt); pad.visible = input.touch && inHouse();
     if (run && moved) {
       acc += dt * rate; let ch = false;
       while (acc >= 1 && s.phase === 'run') { acc--; ch = S.tick(s, true) || ch; if (s.minute === S.OPEN) sound.play('gong'); if (until && s.minute >= until) { until = 0; acc = 0; ch = true; drawTop(); if (rooms.open) rooms.render(); break; } }
-      setClock(); if (ch) { g.changed(); if (s.phase as string !== 'run') { sound.play('paper'); until = 0; rooms.cancel(); drawTop(); } }
+      setClock(); if (ch) { g.changed(); if (s.phase as string !== 'run') { sound.play('paper'); until = 0; rooms.cancel(); family.hide(); drawTop(); } }
     }
   });
   buildHud(); world.sync(g.s); drawHud(); drawTop(); pwa.install(() => mode === 'title' && page === 'start' && !sheet);

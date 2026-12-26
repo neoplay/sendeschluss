@@ -29,10 +29,10 @@ const BODY: Body[] = [
   { skin: '#f0bd92', shade: '#cf9069', coat: '#79b8e0', coat2: '#4d86b0', legs: '#3f4a7d', shoe: '#5f3320', head: 19, top: 34, half: 15, feet: 102 },
   { skin: '#f3c9a6', shade: '#d39a76', coat: '#b98ad0', coat2: '#8a5fa3', legs: '#6b4a5e', shoe: '#e0518a', head: 24, top: 39, half: 14, feet: 100 },
 ];
-const PW = 130, PH = 112, M = 80, BOTTOM = 75; // canvas of a person, their middle and the line they sit on
+const PW = 130, ROOF = 30, PH = 112 + ROOF, M = 80, BOTTOM = 75; // canvas of a person with room for jumping on top, their middle and the line they sit on
 /** Someone seen from the front, looking left at the TV. frame 1 is the second pose of the mood, up lifts a cheering child off the rug. */
 function person(c: C, g: number, mood: 'great' | 'content' | 'bored', frame: number, pose: Pose) {
-  const b = BODY[g], jump = pose === 'rug' && mood === 'great', tilt = mood === 'bored' ? [3, 1, 2, 4][g] : pose === 'lounge' ? 3 : 0, m = M, dy = jump ? -22 : 0; c.save(); c.translate(0, dy);
+  const b = BODY[g], jump = pose === 'rug' && mood === 'great', tilt = mood === 'bored' ? [3, 1, 2, 4][g] : pose === 'lounge' ? 3 : 0, m = M, dy = jump ? -22 : 0; c.save(); c.translate(0, ROOF + dy);
   const doze = g === 3 && mood === 'bored', hy = b.head + (mood === 'bored' ? 2 : 0) + (doze && frame ? 2 : 0), hx = m + tilt, foot = (x: number, y: number) => { R(c, K, x - 1, y - 1, 15, 7); R(c, b.shoe, x, y, 13, 4); };
   const arm = (x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, col: string) => { line(c, K, x0 - 1, y0 - 1, x1 - 1, y1 - 1, 7); line(c, K, x1 - 1, y1 - 1, x2 - 1, y2 - 1, 7); line(c, col, x0, y0, x1, y1, 5); line(c, col, x1, y1, x2, y2, 5); disc(c, K, x2 + 2, y2 + 2, 5); disc(c, b.skin, x2 + 2, y2 + 2, 4); };
   const thigh = (x: number, y: number, rx: number, ry: number) => { disc(c, K, x, y, rx + 1, ry + 1); disc(c, b.legs, x, y, rx, ry); disc(c, 'rgba(255,255,255,0.14)', x - 2, y - 2, rx - 4, Math.max(1, ry - 4)); }, shin = (x: number, y0: number, y1: number) => { R(c, K, x - 1, y0, 12, y1 - y0); R(c, b.legs, x, y0, 10, y1 - y0); R(c, 'rgba(0,0,0,0.26)', x, y0, 10, y1 - y0); };
@@ -82,7 +82,7 @@ function person(c: C, g: number, mood: 'great' | 'content' | 'bored', frame: num
 }
 /** What stays behind on an empty place: a dent in the cushion and something of theirs */
 function left(c: C, g: number, bed: boolean, rug: boolean) {
-  const m = M; c.save(); c.translate(0, 9); if (rug) { disc(c, K, m, 64, 21, 6); disc(c, '#2fb3ad', m, 63, 20, 5); disc(c, '#4fd8d2', m - 2, 62, 14, 3); } else { disc(c, 'rgba(60,15,40,0.35)', m, 64, 19, 4); disc(c, 'rgba(60,15,40,0.35)', m, 65, 12, 2); }
+  const m = M; c.save(); c.translate(0, ROOF + 9); if (rug) { disc(c, K, m, 64, 21, 6); disc(c, '#2fb3ad', m, 63, 20, 5); disc(c, '#4fd8d2', m - 2, 62, 14, 3); } else { disc(c, 'rgba(60,15,40,0.35)', m, 64, 19, 4); disc(c, 'rgba(60,15,40,0.35)', m, 65, 12, 2); }
   if (bed) { box(c, m - 18, 52, 36, 12, '#79b8e0', '#a9d8f0', '#4d86b0'); R(c, W, m - 18, 56, 36, 2); R(c, W, m - 10, 52, 2, 12); R(c, W, m + 8, 52, 2, 12); }
   else if (g === 0) { for (const x of [m - 6, m + 6]) disc(c, '#a9713f', x, 42, 3); disc(c, '#c98a52', m, 47, 8, 7); disc(c, '#c98a52', m, 58, 9, 7); disc(c, '#e3b98a', m, 59, 5, 4); R(c, K, m - 4, 46, 2, 2); R(c, K, m + 2, 46, 2, 2); R(c, K, m - 1, 49, 2, 1); }
   else if (g === 1) { R(c, '#e0518a', m - 10, 50, 20, 3); R(c, '#e0518a', m - 11, 52, 3, 8); R(c, '#e0518a', m + 8, 52, 3, 8); R(c, '#ff86c0', m - 13, 57, 7, 7); R(c, '#ff86c0', m + 6, 57, 7, 7); }
@@ -172,7 +172,7 @@ export class Family {
       if (mood === 'asleep' || mood === 'away') { const b = mood === 'asleep'; key = `${b ? 'bed' : 'gap'}${g}${rug}`; paint = c => left(c, g, b, rug); }
       else { const frame = mood === 'great' ? Math.floor(beat * 3) % 2 : mood === 'content' ? (g === 3 ? Math.floor(beat * 3.4) % 2 : Number(beat % 5.3 < 1.1)) : g === 3 ? Number(beat % 3 < 1.5) : g === 1 ? Number(beat % 0.9 < 0.2) : Number(beat % 7 < 1.4);
         key = mood + g + frame + pose; paint = c => person(c, g, mood, frame, pose); if (mood === 'great') { hop = Math.round(Math.abs(Math.sin(beat * 4.7)) * (rug ? 9 : 3)); dx = Math.round(Math.sin(beat * 2.1) * 1.5); } else { hop = Math.sin(beat * 1.6) > 0.6 ? 1 : 0; dx = Math.round(Math.sin(beat * 0.37) * 1.6); } }
-      p.sprite.texture = this.art(key, PW, PH, paint); p.sprite.position.set(X + (p.place.x - M + dx) * 2, Y + ((rug ? RUG - 2 : SEAT + 1) - BOTTOM - hop) * 2); set(p.word, WORD[mood]); p.word.style.fill = { great: 0x9be08f, content: PAPER, bored: 0xffd9a0, away: 0xff9d93, asleep: 0xa9d8f0 }[mood]; set(p.value, `${Math.round(st.now!.groups[g])} Tsd.`);
+      p.sprite.texture = this.art(key, PW, PH, paint); p.sprite.position.set(X + (p.place.x - M + dx) * 2, Y + ((rug ? RUG - 2 : SEAT + 1) - ROOF - BOTTOM - hop) * 2); set(p.word, WORD[mood]); p.word.style.fill = { great: 0x9be08f, content: PAPER, bored: 0xffd9a0, away: 0xff9d93, asleep: 0xa9d8f0 }[mood]; set(p.value, `${Math.round(st.now!.groups[g])} Tsd.`);
       p.bars.clear(); for (let k = 0; k < 7; k++) p.bars.rect(k * 10, 14, 8, 12).fill(share * 100 > k * 10 + 3 ? GROUP_COLOR[g] : 0x4a3557);
     });
     if (this.cat) { const f = Number(t % 6.5 < 1.2); this.cat.texture = this.art('cat' + f, 44, 26, c => cat(c, f)); }
