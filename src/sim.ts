@@ -115,6 +115,8 @@ export const planOf = (st: Station, day: number): Item[] => (st.plan[day] ??= []
 export const euro = (n: number) => (Math.round(n) || 0).toLocaleString('de-DE') + ' €';
 export const clock = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 export const NEWS_LEN = 15;
+/** The lead story of the news counts this much more */
+export const LEAD = 1.3;
 /** Shows from this length on have room for one spot in the middle, which makes them 5 minutes longer */
 export const LONG = 90;
 export const dur = (x: { k: Kind; id: number; mid?: Item }) => (x.k === 'p' ? PROGRAMMES[x.id].len + (x.mid ? SPOT : 0) : x.k === 'n' ? NEWS_LEN : SPOT);
@@ -263,7 +265,7 @@ export function newsPull(s: State, st: Station, day: number, m: number, g: numbe
   let score = 0.42; // for tomorrow: assume a decent edition
   if (day === s.day) {
     const before = planOf(st, day).filter(y => y.k === 'n' && y.at < x.at && endOf(y) > s.minute).length;
-    score = st.desk.reduce((n, id, i) => { const r = s.wire.find(q => q.id === id); return r ? n + r.len / NEWS_LEN * r.power / 100 * reportFresh(r, m, (st.aired[id] ?? 0) + before) * topicOf(r).groups[g] * (i ? 1 : 1.3) : n; }, 0);
+    score = st.desk.reduce((n, id, i) => { const r = s.wire.find(q => q.id === id); return r ? n + r.len / NEWS_LEN * r.power / 100 * reportFresh(r, m, (st.aired[id] ?? 0) + before) * topicOf(r).groups[g] * (i ? 1 : LEAD) : n; }, 0);
   }
   return (0.06 + score * 1.6) * blend(NEWS_HOURS, m) * (1 + habitDays(st, day, x.at) * 0.08) * (0.85 + 0.5 * lead);
 }

@@ -202,7 +202,7 @@ export class Rooms {
   /** Card of a report: topic, who cares most, pull now and when it was fresh */
   private reportTip(r: S.Report, x: number, y: number, w: number, h: number) {
     const s = this.g.s, tp = S.topicOf(r), n = s.stations[0].aired[r.id] ?? 0, now = Math.round(r.power * S.reportFresh(r, s.minute, n)), top = tp.groups.indexOf(Math.max(...tp.groups));
-    this.spots.push({ x, y, w, h, kind: 'p', id: -1, key: `report${r.id}/${y}`, make: () => this.facts(S.REPORTS[r.text][0], [`${tp.name}, vor allem für ${S.GROUPS[top].name}`, now < r.power ? `Zugkraft ${now}, frisch waren es ${r.power}` : `Zugkraft ${now}, ganz frisch`, ...(n ? [n > 1 ? `Schon ${n}-mal gesendet, jedes Mal halbiert` : 'Schon gesendet, das halbiert die Zugkraft'] : [])], num(tp.color), 560) });
+    this.spots.push({ x, y, w, h, kind: 'p', id: -1, key: `report${r.id}/${y}`, make: () => this.facts(S.REPORTS[r.text][0], [`${tp.name}, vor allem für ${S.GROUPS[top].name}`, now < r.power ? `Zugkraft ${now}, frisch waren es ${r.power}` : `Zugkraft ${now}, ganz frisch`, ...(n ? [n > 1 ? `Schon ${n}-mal gesendet, jedes Mal halbiert` : 'Schon gesendet, das halbiert die Zugkraft'] : []), ...(s.stations[0].desk[0] === r.id ? [`Aufmacher: zählt ${Math.round(S.LEAD * 100 - 100)} % mehr`] : [])], num(tp.color), 560) });
   }
   /** Four faces with bars; v between 0 and 1 */
   private crowd(x: number, y: number, v: number[], w = 56, label?: string[], z = 2) { v.forEach((q, g) => { const X = x + g * (w + 44); this.add(this.who(g, X, y, z), new Graphics().rect(X + 32, y + 4, w, 9).fill(INK).rect(X + 32, y + 4, Math.max(2, Math.min(1, q) * w), 9).fill(GROUP_COLOR[g])); if (label) this.add(text(label[g], X + 32, y + 13, 18, PAPER)); }); }
