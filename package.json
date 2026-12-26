@@ -1,6 +1,6 @@
 {
   "name": "sendeschluss",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Sendeschluss: TV-Sender-Simulation in Pixelgrafik für Tastatur und Maus",
   "scripts": {
     "build": "tsc && node scripts/build.mjs",
