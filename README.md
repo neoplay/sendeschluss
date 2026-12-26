@@ -24,6 +24,7 @@ Herzlichen Glückwunsch, du leitest jetzt einen Fernsehsender! Vier Stockwerke, 
 - 💰 **Werbung:** Dita Knapp macht es kurz. Schauen genug Leute zu, gibt es Geld. Sonst nicht.
 - 🏙️ **Jede Stadt tickt anders:** Doktor Prozent hat nachgezählt, wer bei dir was mag und wann vor dem Fernseher sitzt. Dreimal.
 - 🍲 **Eine Kantine:** Der Koch lauscht nie. Er weiß nur zufällig, was die Konkurrenz vorhat.
+- 🏆 **Ein Finale mit Sonderausgabe:** Das Funkblatt kürt Sieger, größten Erfolg und größten Flop und verleiht dir einen Ehrentitel. Manche davon möchte man nicht geschenkt.
 - 🎲 **Startcodes:** Gleicher Code, gleiche Stadt, gleiche Kassetten. Neuladen hilft also nicht, wir haben es versucht.
 
 Drei Schwierigkeitsgrade, 10 Tage, 30 Tage oder endlos. Bitte bleiben Sie dran.
@@ -76,6 +77,7 @@ Danach läuft das Spiel auf `http://localhost:8080`. `npm run build` legt es fer
 | `src/art.ts`, `src/detail.ts`, `src/shows.ts` | Pixelgrafik, im Code gemalt |
 | `src/sound.ts` | Musik und Geräusche |
 | `src/save.ts` | Spielstand laden, prüfen und sichern |
+| `src/records.ts` | Bestenliste |
 | `src/pwa.ts`, `src/pwa/` | installierbare App: Manifest, Icons, Service Worker |
 | `src/touch.ts` | Erkennung von Finger und Maus |
 | `src/eggs.ts` | kleine Überraschungen, bitte nicht spicken |
@@ -94,6 +96,7 @@ Die Lizenztexte von PixiJS, den Schriften und den übrigen Bibliotheken landen b
 - `npm run test:start`: startet mit guten, alten und kaputten Spielständen
 - `npm run test:pwa`: Installation, Offline-Betrieb und Updates
 - `npm run test:layout`: sucht Überlappungen auf allen Bildschirmen, braucht Playwright mit Chromium und vorher `npm run build`
+- `node test/finale.cjs`: letzter Abend, Sonderausgabe und Bestenliste, braucht ebenfalls Playwright
 - `node test/touch.cjs`: spielt alle Fingergesten durch, braucht ebenfalls Playwright
 - `npx tsx test/measure.ts`: Siegchancen vorher und nachher, Aufruf steht oben in der Datei
 - `npx tsx test/longrun.ts 0|1|2`: Schwierigkeit langer Partien

@@ -30,6 +30,8 @@ export function button(label: string, x: number, y: number, w: number, fn: () =>
   if (key && !input.touch) n.addChild(text(key, w - 12, h / 2 - 10, 19, on ? 0x7a4f0c : INK, { right: true }));
   if (on) hot(n, e => { e.stopPropagation(); fn(); }); return n;
 }
+/** Tabs: the active one glows, the others are paler */
+export function tab(b: Container, on: boolean) { if (!on) { b.alpha = 0.55; b.on('pointerout', () => { b.alpha = 0.55; }); } return b; }
 export function bubble(s: string, x: number, y: number, w: number, tail = true): Container {
   const n = new Container(), t = text(s, 18, 14, 28, INK, { w: w - 34 }), h = t.height + 28, g = new Graphics();
   g.rect(4, 0, w - 8, h).rect(0, 4, w, h - 8).fill(INK).rect(4, 4, w - 8, h - 8).fill(0xffffff);

@@ -28,7 +28,7 @@ export interface Person { who: string; x: number; f: number; face: Dir; mode: 'w
 const newPerson = (who: string, x: number, f = 0): Person => ({ who, x, f, face: -1, mode: 'walk', step: 0, moving: false, wish: null, goal: null });
 
 export class World {
-  root = new Container(); lives: RenderTexture[] = []; covers = {} as Record<S.GenreId | 'news', RenderTexture>;
+  root = new Container(); lives: RenderTexture[] = []; covers = {} as Record<S.GenreId | 'news' | 'none', RenderTexture>;
   p = newPerson('you', 712); rivals: (Person | null)[] = [null, null];
   /** One cabin, one person: user is whoever called it or stands inside. */
   lift = { y: 0, door: 0, user: null as Person | null, idle: 0 };
@@ -44,7 +44,7 @@ export class World {
     this.showC.addChild(this.showG); this.showG.scale.set(0.5);
     const rt = () => { const t = RenderTexture.create({ width: 100, height: 56, antialias: false }); t.source.scaleMode = 'nearest'; return t; };
     this.lives = [rt(), rt(), rt()];
-    for (const g of [...Object.keys(S.GENRES), 'news'] as (S.GenreId | 'news')[]) { this.covers[g] = rt(); this.snap(this.covers[g], g, 1.1); }
+    for (const g of [...Object.keys(S.GENRES), 'news', 'none'] as (S.GenreId | 'news' | 'none')[]) { this.covers[g] = rt(); this.snap(this.covers[g], g === 'none' ? null : g, 1.1); }
     // Sky in hard bands of colour
     const sky = (cols: string[]) => tex(8, 420, c => cols.forEach((col, i) => { const h = 420 / cols.length; R(c, col, 0, i * h, 8, h + 1); if (i) dither(c, cols[i - 1], 0, Math.round(i * h), 8, 5); }));
     this.sky = [sky(['#4a9fc9', '#62b3d6', '#7cc5de', '#9bd6e2', '#bfe4e0', '#e6ecc9', '#ffe3b0']), sky(['#4b2a66', '#6b3b78', '#94497c', '#c25a76', '#e56b6f', '#f59367', '#ffc07a']), sky(['#150a26', '#1f1033', '#2a1640', '#381c4c', '#4a2457', '#632f60', '#80395f'])].map(t => { const s = new Sprite(t); s.width = 800; return s; });

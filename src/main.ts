@@ -5,12 +5,13 @@ import px from '@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.w
 import * as S from './sim';
 import * as pwa from './pwa';
 import * as disk from './save';
+import * as records from './records';
 import { input, tiny, watchInput } from './touch';
-import { TAGLINES, keepPaper, paperOf } from './texts';
+import { TAGLINES, finaleOf, keepPaper, paperOf, type Finale } from './texts';
 import { sound, SONGS, Synth, type Sfx } from './sound';
 import { World } from './world';
 import { Rooms, type Host } from './rooms';
-import { COLORS, INK, PAPER, YOU, bevel, button, fit as fitText, hot, text } from './ui';
+import { COLORS, INK, PAPER, YOU, bevel, button, fit as fitText, hot, tab, text } from './ui';
 import { CAST, R, box, bust, disc, tex } from './art';
 import { createCursor } from './cursor';
 import { GROUP_COLOR, groupFaces } from './detail';
@@ -45,11 +46,14 @@ async function boot(d: { s?: S.State }) {
     const s = g.s, end = heard === s ? s.news.indexOf(top1 ?? '') : 0, fresh2 = s.news.slice(0, end < 0 ? 3 : end); heard = s; top1 = s.news[0];
     for (const [re, sfx] of NEWS_SFX) if (fresh2.some(n => re.test(n))) sound.play(sfx);
   }
+  /** The finished game with its place on the best list; open: the special edition is on the table */
+  let ended: { s: S.State; f: Finale; record: records.Record; place: number; open: boolean } | null = null, shelf = 10;
   const g: Host = {
     s: saved ?? fresh(), world,
-    changed() { listen(); save(); world.sync(g.s); if (rooms.open) rooms.render(); drawHud(); },
+    changed() { listen(); if (g.s.phase === 'over' && ended?.s !== g.s) { const f = finaleOf(g.s); ended = { s: g.s, f, ...records.enter(g.s, f), open: false }; } save(); world.sync(g.s); if (rooms.open) rooms.render(); drawHud(); },
     close() { until = 0; rooms.leave(); },
     sleep(m) { until = m; drawTop(); },
+    records() { sound.play('paper'); shelf = g.s.days; open('records'); },
     papers() { issue = g.s.papers.length - 1; if (issue >= 0) { sound.play('paper'); open('paper'); } },
   };
   const rooms = new Rooms(g), note = new Container(); view.addChild(world.root, note, rooms.root); stage.addChild(view, hud);
@@ -104,9 +108,9 @@ async function boot(d: { s?: S.State }) {
   const begin = (s: S.State) => { g.s = s; mode = 'game'; moved = s.minute > S.DAY_START || s.day > 1; world.load(s); buildHud(); g.changed(); drawTop(); };
   function pause() { if (mode === 'title') return; mode = mode === 'pause' ? 'game' : 'pause'; drawTop(); }
   /** Leave the game: save it and return to the title screen */
-  function leave() { save(); saved = g.s.phase === 'over' ? null : g.s; until = 0; rooms.leave(); mode = 'title'; page = 'start'; tagline = nextLine(); hint = ''; typing = ''; code = String(newCode()); note.visible = false; drawTop(); pwa.update(); }
+  function leave(to: typeof page = 'start') { save(); saved = g.s.phase === 'over' ? null : g.s; until = 0; rooms.leave(); mode = 'title'; page = to; tagline = nextLine(); hint = ''; typing = ''; code = String(newCode()); note.visible = false; drawTop(); if (to === 'start') pwa.update(); }
   /** Sheet on top of the title screen or pause menu */
-  let sheet: '' | 'options' | 'help' | 'paper' | 'small' = tiny() ? 'small' : '';
+  let sheet: '' | 'options' | 'help' | 'paper' | 'records' | 'small' = tiny() ? 'small' : '';
   function open(which: typeof sheet) { sheet = which; drawTop(); }
   function options() {
     const on = !!document.fullscreenElement;
@@ -142,7 +146,7 @@ async function boot(d: { s?: S.State }) {
   function escape() { if (performance.now() - escAt < 250) return; escAt = performance.now(); if (sheet) { open(''); return; } if (mode === 'title') return; if (mode === 'game' && rooms.open && !until && g.s.phase === 'run') g.close(); else pause(); }
   function drawTop() {
     top.removeChildren().forEach(n => n.destroy({ children: true })); hud.visible = mode !== 'title'; view.y = mode === 'title' ? 40 : 0; const s = g.s;
-    if (sheet) { if (sheet === 'help') help(); else if (sheet === 'paper') archive(); else if (sheet === 'small') small(); else options(); return; }
+    if (sheet) { if (sheet === 'help') help(); else if (sheet === 'paper') archive(); else if (sheet === 'records') bestList(); else if (sheet === 'small') small(); else options(); return; }
     if (mode === 'title' && page === 'setup') setup();
     else if (mode === 'title') {
       top.addChild(shade(0.55), new Graphics().rect(0, 0, W, 40).rect(0, 680, W, 40).fill(INK)); const x = 640;
@@ -157,7 +161,8 @@ async function boot(d: { s?: S.State }) {
         button('Weiter (Esc)', 460, 290, 360, pause), button('Optionen', 460, 348, 308, () => open('options')), button('?', 776, 348, 44, () => open('help')), button('Beenden', 460, 406, 360, leave),
         text('Dein Spielstand ist gespeichert. Beenden führt zum Titelbild, dort geht es jederzeit weiter.', 640, 474, 25, 0xe3c5d6, { center: true }));
     }
-    else if (s.phase !== 'run') { paper(paperOf(s)); top.addChild(button(s.phase === 'over' ? 'Neues Spiel' : `Tag ${s.day + 1} beginnen`, 500, 612, 280, morning)); }
+    else if (ended?.s === s && ended.open) finale(ended.f, ended.place);
+    else if (s.phase !== 'run') { paper(paperOf(s)); top.addChild(button(s.phase === 'over' ? 'Zur Sonderausgabe' : `Tag ${s.day + 1} beginnen`, 500, 612, 280, morning)); }
     else if (until) top.addChild(new Graphics().rect(0, 0, W, 640).fill({ color: INK, alpha: 0.7 }), text('Zzz ...', 640, 230, 100, PAPER, { title: true, center: true }), button('Aufwachen', 540, 380, 200, () => { until = 0; drawTop(); }));
     else if (!moved) top.addChild(new Graphics().rect(170, 16, 940, 80).fill(INK).rect(174, 20, 932, 72).fill(PAPER), text(`Willkommen im Funkhaus! Die Uhr startet, sobald du losläufst. ${input.touch ? 'Oben rechts: Pause' : 'Esc: Pause und Hilfe'}\nTipp: Zuerst links in die Filmbörse, bevor die Konkurrenz dort einkauft.`, 640, 30, 28, INK, { center: true }));
   }
@@ -200,9 +205,47 @@ async function boot(d: { s?: S.State }) {
     const all = g.s.papers, turn = (by: number) => { issue += by; sound.play('paper'); drawTop(); }; paper(all[issue]);
     top.addChild(button('<', 296, 616, 46, () => turn(-1), issue > 0), text(`${issue + 1} von ${all.length}`, 425, 624, 26, INK, { center: true }), button('>', 508, 616, 46, () => turn(1), issue < all.length - 1), button('Weglegen (Esc)', 764, 616, 220, () => open('')));
   }
-  /** After the last newspaper the game goes on to the setup for a new one */
-  function again() { saved = null; rooms.leave(); until = 0; mode = 'title'; page = 'setup'; hint = ''; typing = ''; code = String(newCode()); note.visible = false; drawTop(); }
-  function morning() { if (g.s.phase === 'over') { again(); return; } keepPaper(g.s); S.nextDay(g.s); until = 0; rooms.leave(); world.reset(); g.changed(); drawTop(); }
+  /** Special edition after the last day: honorary title, ranking and the highlights of the whole game */
+  function finale(f: Finale, place: number) {
+    const s = g.s, X = 230, Y = 24, R0 = X + 796, cutTitle = (v: string) => `„${v.length > 30 ? v.slice(0, 29).trimEnd() + '...' : v}“`;
+    top.addChild(shade(0.78)); if (f.won) top.addChild(confetti = new Graphics());
+    const sheet2 = new Graphics().rect(X + 10, Y + 10, 820, 660).fill(0x0d0613).rect(X, Y, 820, 660).fill(0xf1e6cf).rect(X + 24, Y + 74, 772, 34).fill(f.won ? 0xb03a48 : INK).rect(X + 24, Y + 226, 772, 4).rect(X + 408, Y + 246, 2, 336).fill(INK); top.addChild(sheet2);
+    top.addChild(text('Das Funkblatt', 640, Y + 8, 58, INK, { title: true, center: true }), text(`SONDERAUSGABE ZUM FINALE     ${s.day} ${s.day === 1 ? 'Tag' : 'Tage'}, ${S.LEVELS[s.level].name}`, 640, Y + 76, 27, PAPER, { center: true }),
+      text(f.title, 640, Y + 118, 56, INK, { title: true, center: true, max: 770 }), text(`Ehrentitel für ${s.stations[0].name}`, 640, Y + 174, 24, 0x7a5a72, { center: true }), text(f.why, 640, Y + 196, 28, 0x59324f, { center: true, max: 770 }));
+    const rich = Math.max(1, ...f.ranking.map(r => r.worth)), L = X + 26; top.addChild(text('Senderwert am Ende', L, Y + 240, 26, 0x59324f));
+    f.ranking.forEach((r, i) => {
+      const y = Y + 270 + i * 56, n = Math.round(Math.max(0, r.worth) / rich * 23); sheet2.rect(L, y + 2, 30, 30).fill(i ? 0x8d7c92 : 0xb87a14); for (let k = 0; k < 24; k++) sheet2.rect(L + 40 + k * 13, y + 30, 11, 12).fill(k <= n && r.worth > 0 ? [0xd99a1f, 0x2f9c97, 0xd0508f][r.slot] : 0xd8c9ae);
+      top.addChild(text(String(i + 1), L + 15, y - 1, 30, PAPER, { center: true }), text(r.name, L + 40, y - 1, 27, INK), text(S.euro(r.worth), X + 390, y - 1, 27, r.slot ? INK : 0x8a3f00, { right: true }));
+    });
+    const facts: [string, string][] = [['Abende gewonnen', `${f.evenings} von ${s.trend.length}`], ['Tagesziele geschafft', String(s.stats.goals)], ['Bezahlte Werbespots', String(s.stats.spots)], ['Auszeichnungen', `${s.awards.length} von ${S.AWARD_IDS.length}`]];
+    facts.forEach(([a, b], i) => top.addChild(text(a, L, Y + 454 + i * 30, 26, INK), text(b, X + 390, Y + 454 + i * 30, 26, INK, { right: true })));
+    const M = X + 428, line = (label: string, v: { title: string; day: number; v: number } | null, y: number, none: string) => top.addChild(text(label, M, y, 26, 0x59324f), text(v ? cutTitle(v.title) : none, M, y + 25, 28, INK, { max: R0 - M }), text(v ? `Tag ${v.day}, im Schnitt ${v.v} Tsd. Zuschauer` : '', M, y + 51, 24, 0x59324f));
+    { const pic = new Sprite(world.covers[f.hit?.what ?? 'none']); pic.scale.set(2.4); pic.position.set(M + 64, Y + 252); sheet2.rect(M + 60, Y + 248, 248, 142).fill(INK); top.addChild(pic); }
+    line('Größter Erfolg', f.hit, Y + 394, 'Das Testbild'); line('Größter Flop', f.flop, Y + 474, f.hit ? 'Keiner. Alle Achtung!' : 'Siehe oben.');
+    top.addChild(text(place ? `Platz ${place} auf deiner Bestenliste!` : 'Für die Bestenliste hat es diesmal nicht gereicht.', M, Y + 556, 26, place ? 0x2f6431 : 0xb03a48));
+    top.addChild(button('Bestenliste', X + 26, Y + 602, 250, () => { shelf = s.days; open('records'); }), button('Neues Spiel', R0 - 250, Y + 602, 250, () => leave('setup')));
+  }
+  let confetti: Graphics | null = null;
+  /** Falling pixels beside the special edition for a win, calculated from the time alone */
+  function rain() {
+    if (!confetti || confetti.destroyed) { confetti = null; return; } confetti.clear();
+    for (let i = 0; i < 90; i++) { const x = (i * 137) % 1280, y = ((i * 211) % 760 + t * (40 + (i * 29) % 50)) % 760 - 20; confetti.rect(Math.round((x + Math.sin(t * 2 + i) * 10) / 2) * 2, Math.round(y / 2) * 2, i % 3 ? 8 : 6, i % 2 ? 4 : 8).fill([YOU, 0xd6455d, 0x4fd8d2, 0x9be08f, 0xff86c0][i % 5]); }
+  }
+  /** The best list: one board per length of game, every entry can be played again with the same start code */
+  function bestList() {
+    const list = records.board(shelf), X = 90, mine = ended?.record; top.addChild(shade(0.86), bevel(new Graphics(), X, 20, 1100, 680, 0x2f4a42, 0x9c5a34, 0x5f3320, 10), text('BESTENLISTE', X + 30, 40, 44, YOU, { title: true }));
+    S.DURATIONS.forEach((d, i) => top.addChild(tab(button(d ? `${d} Tage` : 'Endlos', X + 500 + i * 190, 42, 180, () => { shelf = d; drawTop(); }), d === shelf)));
+    const g2 = new Graphics(); top.addChild(g2);
+    for (let i = 0; i < records.PLACES; i++) {
+      const r = list[i], y = 106 + i * 64; g2.rect(X + 28, y, 1044, 58).fill(r && r === mine ? 0x4a6b3a : 0x24382f); top.addChild(text(`${i + 1}.`, X + 72, y + 9, 34, r ? YOU : 0x54605a, { right: true })); if (!r) continue;
+      top.addChild(text(r.name, X + 92, y + 5, 28, PAPER), text(`${S.LEVELS[r.level].name}, gegen ${r.rivals.map(q => S.RIVALS[q].name).join(' und ')}`, X + 92, y + 31, 22, 0xcfe3d2), text(r.title, X + 500, y + 5, 26, r.won ? YOU : 0xcfe3d2), text(`Startcode ${r.seed}`, X + 500, y + 31, 22, 0x9be08f),
+        text(r.days ? S.euro(r.worth) : `${r.day} ${r.day === 1 ? 'Tag' : 'Tage'}`, X + 916, y + 11, 30, r.worth < 0 && r.days ? 0xffb3a8 : PAPER, { right: true }), button('Nochmal', X + 936, y + 8, 124, () => replay(r), true, 42));
+    }
+    if (!list.length) top.addChild(text('Hier hängt noch nichts. Spiel eine Partie zu Ende!', 640, 330, 32, PAPER, { center: true })); top.addChild(button('Schließen (Esc)', 530, 636, 220, () => open('')));
+  }
+  /** Back to the setup with the choices of an old game; a running one stays saved until the new one starts */
+  function replay(r: records.Record) { sheet = ''; leave('setup'); code = String(r.seed); level = r.level; rivals = [...r.rivals]; days = r.days; name = r.name; drawTop(); }
+  function morning() { if (g.s.phase === 'over') { if (ended) { ended.open = true; sound.play(ended.f.won ? 'fanfare' : 'paper'); drawTop(); } return; } keepPaper(g.s); S.nextDay(g.s); until = 0; rooms.leave(); world.reset(); g.changed(); drawTop(); }
   /** Fullscreen: Esc should pause there. Where the browser allows it, Esc is left to the game, otherwise leaving fullscreen counts as Esc. */
   let byKey = false;
   function full() {
@@ -254,10 +297,10 @@ async function boot(d: { s?: S.State }) {
   addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
   const axis = (a: string[], b: string[]) => Number(b.some(k => down.has(k))) - Number(a.some(k => down.has(k)));
   app.ticker.add(tk => {
-    const dt = Math.min(0.1, tk.deltaMS / 1000); t += dt; const s = g.s, run = mode === 'game' && s.phase === 'run' && sheet !== 'paper';
+    const dt = Math.min(0.1, tk.deltaMS / 1000); t += dt; const s = g.s, run = mode === 'game' && s.phase === 'run' && sheet !== 'paper' && sheet !== 'records'; rain();
     const ax = axis(['ArrowLeft'], ['ArrowRight']), ay = axis(['ArrowDown'], ['ArrowUp']);
     const rate = until ? TEMPO.nap : rooms.open ? TEMPO.room : TEMPO.house;
-    world.silent = !!until; sound.mood(mode === 'title' ? 'title' : s.phase !== 'run' ? 'paper' : s.minute >= S.OPEN ? 'evening' : 'day', mode === 'pause' || !!until || !!sheet && sheet !== 'paper' && mode !== 'title');
+    world.silent = !!until; sound.mood(mode === 'title' ? 'title' : s.phase !== 'run' ? 'paper' : s.minute >= S.OPEN ? 'evening' : 'day', mode === 'pause' || !!until || !!sheet && sheet !== 'paper' && sheet !== 'records' && mode !== 'title');
     if (mode !== 'pause' && world.update(dt, run ? dt * rate / TEMPO.house : 0, s, run ? ax : 0, run ? ay : 0, run && !rooms.open && !until)) g.changed();
     if (run && !moved && (world.p.moving || world.p.mode !== 'walk' || rooms.open)) { moved = true; drawTop(); drawGoal(); }
     rooms.update(dt); pad.visible = input.touch && inHouse();
@@ -272,7 +315,7 @@ async function boot(d: { s?: S.State }) {
   setInterval(() => { if (mode === 'game' && moved && g.s.phase === 'run') save(); }, 1000); addEventListener('pagehide', save); document.addEventListener('visibilitychange', save);
   const h = (window as any).claude?.hot; h?.snapshot?.(() => { if (mode === 'title') return {}; if (g.s.phase === 'run') g.s.house = world.store(); return { s: g.s }; });
   const pointer = createCursor(app, pointerLayer);
-  (window as any).sendeschluss = { TEMPO, sound, SONGS, Synth, S, sheet: open, top, hud, note, pointer, g, world, rooms, stage, begin };
+  (window as any).sendeschluss = { TEMPO, morning, sound, SONGS, Synth, S, sheet: open, top, hud, note, pointer, g, world, rooms, stage, begin };
 }
 const hotApi = (window as any).claude?.hot;
 /** Last safety net: if the game does not start, the save may be the cause. Reload without it, otherwise show an explanation instead of a black screen. */

@@ -9,9 +9,10 @@ import { RoomEggs } from './eggs';
 import { sound, type Sfx } from './sound';
 import { input } from './touch';
 import type { World } from './world';
-import { COLORS, INK, PAPER, YOU, bevel, bubble, button, hot, text } from './ui';
+import { COLORS, INK, PAPER, YOU, bevel, bubble, button, hot, tab, text } from './ui';
+import * as records from './records';
 
-export interface Host { s: S.State; world: World; changed(): void; close(): void; sleep(until: number): void; papers(): void }
+export interface Host { s: S.State; world: World; changed(): void; close(): void; sleep(until: number): void; papers(): void; records(): void }
 interface Carry { kind: S.Kind; id: number; from: Item | null; node: Container; sx: number; sy: number; sticky: boolean; key?: string; guess?: { at: number; r: S.Rating } | null }
 /** Sort orders for the tapes in the planning office */
 const SORTS = {
@@ -221,7 +222,7 @@ export class Rooms {
     const day = this.date, plan = S.planOf(st, day), f = S.forecast(s, st, day), g = new Graphics();
     this.add(text('SENDEPLAN', 40, 30, 36, YOU, { title: true })); [0, 1, 2, 3].forEach(i => this.add(this.who(i, 33 + i * 13, 80, 0.8)));
     // Tabs for today and the next two days
-    [['Heute', 268, 160], ['Morgen', 436, 172], ['Übermorgen', 616, 214]].forEach(([label, x, w], d) => { if (s.day + d > S.lastDay(s)) return; const on = d === this.day, b = button(`${label}, Tag ${s.day + d}`, x as number, 28, w as number, () => { this.day = d; this.pick = null; this.said = ''; this.render(); }, true, 38); this.add(this.tab(b, on)); });
+    [['Heute', 268, 160], ['Morgen', 436, 172], ['Übermorgen', 616, 214]].forEach(([label, x, w], d) => { if (s.day + d > S.lastDay(s)) return; const on = d === this.day, b = button(`${label}, Tag ${s.day + d}`, x as number, 28, w as number, () => { this.day = d; this.pick = null; this.said = ''; this.render(); }, true, 38); this.add(tab(b, on)); });
     for (let c = 0; c < 12; c += 3) this.add(text(':' + String(c * 5).padStart(2, '0'), PX + c * CELL + 2, 74, 22, 0xc9a6c4));
     const past = day === s.day ? s.minute : 0;
     for (let row = 0; row < 6; row++) { this.add(text(String(18 + row), 58, PY + row * PH + 1, 32, PAPER, { center: true, title: true })); S.GROUPS.forEach((q, i) => { const v = S.awake(s, i, S.OPEN + row * 60 + 30) / S.cityOf(s).size[i]; g.rect(33 + i * 13, PY + row * PH + 40, 11, 26).fill(0x1c0d26).rect(33 + i * 13, PY + row * PH + 66 - v * 26, 11, v * 26).fill(GROUP_COLOR[i]); }); for (let c = 0; c < 12; c++) g.rect(PX + c * CELL, PY + row * PH, CELL - 1, PH - 6).fill(S.OPEN + row * 60 + c * 5 <= past ? 0x35203d : c % 3 ? 0x4a2a52 : 0x5b3562); }
@@ -372,16 +373,14 @@ export class Rooms {
     S.GROUPS.forEach((q, i) => { const y = 350 + i * 28; this.add(this.who(i, 390, y - 4, 1.8), text(q.name, 424, y - 3, 23, PAPER)); for (let b = 0; b < 24; b++) { const v = S.awake(s, i, S.OPEN + b * 15 + 7) / c.size[i]; g.rect(X + b * 27, y, 24, 18).fill(0x1b3029).rect(X + b * 27, y + 18 - v * 18, 24, v * 18).fill(GROUP_COLOR[i]); } });
     for (let h = 0; h < 6; h++) this.add(text(`${18 + h} Uhr`, X + h * 108, 460, 19, G));
   }
-  /** Tabs: the active one glows, the others are paler */
-  private tab(b: Container, on: boolean) { if (!on) { b.alpha = 0.55; b.on('pointerout', () => { b.alpha = 0.55; }); } return b; }
   private labDay = 0; // 0 shows the latest evening
   r_lab() {
     const s = this.g.s, live = s.curve.length > 0 && s.phase === 'run', nights = [...s.log.filter(e => !live || e.day !== s.day), ...(live ? [{ day: s.day, curve: s.curve, shows: s.stations.map(st => S.shownBy(s, st, s.minute)) }] : [])];
     this.npc('prozent', 524, 324); let at = nights.findIndex(e => e.day === this.labDay); if (at < 0) at = nights.length - 1; const night = nights[at], view = this.sel === -5 ? 'groups' : this.sel === -6 ? 'trend' : 'evening';
     // Controls on the counter: choose evening, trend, audience groups
-    const go = (d: number) => { this.labDay = at + d === nights.length - 1 ? 0 : nights[at + d].day; this.sel = -1; this.render(); }, tab = (id: number, say: string) => { if (this.sel === id) return; this.sel = id; this.say(say || T.reply(s, 'evening')); this.render(); };
+    const go = (d: number) => { this.labDay = at + d === nights.length - 1 ? 0 : nights[at + d].day; this.sel = -1; this.render(); }, show = (id: number, say: string) => { if (this.sel === id) return; this.sel = id; this.say(say || T.reply(s, 'evening')); this.render(); };
     if (view === 'evening') this.add(button('<', 838, 556, 46, () => go(-1), at > 0), text(!night ? 'Noch kein Abend' : night.day === s.day && live ? 'Heute, live' : night.day === s.day - 1 ? `Gestern, Tag ${night.day}` : `Tag ${night.day}`, 971, 564, 26, INK, { center: true }), button('>', 1058, 556, 46, () => go(1), at >= 0 && at < nights.length - 1));
-    ([['Abend', 400, 110, 'evening', -1, ''], ['Verlauf', 518, 124, 'trend', -6, 'Ein Abend ist Zufall, eine Kurve ist Wissenschaft!'], ['Zielgruppen', 650, 160, 'groups', -5, 'Jede Stadt ist anders! Die Pfeile zeigen, was unser Publikum vom üblichen unterscheidet.']] as const).forEach(([label, x, w, v, id, say]) => this.add(this.tab(button(label, x, 556, w, () => tab(id, say)), v === view)));
+    ([['Abend', 400, 110, 'evening', -1, ''], ['Verlauf', 518, 124, 'trend', -6, 'Ein Abend ist Zufall, eine Kurve ist Wissenschaft!'], ['Zielgruppen', 650, 160, 'groups', -5, 'Jede Stadt ist anders! Die Pfeile zeigen, was unser Publikum vom üblichen unterscheidet.']] as const).forEach(([label, x, w, v, id, say]) => this.add(tab(button(label, x, 556, w, () => show(id, say)), v === view)));
     if (view === 'groups') this.r_groups(); else if (view === 'trend') this.r_trend(); else if (!night) this.add(text('Noch keine Messwerte vorhanden. Gemessen wird ab 18 Uhr.', 390, 230, 26, 0x9be08f)); else { if (live && night.day === s.day) this.r_live(); else this.r_past(night); this.r_curve(night); }
   }
   /** Upper part during the current evening: screens and audience groups */
@@ -451,7 +450,8 @@ export class Rooms {
     const x = board ? 890 : 780, w = board ? 360 : 420;
     this.add(button(board ? 'Tafel schließen' : 'Ziele und Auszeichnungen', x, 160, w, () => { this.sel = board ? -1 : -7; this.render(); }));
     const n = s.papers.length; this.add(button(n ? 'Alte Zeitungen' : 'Noch keine alten Zeitungen', x, 212, w, () => this.g.papers(), n > 0));
-    this.add(button(board ? 'Bis zur vollen Stunde' : 'Bis zur nächsten vollen Stunde', x, 288, w, () => this.g.sleep(next), on), button('Bis Sendebeginn um 18 Uhr', x, 340, w, () => this.g.sleep(1080), on && s.minute < 1080), button('Bis Sendeschluss', x, 392, w, () => this.g.sleep(99999), on));
+    this.add(button(records.any() ? 'Bestenliste' : 'Noch keine Bestenliste', x, 264, w, () => this.g.records(), records.any()));
+    this.add(button(board ? 'Bis zur vollen Stunde' : 'Bis zur nächsten vollen Stunde', x, 340, w, () => this.g.sleep(next), on), button('Bis Sendebeginn um 18 Uhr', x, 392, w, () => this.g.sleep(1080), on && s.minute < 1080), button('Bis Sendeschluss', x, 444, w, () => this.g.sleep(99999), on));
   }
   /** Board with the daily goal and awards */
   private goals() {

@@ -12,10 +12,31 @@ export function evening(s: S.State) {
 
 /** The issue for the day that just ended */
 export function paperOf(s: S.State): S.Paper {
-  const me = s.stations[0], b = S.planOf(me, s.day).filter(x => x.k !== 'w').sort((p, q) => S.average(q) - S.average(p))[0], av = (q: number) => Math.round(s.curve.reduce((n, h) => n + h[q], 0) / Math.max(1, s.curve.length));
+  const me = s.stations[0], shows = S.planOf(me, s.day).filter(x => x.k !== 'w').sort((p, q) => S.average(q) - S.average(p)), b = shows[0], w = shows.filter(x => x.n).pop(), av = (q: number) => Math.round(s.curve.reduce((n, h) => n + h[q], 0) / Math.max(1, s.curve.length));
   return { day: s.day, end: s.minute, left: s.days ? s.days - s.day : null, over: s.phase === 'over', ...headline(s), best: b ? { what: b.k === 'n' ? 'news' : S.PROGRAMMES[b.id].genre, title: S.titleOf(me, { ...b, ep: undefined }), at: b.at, v: Math.round(S.average(b)) } : null,
-    avg: s.stations.map((_, i) => av(i + 1)), log: { ...me.dayLog }, cash: me.cash, worth: s.stations.map(S.worth), prize: s.goal.state === 'done' ? s.goal.reward : 0 };
+    avg: s.stations.map((_, i) => av(i + 1)), log: { ...me.dayLog }, cash: me.cash, worth: s.stations.map(S.worth), prize: s.goal.state === 'done' ? s.goal.reward : 0, worst: w ? { title: S.titleOf(me, { ...w, ep: undefined }), v: Math.round(S.average(w)) } : null };
 }
+/** Everything in the special edition after the last day. ranking is sorted by station value, evenings counts those won against every rival. */
+export interface Finale { title: string; why: string; won: boolean; broke: boolean; ranking: { slot: number; name: string; worth: number }[]; evenings: number; hit: { title: string; what: S.GenreId | 'news'; day: number; v: number } | null; flop: { title: string; day: number; v: number } | null }
+export function finaleOf(s: S.State): Finale {
+  const papers = [...s.papers.filter(p => p.day !== s.day), paperOf(s)], me = s.stations[0], broke = me.cash < S.BANKRUPT, ranking = s.stations.map(st => ({ slot: S.slotOf(st), name: st.name, worth: S.worth(st) })).sort((a, b) => (broke ? Number(a.slot === 0) - Number(b.slot === 0) : 0) || b.worth - a.worth);
+  const hits = papers.flatMap(p => (p.best && p.best.v > 0 ? [{ title: p.best.title, what: p.best.what, day: p.day, v: p.best.v }] : [])).sort((a, b) => b.v - a.v), flops = papers.flatMap(p => (p.worst ? [{ title: p.worst.title, day: p.day, v: p.worst.v }] : [])).sort((a, b) => a.v - b.v);
+  const evenings = s.trend.filter(d => d.avg.slice(1).every(v => d.avg[0] > v)).length, won = ranking[0].slot === 0, own = S.worth(me), foe = Math.max(...s.stations.slice(1).map(S.worth)), part = evenings / Math.max(1, s.trend.length), hit = hits[0] ?? null, flop = flops[0] && (flops[0].title !== hit?.title || flops[0].day !== hit.day) ? flops[0] : null;
+  const [title, why] = HONOURS.find(h => h[0]({ won, broke, part, ratio: own / Math.max(1, foe), awards: s.awards.length }))!.slice(1) as [string, string]; return { title, why, won, broke, ranking, evenings, hit, flop };
+}
+/** Honorary titles, the first one that fits is awarded. part: share of evenings won, ratio: own station value against the best rival */
+const HONOURS: [(q: { won: boolean; broke: boolean; part: number; ratio: number; awards: number }) => boolean, string, string][] = [
+  [q => q.broke, 'Meister des Testbilds', 'Kein Geld, kein Strom, aber ein sehr schönes Standbild.'],
+  [q => q.won && q.part >= 0.8, 'Quotenkönig', 'Die Stadt kennt nur noch einen Knopf auf der Fernbedienung.'],
+  [q => q.won && q.awards >= 6, 'Pokalsammler', 'Das Regal im Büro biegt sich, der Hausmeister ist informiert.'],
+  [q => q.won && q.ratio >= 1.5, 'Goldene Antenne', 'Die Konkurrenz fragt schüchtern, ob noch Stellen frei sind.'],
+  [q => q.won && q.part < 0.4, 'Sparfuchs der Saison', 'Weniger Zuschauer, mehr Geld. Dita Knapp ist gerührt.'],
+  [q => q.won && q.ratio < 1.08, 'Held des Fotofinishs', 'Doktor Prozent musste dreimal nachzählen.'],
+  [q => q.won, 'Liebling der Stadt', 'Im Foyer steht Kuchen, der Portier hat ihn schon gezählt.'],
+  [q => q.part >= 0.5, 'König der Herzen', 'Die meisten Zuschauer, nur nicht das meiste Geld.'],
+  [q => q.ratio >= 0.9, 'Beinahe-Sensation', 'Noch ein Werbespot, und es hätte gereicht.'],
+  [() => true, 'Geheimtipp des Jahres', 'Wer zuschaut, schwört darauf. Beide.'],
+];
 /** Puts today's issue into the archive, the oldest drop out after 60 days */
 export function keepPaper(s: S.State) { s.papers = [...s.papers.filter(p => p.day !== s.day), paperOf(s)].slice(-60); }
 

@@ -40,7 +40,7 @@ export type GoalKind = 'title' | 'average' | 'spots' | 'win' | 'group' | 'news' 
 /** Daily goal: need is the target value, g the audience group, state the result */
 export interface Goal { kind: GoalKind; need: number; g: number; reward: number; state: 'open' | 'done' | 'missed' }
 /** One issue of the newspaper with everything in it; left: days until the final result, null in an endless game */
-export interface Paper { day: number; end: number; left: number | null; over: boolean; head: string; sub: string; best: { what: GenreId | 'news'; title: string; at: number; v: number } | null; avg: number[]; log: Station['dayLog']; cash: number; worth: number[]; prize: number }
+export interface Paper { day: number; end: number; left: number | null; over: boolean; head: string; sub: string; best: { what: GenreId | 'news'; title: string; at: number; v: number } | null; avg: number[]; log: Station['dayLog']; cash: number; worth: number[]; prize: number; worst?: { title: string; v: number } | null }
 /** peak: highest value of the day per audience group, full: a full news show was broadcast; the rest counts over the whole game */
 export interface Stats { peak: number[]; full: boolean; spots: number; wins: number; best: number; season: boolean; goals: number }
 /** What the rivals know about one of your past evenings: pull per half hour and audience group, main film with its start */
