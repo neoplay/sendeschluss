@@ -27,15 +27,15 @@ Sendeschluss ist eine TV-Sender-Simulation in Pixelgrafik für den Browser. Aufb
 - Kurz genug für die Sprechblase, mit mehreren Varianten, Antworten nie zweimal hintereinander gleich. Regeln und Hinweise dagegen eindeutig und immer gleich. Schreibweise mit ß und „deutschen Anführungszeichen“.
 
 ## Regeln und Technik
-- Dateinamen, Variablen, Funktionen und Kommentare im Code sind auf Englisch. Texte im Spiel bleiben deutsch.
+- Dateinamen, Variablen, Funktionen und Kommentare im Code sind auf Englisch. Texte im Spiel bleiben deutsch. Ausnahme sind die Anlässe in `dice`: Sie gehören zum Startcode, ein neuer Name würde laufende Partien verändern.
 - `sim.ts` rechnet ohne Grafik, alles andere zeigt an. Neue Regeln gehören dorthin und bekommen eine Prüfung in `test/balance.ts`.
 - Zufall mit Einfluss aufs Spiel kommt immer aus dem Startcode (`dice`). Neuladen darf nie einen Vorteil bringen.
 - Gegner spielen nach denselben Regeln und Preisen wie der Spieler und kennen seinen heutigen Plan nicht.
 - Prognosen im Spiel stammen immer aus derselben Rechnung wie der echte Abend, keine zweite Schätzformel.
 
 ## Balance
-- Nach jeder Änderung an Regeln, Titeln, Werbung oder Gegnern messen: `npx tsx test/messen.ts` vergleicht mit dem letzten Commit bei gleichen Startcodes. Alle Gegnerkombinationen, Normal und Schwer, 10 und 30 Tage, dazu ein Spieler, der spät zur Werbung geht (`--werbung 870`).
-- Mindestens 300 Partien je Zeile und mit anderen Startcodes bestätigen (`--ab 3000`). Unterschiede von wenigen Punkten sind meist Zufall.
+- Nach jeder Änderung an Regeln, Titeln, Werbung oder Gegnern messen: `npx tsx test/measure.ts` vergleicht mit dem letzten Commit bei gleichen Startcodes. Alle Gegnerkombinationen, Normal und Schwer, 10 und 30 Tage, dazu ein Spieler, der spät zur Werbung geht (`--ads 870`).
+- Mindestens 300 Partien je Zeile und mit anderen Startcodes bestätigen (`--from 3000`). Unterschiede von wenigen Punkten sind meist Zufall.
 - Richtwerte auf 10 Tagen für Tele Tusch, TV Zickzack und beide: Normal rund 72, 86 und 70 % Siege, Schwer rund 30, 52 und 16 %, Leicht fast immer.
 - Die Schwierigkeit nie ungefragt erhöhen. Nachgestellt wird zuerst über den Zuschuss der Gegner (`sponsor` in `LEVELS`).
 

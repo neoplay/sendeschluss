@@ -1,8 +1,8 @@
 /**
- * Misst die Siegchancen mit einem Computerspieler an deiner Stelle und vergleicht zwei Fassungen mit denselben Startcodes.
- *   npx tsx test/messen.ts                          aktueller Stand gegen den letzten Commit
- *   npx tsx test/messen.ts --alt v --partien 300    v: beliebiger Commit oder Zweig, „keiner“ misst nur den aktuellen Stand
- *   --tage 10|30   --stufen 0,1,2   --gegner 0,1,01   --ab 0 (erster Startcode)   --werbung 760 (Minute, in der der Spieler zur Agentur geht, 870 heißt spät)
+ * Measures the chances of winning with a computer player in your place and compares two versions with the same start codes.
+ *   npx tsx test/measure.ts                          current state against the last commit
+ *   npx tsx test/measure.ts --old v --games 300      v: any commit or branch, "none" only measures the current state
+ *   --days 10|30   --levels 0,1,2   --rivals 0,1,01   --from 0 (first start code)   --ads 760 (minute at which the player goes to the agency, 870 means late)
  */
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ import path from 'node:path';
 
 const arg = (n: string, d: string) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; }, root = path.resolve(__dirname, '..');
 
-/** Eine Portion Partien in einem eigenen Prozess */
+/** One chunk of games in a process of its own */
 async function work(dir: string, rivals: string, level: number, games: number, from: number, days: number, ads: number) {
   const m = await import(path.join(dir, 'src/sim.ts')), S = m.newGame ? m : m.default; let win = 0, me = 0, foe = 0, paid = 0, spots = 0;
   for (let i = from; i < from + games; i++) {
@@ -27,11 +27,11 @@ async function work(dir: string, rivals: string, level: number, games: number, f
 }
 
 async function main() {
-  const alt = arg('alt', 'HEAD'), games = +arg('partien', '300'), days = +arg('tage', '10'), from = +arg('ab', '0'), ads = +arg('werbung', '760'), versions: [string, string][] = [['jetzt', root]]; let tmp = '';
-  if (alt !== 'keiner') { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'messen-')); execFileSync('tar', ['-x', '-C', tmp], { input: execFileSync('git', ['archive', alt, 'src', 'package.json', 'tsconfig.json'], { cwd: root, maxBuffer: 1e9 }) }); fs.symlinkSync(path.join(root, 'node_modules'), path.join(tmp, 'node_modules')); versions.unshift(['alt', tmp]); }
-  const names = ['Tele Tusch', 'TV Zickzack'], levels = ['Leicht', 'Normal', 'Schwer'], rows = arg('stufen', '1,2').split(',').flatMap(l => arg('gegner', '0,1,01').split(',').map(r => ({ l: +l, r }))), sum = new Map<string, any>(), jobs: (() => Promise<void>)[] = [], part = 25;
+  const old = arg('old', 'HEAD'), games = +arg('games', '300'), days = +arg('days', '10'), from = +arg('from', '0'), ads = +arg('ads', '760'), versions: [string, string][] = [['jetzt', root]]; let tmp = '';
+  if (old !== 'none') { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'measure-')); execFileSync('tar', ['-x', '-C', tmp], { input: execFileSync('git', ['archive', old, 'src', 'package.json', 'tsconfig.json'], { cwd: root, maxBuffer: 1e9 }) }); fs.symlinkSync(path.join(root, 'node_modules'), path.join(tmp, 'node_modules')); versions.unshift(['alt', tmp]); }
+  const names = ['Tele Tusch', 'TV Zickzack'], levels = ['Leicht', 'Normal', 'Schwer'], rows = arg('levels', '1,2').split(',').flatMap(l => arg('rivals', '0,1,01').split(',').map(r => ({ l: +l, r }))), sum = new Map<string, any>(), jobs: (() => Promise<void>)[] = [], part = 25;
   for (const { l, r } of rows) for (const [v, dir] of versions) for (let i = 0; i < games; i += part) jobs.push(() => new Promise((ok, no) => {
-    const p = spawn(path.join(root, 'node_modules/.bin/tsx'), [__filename, 'portion', dir, r, String(l), String(Math.min(part, games - i)), String(from + i), String(days), String(ads)]); let out = '', err = ''; p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { err += d; });
+    const p = spawn(path.join(root, 'node_modules/.bin/tsx'), [__filename, 'chunk', dir, r, String(l), String(Math.min(part, games - i)), String(from + i), String(days), String(ads)]); let out = '', err = ''; p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { err += d; });
     p.on('close', c => { if (c) { no(new Error(err)); return; } const q = JSON.parse(out), k = `${l}${r}${v}`, a = sum.get(k) ?? { games: 0, win: 0, me: 0, foe: 0, paid: 0, spots: 0 }; for (const f in a) a[f] += q[f]; sum.set(k, a); ok(); });
   }));
   await Promise.all(Array.from({ length: Math.max(1, os.cpus().length) }, async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await j(); }));
@@ -39,4 +39,4 @@ async function main() {
   for (const { l, r } of rows) for (const [v] of versions) { const a = sum.get(`${l}${r}${v}`), n = a.games; console.log(`${levels[l]}, ${r.length > 1 ? 'beide' : names[+r]}`.padEnd(22), v.padEnd(6), `Siege ${Math.round(a.win / n * 100)} %`.padEnd(12), `Du ${Math.round(a.me / n / 1000)}k, bester Gegner ${Math.round(a.foe / n / 1000)}k`.padEnd(36), `Spots bezahlt ${Math.round(a.paid / a.spots * 100)} %`); }
   if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
 }
-const q = process.argv; (q[2] === 'portion' ? work(q[3], q[4], +q[5], +q[6], +q[7], +q[8], +q[9]) : main()).catch(e => { console.error(e); process.exit(1); });
+const q = process.argv; (q[2] === 'chunk' ? work(q[3], q[4], +q[5], +q[6], +q[7], +q[8], +q[9]) : main()).catch(e => { console.error(e); process.exit(1); });

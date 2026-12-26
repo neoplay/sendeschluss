@@ -8,7 +8,7 @@
     "start": "npm run build && esbuild --servedir=dist --serve=8080",
     "test:start": "node test/start.cjs",
     "test:pwa": "node test/pwa.cjs",
-    "test:layout": "node test/layout.cjs echt && node test/layout.cjs lang"
+    "test:layout": "node test/layout.cjs real && node test/layout.cjs long"
   },
   "dependencies": {
     "@fontsource/pixelify-sans": "^5.3.1",

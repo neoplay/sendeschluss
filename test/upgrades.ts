@@ -1,6 +1,6 @@
-// Lohnt sich der Ausbau? Bot baut eine feste Reihenfolge, Tele Tusch spielt immer gleich.
+// Do upgrades pay off? A bot builds in a fixed order, Tele Tusch always plays the same.
 import * as S from '../src/sim';
-const plans: Record<string, S.UpgradeId[]> = { nichts: [], mast: ['mast', 'mast', 'mast'], werbung: ['werbung', 'werbung', 'werbung'], strom: ['strom', 'strom', 'strom'], lager: ['lager', 'lager', 'lager'], gemischt: ['strom', 'werbung', 'mast', 'strom', 'werbung'] };
+const plans: Record<string, S.UpgradeId[]> = { none: [], mast: ['mast', 'mast', 'mast'], ads: ['ads', 'ads', 'ads'], power: ['power', 'power', 'power'], storage: ['storage', 'storage', 'storage'], mixed: ['power', 'ads', 'mast', 'power', 'ads'] };
 for (const [name, plan] of Object.entries(plans)) {
   let me = 0, win = 0, up = 0; const N = 50;
   for (let i = 0; i < N; i++) {

@@ -84,7 +84,7 @@ Danach läuft das Spiel auf `http://localhost:8080`. `npm run build` legt es fer
 
 Aller Zufall kommt aus dem Startcode (`dice` in `src/sim.ts`), Neuladen ändert also nichts.
 
-Die Lizenztexte von PixiJS, den Schriften und den übrigen Bibliotheken landen beim Bauen in `dist/LIZENZEN.txt` und liegen neben dem gehosteten Spiel.
+Die Lizenztexte von PixiJS, den Schriften und den übrigen Bibliotheken landen beim Bauen in `dist/LICENSES.txt` und liegen neben dem gehosteten Spiel.
 
 <details>
 <summary>Tests</summary>
@@ -94,9 +94,9 @@ Die Lizenztexte von PixiJS, den Schriften und den übrigen Bibliotheken landen b
 - `npm run test:pwa`: Installation, Offline-Betrieb und Updates
 - `npm run test:layout`: sucht Überlappungen auf allen Bildschirmen, braucht Playwright mit Chromium und vorher `npm run build`
 - `node test/touch.cjs`: spielt alle Fingergesten durch, braucht ebenfalls Playwright
-- `npx tsx test/messen.ts`: Siegchancen vorher und nachher, Aufruf steht oben in der Datei
-- `npx tsx test/lang.ts 0|1|2`: Schwierigkeit langer Partien
-- `npx tsx test/ausbau.ts`: ob sich jeder Ausbau lohnt
-- `node test/ton.cjs [Ordner]`: misst alle Stücke und Geräusche und schreibt sie auf Wunsch als WAV
+- `npx tsx test/measure.ts`: Siegchancen vorher und nachher, Aufruf steht oben in der Datei
+- `npx tsx test/longrun.ts 0|1|2`: Schwierigkeit langer Partien
+- `npx tsx test/upgrades.ts`: ob sich jeder Ausbau lohnt
+- `node test/sound.cjs [Ordner]`: misst alle Stücke und Geräusche und schreibt sie auf Wunsch als WAV
 
 </details>

@@ -1,9 +1,9 @@
-// Wird gerade mit dem Finger gespielt? Mit Maus und Tastatur bleibt alles, wie es ist.
+// Is the game being played with a finger right now? With mouse and keyboard everything stays as it is.
 const coarse = matchMedia('(hover: none) and (pointer: coarse)').matches;
 export const input = { touch: coarse };
-/** Handy: Finger als Eingabe und zu wenig Platz für die Oberfläche */
+/** Phone: finger input and too little room for the interface */
 export const tiny = () => coarse && Math.min(innerWidth, innerHeight) < 500;
-/** Ruft changed auf, sobald zwischen Finger und Maus gewechselt wird. Erst nach dem Ereignis, damit der erste Tipp noch ankommt. */
+/** Calls changed as soon as input switches between finger and mouse. Only after the event, so the first tap still gets through. */
 export function watchInput(changed: () => void) {
   addEventListener('pointerdown', e => { const t = e.pointerType === 'touch'; if (t !== input.touch) { input.touch = t; setTimeout(changed); } }, true);
 }

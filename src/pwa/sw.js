@@ -1,9 +1,9 @@
-// Service Worker: macht Sendeschluss installierbar und offline spielbar.
-// BUILD und FILES (Datei → Prüfsumme) setzt scripts/build.mjs ein, jeder andere Stand bekommt so von selbst einen neuen Speicher.
+// Service worker: makes Sendeschluss installable and playable offline.
+// BUILD and FILES (file → checksum) are filled in by scripts/build.mjs, so every different build gets a new cache by itself.
 const BUILD = '__BUILD__', FILES = __FILES__;
 const PREFIX = 'sendeschluss-', CACHE = PREFIX + BUILD, at = f => new URL(f, self.registration.scope).href;
 
-/** Holt fehlende Dateien. Die Prüfsumme verhindert, dass sich alte und neue Dateien mischen, die Adresse umgeht den Zwischenspeicher von GitHub. */
+/** Fetches missing files. The checksum keeps old and new files from mixing, the address bypasses GitHub's cache. */
 async function fill() {
   const c = await caches.open(CACHE);
   await Promise.all(Object.entries(FILES).map(async ([f, sum]) => {
@@ -13,10 +13,10 @@ async function fill() {
   }));
 }
 self.addEventListener('install', e => e.waitUntil(fill().then(() => self.skipWaiting())));
-// Nur eigene alte Speicher löschen: Unter derselben Adresse liegen noch andere Spiele
+// Only delete our own old caches: other games live under the same address
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith(PREFIX) && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
-// Die Seite meldet sich bei jedem Start. Hat jemand den Speicher geleert, wird er wieder gefüllt.
-self.addEventListener('message', e => { if (e.data === 'auffrischen') e.waitUntil(fill().catch(() => {})); });
+// The page checks in on every start. If someone cleared the storage, it is filled again.
+self.addEventListener('message', e => { if (e.data === 'refresh') e.waitUntil(fill().catch(() => {})); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || u.searchParams.has('v')) return;
   const f = u.origin + u.pathname === self.registration.scope ? at('index.html') : u.origin + u.pathname; if (!Object.keys(FILES).some(n => at(n) === f)) return;

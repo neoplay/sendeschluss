@@ -1,8 +1,8 @@
-// Alle Sprüche, Schlagzeilen und Gerüchte. Auswahl nach Lage und Startcode, damit Neuladen nichts ändert.
+// All lines, headlines and rumours. Chosen by situation and start code, so reloading changes nothing.
 import * as S from './sim';
 
 const euro = S.euro, pickOne = (s: S.State, list: string[], ...why: (string | number)[]) => list[Math.floor(S.dice(s, 'text', ...why)() * list.length)];
-/** Zahlen des gerade beendeten Abends */
+/** Figures of the evening that just ended */
 export function evening(s: S.State) {
   const me = s.stations[0], items = S.planOf(me, s.day), n = Math.max(1, s.curve.length), avg = s.stations.map((_, i) => s.curve.reduce((v, q) => v + q[i + 1], 0) / n);
   const shows = items.filter(x => x.k !== 'w' && x.n).sort((a, b) => S.average(b) - S.average(a)), foe = avg.indexOf(Math.max(...avg.slice(1)), 1);
@@ -10,16 +10,16 @@ export function evening(s: S.State) {
     failed: items.filter(x => x.paid === 0).length, paid: items.filter(x => x.paid).length, spots: items.filter(x => x.k === 'w').length, late: s.minute - 1440, news: items.find(x => x.k === 'n' && x.n) };
 }
 
-/** Die Ausgabe des gerade beendeten Tages */
+/** The issue for the day that just ended */
 export function paperOf(s: S.State): S.Paper {
   const me = s.stations[0], b = S.planOf(me, s.day).filter(x => x.k !== 'w').sort((p, q) => S.average(q) - S.average(p))[0], av = (q: number) => Math.round(s.curve.reduce((n, h) => n + h[q], 0) / Math.max(1, s.curve.length));
   return { day: s.day, end: s.minute, left: s.days ? s.days - s.day : null, over: s.phase === 'over', ...headline(s), best: b ? { what: b.k === 'n' ? 'news' : S.PROGRAMMES[b.id].genre, title: S.titleOf(me, { ...b, ep: undefined }), at: b.at, v: Math.round(S.average(b)) } : null,
-    avg: s.stations.map((_, i) => av(i + 1)), log: { ...me.dayLog }, cash: me.cash, worth: s.stations.map(S.worth), prize: s.goal.state === 'geschafft' ? s.goal.reward : 0 };
+    avg: s.stations.map((_, i) => av(i + 1)), log: { ...me.dayLog }, cash: me.cash, worth: s.stations.map(S.worth), prize: s.goal.state === 'done' ? s.goal.reward : 0 };
 }
-/** Legt die heutige Ausgabe ins Archiv, die ältesten fallen nach 60 Tagen heraus */
+/** Puts today's issue into the archive, the oldest drop out after 60 days */
 export function keepPaper(s: S.State) { s.papers = [...s.papers.filter(p => p.day !== s.day), paperOf(s)].slice(-60); }
 
-/** Schlagzeile und Unterzeile des Funkblatts, nie dieselbe wie am Vortag */
+/** Headline and subline of the newspaper, never the same as the day before */
 export function headline(s: S.State): { head: string; sub: string } {
   if (s.press?.day !== s.day) s.press = { day: s.day, ...compose(s, s.press?.head ?? '') };
   return { head: s.press!.head, sub: s.press!.sub };
@@ -33,8 +33,8 @@ function compose(s: S.State, before: string): { head: string; sub: string } {
   }
   const genre = e.best?.k === 'p' ? S.PROGRAMMES[e.best.id].genre : null, title = e.best ? S.titleOf(e.me, { ...e.best, ep: undefined }) : '';
   const byGenre: Record<S.GenreId, string[]> = {
-    krimi: ['Stadt im Krimifieber', 'Alle wissen, wer es war'], komoedie: ['Gelächter bis zum Marktplatz', 'Stadt lacht, Nachbarn klopfen'], abenteuer: ['Fernweh legt Reisebüro lahm', 'Stadt packt den Rucksack'], doku: ['Plötzlich sind alle Experten', 'Stadt wird schlauer'],
-    show: ['Applaus aus allen Fenstern', 'Glitzer liegt in der Luft'], kinder: ['Kinder besetzen das Sofa', 'Zubettgehen fällt aus'], romanze: ['Taschentücher ausverkauft', 'Stadt schluchzt im Chor'], grusel: ['Keiner geht mehr in den Keller', 'Nachtlichter ausverkauft'],
+    crime: ['Stadt im Krimifieber', 'Alle wissen, wer es war'], comedy: ['Gelächter bis zum Marktplatz', 'Stadt lacht, Nachbarn klopfen'], adventure: ['Fernweh legt Reisebüro lahm', 'Stadt packt den Rucksack'], documentary: ['Plötzlich sind alle Experten', 'Stadt wird schlauer'],
+    show: ['Applaus aus allen Fenstern', 'Glitzer liegt in der Luft'], kids: ['Kinder besetzen das Sofa', 'Zubettgehen fällt aus'], romance: ['Taschentücher ausverkauft', 'Stadt schluchzt im Chor'], horror: ['Keiner geht mehr in den Keller', 'Nachtlichter ausverkauft'],
   };
   const c: [boolean, number, string[], string][] = [
     [!e.shows, 9, ['Testbild verzückt Kunstkritiker', 'Stille auf allen Bildschirmen', `${me} sendet: nichts`], 'Ein ganzer Abend ohne Programm. Mutig.'],
@@ -44,7 +44,7 @@ function compose(s: S.State, before: string): { head: string; sub: string } {
     [e.gap <= 0.5 && e.shows > 0, 5, [`${foe} hängt alle ab`, `${me} sucht sein Publikum`, `Wo sind die Zuschauer hin?`], `Die meisten Fernseher zeigten ${foe}.`],
     [Math.abs(e.gap - 1) < 0.05, 7, ['Fotofinish im Quotenduell', 'Stadt kann sich nicht entscheiden', 'Unentschieden, fast'], `${me} und ${foe} trennten nur wenige Haushalte.`],
     [e.win && s.stats.wins >= 3, 5, [`${me} nicht zu stoppen`, 'Schon wieder die Nummer eins', 'Siegesserie geht weiter'], `${s.stats.wins} Abende in Folge ganz vorn.`],
-    [s.goal.state === 'geschafft', 2, [`${me} liefert`, 'Ziel erreicht, Kuchen im Foyer'], `Das Tagesziel brachte ${euro(s.goal.reward)} Prämie.`],
+    [s.goal.state === 'done', 2, [`${me} liefert`, 'Ziel erreicht, Kuchen im Foyer'], `Das Tagesziel brachte ${euro(s.goal.reward)} Prämie.`],
     [e.late >= 45, 4, ['Nachteulen feiern Überlänge', 'Stadt verschläft den Wecker'], `Sendeschluss war erst um ${S.clock(s.minute)} Uhr.`],
     [e.spots >= 9, 4, ['Reklame, Reklame, Reklame', 'Zwischen der Werbung lief ein Film'], `${e.spots} Spots an einem Abend, wir haben mitgezählt.`],
     [e.best?.k === 'n', 6, ['Nachrichten schlagen jeden Film', 'Alle wollen es genau wissen'], 'Die Redaktion bittet um größere Kaffeetassen.'],
@@ -57,60 +57,60 @@ function compose(s: S.State, before: string): { head: string; sub: string } {
   const hit = fit.find(q => (r -= q.w) < 0) ?? fit[fit.length - 1]; return { head: pickOne(s, hit.heads, 'kopf', s.day), sub: hit.sub };
 }
 
-/** Begrüßung, passend zu gestern, Kontostand und Tageszeit */
+/** Greeting to suit yesterday, the bank balance and the time of day */
 export function greeting(s: S.State, room: string): string {
   const me = s.stations[0], y = s.last, poor = me.cash < 40_000, rich = me.cash > 600_000, out: string[] = [], add = (ok: unknown, ...t: string[]) => { if (ok) out.push(...t); };
-  if (room === 'boerse') {
+  if (room === 'exchange') {
     add(s.day === 1, 'Rollo Spulmann, Filme aller Art! Aber fix, die Konkurrenz kommt gegen 13 und 16 Uhr.');
     add(s.day > 1 && s.minute < 780, 'Du bist früh dran! Die Konkurrenz schläft noch.', 'Frische Ware! Das Klebeband ist noch warm.', 'Schnell, bevor die anderen kommen!');
     add(s.minute >= 960, 'Viel ist nicht mehr da, aber alles mit Liebe.', 'Reste sind auch Filme!'); add(poor, 'Oh, dünner Geldbeutel? Unten links wird es billiger.', 'Ich nehme auch gebrauchte Kassetten.'); add(rich, 'Mein Lieblingskunde! Darf es etwas Teures sein?');
     add(s.market.length < 5, 'Das Regal ist fast leer. Morgen kommt Nachschub.', 'Leergekauft! Ich verkaufe dir gern das Regal.', 'Nur noch Staub, und der ist unverkäuflich.'); add(s.day > 1, 'Rollo Spulmann, immer eine Rolle voraus!', 'Anfassen erlaubt, Knicken verboten.', 'Was darf es sein, Drama oder Dackel?');
-  } else if (room === 'werbung') {
+  } else if (room === 'ads') {
     add(s.day === 1, 'Dita Knapp, Werbung. Quote gegen Geld. Keine Quote, kein Geld.'); add(y && y.failed >= 2, `Gestern ${y?.failed} geplatzte Spots. Soll ich das einrahmen?`, 'Die Kunden haben angerufen. Leise war es nicht.');
     add(y && y.paid >= 5, `${y?.paid} bezahlte Spots gestern. Du darfst dich setzen.`, 'Die Kunden schwärmen. Ich bin fast gerührt.'); add(me.contracts.some(c => c.due === s.day), 'Heute läuft ein Vertrag aus. Nur so als Hinweis.');
     add(me.contracts.length >= S.MAX_CONTRACTS, 'Vier Verträge? Mehr passt nicht in meine Mappe.'); add(!me.contracts.length && s.day > 1, 'Kein einziger Vertrag? Mutig. Oder pleite.'); add(s.day > 1, 'Kurz und knapp: Was willst du unterschreiben?', 'Kaffee ist alle, Verträge sind da.', 'Lies das Kleingedruckte. Ich habe es selbst verkleinert.');
-  } else if (room === 'redaktion') {
+  } else if (room === 'newsroom') {
     add(s.day === 1, 'Ida Eilig, Redaktion! 15 Minuten, gute Mischung, das Stärkste zuerst. Los, los!'); add((me.habit?.streak ?? 0) >= 3, `${me.habit?.streak} Tage zur gleichen Zeit! Die Leute stellen ihre Uhr nach uns.`);
     add(S.newsUsed(s, me) === S.NEWS_LEN, 'Randvoll! So gefällt mir das.', '15 Minuten! Ich könnte platzen, vor Freude.'); add(s.minute > 1140, 'Um diese Zeit noch Neues? Immer her damit!'); add(S.ticker(s).some(r => r.power > 85), 'Da ist ein Knaller im Ticker! Siehst du ihn?', 'Da ist was Großes drin, ich rieche es!');
     add(s.day > 1, 'Schnell, der Ticker tickt!', 'Keine Zeit für Hallo. Hallo!', 'Alte Meldungen sind wie altes Brot. Greif zu den frischen.', 'Ich habe drei Telefone und nur zwei Ohren.');
-  } else if (room === 'labor') {
+  } else if (room === 'lab') {
     const on = !!me.now; add(on, 'Die Messgeräte glühen! Sehen Sie selbst.', 'Pst, ich zähle! 211, 212, 213 ...'); add(!on && s.day === 1, 'Prozent mein Name, Doktor Prozent. Hier wird gezählt, wer zuschaut.');
     add(!on && y?.win, 'Gestern lagen Sie vorn. Statistisch gesehen erfreulich!', 'Platz eins! Ich habe dreimal nachgerechnet.'); add(!on && y && !y.win, 'Gestern war kein guter Tag. Sagen die Zahlen, nicht ich.', 'Drehen wir die Kurve um, sieht sie gut aus.'); add(!on && s.day > 1, 'Ab 18 Uhr wird gemessen. Bis dahin poliere ich Nullen.', 'Neun von zehn Zuschauern sind Zuschauer.', 'Kennen Sie schon mein Merkblatt?');
-  } else if (room === 'kantine') out.push('Eintopf ist aus. Gerüchte hab ich noch.', 'Setz dich! Der Pudding wackelt vor Neuigkeiten.', 'Ich koche nur, ich lausche nie. Fast nie.', 'Heute frisch: Kartoffelsalat und Klatsch.', 'Wer hier isst, erfährt mehr als in den Nachrichten.');
+  } else if (room === 'canteen') out.push('Eintopf ist aus. Gerüchte hab ich noch.', 'Setz dich! Der Pudding wackelt vor Neuigkeiten.', 'Ich koche nur, ich lausche nie. Fast nie.', 'Heute frisch: Kartoffelsalat und Klatsch.', 'Wer hier isst, erfährt mehr als in den Nachrichten.');
   else if (room === 'foyer') { add(s.day === 1, 'Guten Tag! Neu hier? Am Anschlag steht, wie der Hase läuft.'); add(y?.win, 'Meine Schwester hat gestern Sie geschaut!'); add(y && !y.win, 'Kopf hoch! Der Hausmeister schaut noch zu.'); add(s.day > 1, 'Füße abtreten, bitte!', 'Post war da. Nur Rechnungen.', 'Der Aufzug hat heute gute Laune.', 'Schlüssel Nummer drei fehlt schon wieder.'); }
-  else if (room === 'dach') { add(me.build, 'Wir schrauben schon! Morgen früh ist alles fertig.'); add(!me.build && s.day === 1, 'Toni Kabel, Technik! Was soll ich ausbauen? Ein Auftrag am Tag, fertig bis morgen.'); add(!me.build && S.UPGRADE_IDS.every(id => me.up[id] >= 3), 'Alles ausgebaut! Jetzt poliere ich nur noch.'); add(!me.build && poor, 'Ohne Geld kein Kabel. Tut mir leid.'); add(!me.build && s.day > 1, 'Schöne Aussicht, was? Und so viel Platz für Technik!', 'Mein Schraubenschlüssel langweilt sich.', 'Bei Wind singt der Mast. Falsch, aber laut.'); }
+  else if (room === 'roof') { add(me.build, 'Wir schrauben schon! Morgen früh ist alles fertig.'); add(!me.build && s.day === 1, 'Toni Kabel, Technik! Was soll ich ausbauen? Ein Auftrag am Tag, fertig bis morgen.'); add(!me.build && S.UPGRADE_IDS.every(id => me.up[id] >= 3), 'Alles ausgebaut! Jetzt poliere ich nur noch.'); add(!me.build && poor, 'Ohne Geld kein Kabel. Tut mir leid.'); add(!me.build && s.day > 1, 'Schöne Aussicht, was? Und so viel Platz für Technik!', 'Mein Schraubenschlüssel langweilt sich.', 'Bei Wind singt der Mast. Falsch, aber laut.'); }
   return out.length ? pickOne(s, out, room, s.day, Math.floor(s.minute / 60)) : '';
 }
 
-/** Antworten auf das, was du gerade getan hast */
+/** Replies to what you have just done */
 export const REPLIES = {
-  gekauft: ['Gute Wahl! Liegt schon im Programmbüro.', 'Eingepackt! Wartet im Programmbüro.', 'Verkauft! Die Kassette ist schon oben.'],
-  verkauft: ['Abgemacht, das Geld ist auf deinem Konto.', 'Hand drauf! Das Geld ist unterwegs.', 'Danke! Ich finde schon einen Dummen.'],
-  zumVerkauf: ['Zeig mal, was du loswerden willst.', 'Ausmisten? Ich hole die Lupe.', 'Na, was drückt im Regal?'],
-  zumKauf: ['Zurück zur Neuware!', 'Jetzt aber wieder die guten Sachen!', 'So, und nun wird eingekauft.'],
-  knaller: ['Das ist ein Knaller! Ab in die Sendung.', 'Ha! Das wird Stadtgespräch!'],
-  meldung: ['Nehmen wir.', 'Passt, wackelt, ist gekauft.'],
-  alt: ['Ganz schön alt, aber bitte.', 'Neu ist anders, aber gut.'],
-  raus: ['Raus damit!', 'Ab in den Papierkorb!'],
-  abend: ['Zahlen lügen nie. Fast nie.', 'Schauen wir, wer geschaut hat!'],
-  ausbau: ['Wird gemacht! Morgen früh läuft alles.', 'Schon am Schrauben! Bis morgen steht es.'],
+  bought: ['Gute Wahl! Liegt schon im Programmbüro.', 'Eingepackt! Wartet im Programmbüro.', 'Verkauft! Die Kassette ist schon oben.'],
+  sold: ['Abgemacht, das Geld ist auf deinem Konto.', 'Hand drauf! Das Geld ist unterwegs.', 'Danke! Ich finde schon einen Dummen.'],
+  toSell: ['Zeig mal, was du loswerden willst.', 'Ausmisten? Ich hole die Lupe.', 'Na, was drückt im Regal?'],
+  toBuy: ['Zurück zur Neuware!', 'Jetzt aber wieder die guten Sachen!', 'So, und nun wird eingekauft.'],
+  scoop: ['Das ist ein Knaller! Ab in die Sendung.', 'Ha! Das wird Stadtgespräch!'],
+  report: ['Nehmen wir.', 'Passt, wackelt, ist gekauft.'],
+  stale: ['Ganz schön alt, aber bitte.', 'Neu ist anders, aber gut.'],
+  out: ['Raus damit!', 'Ab in den Papierkorb!'],
+  evening: ['Zahlen lügen nie. Fast nie.', 'Schauen wir, wer geschaut hat!'],
+  upgrade: ['Wird gemacht! Morgen früh läuft alles.', 'Schon am Schrauben! Bis morgen steht es.'],
 };
 const said = new Map<string, string>();
-/** Eine passende Antwort, nie zweimal hintereinander dieselbe */
+/** A suitable reply, never the same one twice in a row */
 export function reply(s: S.State, key: keyof typeof REPLIES): string { const t = pickOne(s, REPLIES[key].filter(q => q !== said.get(key)), 'antwort', key, s.day, s.minute); said.set(key, t); return t; }
-/** Unterzeilen auf dem Titelbild */
+/** Sublines on the title screen */
 export const TAGLINES = ['Eine Stadt. Ein Aufzug. Und Quote, Quote, Quote.', 'Sechs Stunden Programm. Und alle schauen zu.', 'Bitte bleiben Sie dran. Bitte!', 'Wer umschaltet, verpasst was.'];
 
 const VISITS: Record<string, string[]> = {
   foyer: ['Schöne Schlüssel.', 'Wir kommen wieder.', 'Ist die Klingel echt?', 'Nett habt ihr es hier. Noch.'],
-  kantine: ['Ist der Eintopf von heute?', 'Mmh, Pudding.', 'Bei uns gibt es nur Kekse.', 'Einmal Klatsch, bitte.'],
-  labor: ['Ist die Kurve da unsere?', 'Nur mal schauen!', 'So viele Knöpfe.', 'Zählt ihr auch mich?'],
-  redaktion: ['Ich war nie hier.', 'Schreibt ihr das etwa auf?', 'Gibt es was Neues?', 'Nicht zitieren!'],
+  canteen: ['Ist der Eintopf von heute?', 'Mmh, Pudding.', 'Bei uns gibt es nur Kekse.', 'Einmal Klatsch, bitte.'],
+  lab: ['Ist die Kurve da unsere?', 'Nur mal schauen!', 'So viele Knöpfe.', 'Zählt ihr auch mich?'],
+  newsroom: ['Ich war nie hier.', 'Schreibt ihr das etwa auf?', 'Gibt es was Neues?', 'Nicht zitieren!'],
 };
-/** Wohin ein Einkäufer nach Besorgung n noch schlendert und was er dort sagt. Rein optisch, je Startcode und Tag fest. */
+/** Where a buyer strolls after errand n and what they say there. Purely visual, fixed per start code and day. */
 export function detour(s: S.State, rival: number, n: number): { room: string; line: string } {
   const tusch = S.slotOf(s.stations[rival + 1]) === 1, r = S.dice(s, 'abstecher', s.day, S.slotOf(s.stations[rival + 1]), n);
-  const list = n === 0 ? (tusch ? ['foyer', 'kantine'] : ['kantine', 'kantine', 'foyer']) : n === 1 ? ['kantine'] : tusch ? ['labor', 'labor', 'redaktion', 'kantine'] : ['kantine', 'kantine', 'redaktion', 'labor'];
+  const list = n === 0 ? (tusch ? ['foyer', 'canteen'] : ['canteen', 'canteen', 'foyer']) : n === 1 ? ['canteen'] : tusch ? ['lab', 'lab', 'newsroom', 'canteen'] : ['canteen', 'canteen', 'newsroom', 'lab'];
   const room = list[Math.floor(r() * list.length)]; return { room, line: VISITS[room][Math.floor(r() * VISITS[room].length)] };
 }
 
@@ -120,21 +120,21 @@ const GOSSIP = [
   'Drei Spots am Stück, und meine Frau schaltet um. Jedes Mal.', 'Serien muss man regelmäßig zeigen. Sonst vergessen die Leute, wer wen geheiratet hat.', 'Eine frisch gezeigte Kassette braucht Ruhe. Wie mein Teig.', 'Nachrichten immer zur gleichen Zeit! Meine Mutter schwört darauf.', 'Doktor Prozent zählt sogar die Erbsen im Eintopf.',
   'Im dritten Stock spukt es. Oder jemand macht Überstunden.', 'Wer jeden Abend dasselbe sendet, den durchschauen die anderen.', 'Das Sofa in deinem Büro? Da schläft mittags die halbe Belegschaft.', 'Der Eintopf von gestern ist der Star von heute.',
 ];
-/** Was die Kantine heute erzählt: erst Handfestes über die Konkurrenz, dann Klatsch */
+/** What the canteen talks about today: first solid news about the rivals, then gossip */
 export function rumours(s: S.State): string[] {
   const out: string[] = [];
   s.stations.slice(1).forEach((r, i) => {
     const say = (id: string, ...t: string[]) => out.push(pickOne(s, t, 'geruecht', id, i, s.day)), re = S.reaction(s, i + 1), w = S.aiWant(s, i + 1), n = s.errands[i], big = S.planOf(r, s.day).find(x => x.k === 'p' && S.endOf(x) > 1200), g = re && S.GENRES[re.genre].name;
-    if (re && s.minute < 1200) { if (re.kind === 'weich') say('re', `${r.name} hat genug von deinem Genre ${g}. Heute wollen sie lieber die Gruppe ${S.GROUPS[re.group].name} holen.`, `Bei ${r.name} heißt es: Finger weg von ${g}! Sie zielen heute auf die Gruppe ${S.GROUPS[re.group].name}.`); else { const at = S.clock(Math.max(1140, re.at - 10)); say('re', `${r.name} will dir heute das Genre ${g} streitig machen, und zwar schon ab ${at}!`, `Vorsicht! ${r.name} plant ${g} gegen dich. Start ${at}, hab ich gehört.`); } }
+    if (re && s.minute < 1200) { if (re.kind === 'dodge') say('re', `${r.name} hat genug von deinem Genre ${g}. Heute wollen sie lieber die Gruppe ${S.GROUPS[re.group].name} holen.`, `Bei ${r.name} heißt es: Finger weg von ${g}! Sie zielen heute auf die Gruppe ${S.GROUPS[re.group].name}.`); else { const at = S.clock(Math.max(1140, re.at - 10)); say('re', `${r.name} will dir heute das Genre ${g} streitig machen, und zwar schon ab ${at}!`, `Vorsicht! ${r.name} plant ${g} gegen dich. Start ${at}, hab ich gehört.`); } }
     if (n < 3 && w !== undefined) { const t = S.PROGRAMMES[w].title, at = n < 1 ? '13' : '16'; say('kauf', `${r.name} schwärmt von „${t}“. Der Einkauf kommt gegen ${at} Uhr!`, `„${t}“ steht bei ${r.name} ganz oben auf dem Zettel. Gegen ${at} Uhr kaufen sie.`, `Pst! ${r.name} will „${t}“. Wenn du vor ${at} Uhr da bist ...`); }
     if (s.minute >= 1070 && s.minute < 1200 && big) { const t = S.PROGRAMMES[big.id].title; say('film', `Um Punkt ${S.clock(big.at)} startet bei ${r.name} „${t}“. Wer früher anfängt, hat die Leute schon!`, `${r.name} bringt heute „${t}“, Beginn ${S.clock(big.at)}. Stand auf einer Serviette.`); }
     if (r.build) say('bau', `${r.name} lässt gerade bauen: ${S.UPGRADES[r.build].name}. Hab ich vom Elektriker.`, `Bei ${r.name} wird gebohrt. Es geht um: ${S.UPGRADES[r.build].name}.`);
     say('geld', `${r.name} hat ${euro(r.cash)} auf dem Konto, sagt die Putzkolonne.`, `Kontostand bei ${r.name}: ${euro(r.cash)}. Der Zettel lag im Müll.`);
   });
-  const talk = S.cityOf(s).talk; out.push(talk[(s.day - 1) % talk.length]); // täglich ein Tipp über die Stadt
+  const talk = S.cityOf(s).talk; out.push(talk[(s.day - 1) % talk.length]); // one tip about the city per day
   const r = S.dice(s, 'klatsch', s.day), pool = [...GOSSIP]; for (let i = 0; i < 5; i++) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]); return out;
 }
-/** Kommentar beim Ansehen eines Films */
+/** Comment when looking at a film */
 export function opinion(s: S.State, id: number, sell: boolean): string {
   const q = S.PROGRAMMES[id].quality; if (sell) return pickOne(s, ['Gebraucht nehme ich das. Je frischer, desto mehr zahl ich.', 'Na, die hat schon Abende gesehen.', 'Ich mache dir einen ehrlichen Preis. Ehrlich!'], 'ankauf', id);
   return pickOne(s, q > 75 ? ['Ein Juwel! Das wollen alle sehen.', 'Davon träumt die Konkurrenz.', 'Teuer, aber jeden Knopf wert!'] : q > 50 ? ['Solide Ware, kann man senden.', 'Damit machst du nichts falsch.', 'Ein ehrlicher Film für einen ehrlichen Abend.'] : ['Naja. Billig ist es ja.', 'Das Plakat ist besser als der Film.', 'Meine Tante mag ihn. Nur meine Tante.'], 'film', id);

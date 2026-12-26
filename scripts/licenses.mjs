@@ -1,4 +1,4 @@
-// Sammelt die Lizenztexte aller Bibliotheken und Schriften, die im gebauten Spiel stecken.
+// Collects the licence texts of all libraries and fonts contained in the built game.
 import fs from 'node:fs';
 export function licenses(meta) {
 const inputs = Object.values(meta.outputs)[0].inputs;

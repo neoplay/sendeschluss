@@ -1,4 +1,4 @@
-// Wie schwer sind lange Partien? Bot gegen Gegner, Zwischenstand an Tag 10, 20 und 30. Aufruf: npx tsx test/lang.ts <Stufe 0-2>
+// How hard are long games? Bot against rivals, standings on days 10, 20 and 30. Usage: npx tsx test/longrun.ts <level 0-2>
 import * as S from '../src/sim';
 const level = Number(process.argv[2] ?? 1), N = 16;
 for (const riv of [[0], [0, 1]]) {

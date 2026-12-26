@@ -1,13 +1,13 @@
-// Baut das fertige Spiel nach dist/: Bündel, Seite, App-Dateien, Lizenztexte und den Service Worker mit Prüfsummen.
+// Builds the finished game into dist/: bundle, page, app files, licence texts and the service worker with checksums.
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import { licenses } from './lizenzen.mjs';
+import { licenses } from './licenses.mjs';
 
 const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 fs.rmSync('dist', { recursive: true, force: true }); fs.mkdirSync('dist');
 const { metafile } = await build({ entryPoints: ['src/main.ts'], bundle: true, format: 'iife', target: 'es2022', minifySyntax: true, minifyWhitespace: true, loader: { '.woff2': 'dataurl' }, define: { VERSION: JSON.stringify(version) }, outfile: 'dist/game.js', metafile: true });
-fs.copyFileSync('src/index.html', 'dist/index.html'); fs.cpSync('src/pwa', 'dist', { recursive: true }); fs.writeFileSync('dist/LIZENZEN.txt', licenses(metafile));
+fs.copyFileSync('src/index.html', 'dist/index.html'); fs.cpSync('src/pwa', 'dist', { recursive: true }); fs.writeFileSync('dist/LICENSES.txt', licenses(metafile));
 
 const files = fs.readdirSync('dist', { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => f !== 'sw.js' && fs.statSync('dist/' + f).isFile()).sort();
 const sums = Object.fromEntries(files.map(f => [f, 'sha256-' + createHash('sha256').update(fs.readFileSync('dist/' + f)).digest('base64')]));
