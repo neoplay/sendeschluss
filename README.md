@@ -15,17 +15,18 @@ Leite deinen eigenen Fernsehsender und schlag die Konkurrenz, bevor das Testbild
 
 ## Worum geht es?
 
-Sendeschluss ist eine TV-Sender-Simulation in Pixelgrafik für den Browser. Du läufst durch dein Funkhaus, kaufst Filme und Serien, füllst die Nachrichten, holst Werbeverträge und planst jeden Abend auf fünf Minuten genau. Am Ende gewinnt der wertvollste Sender.
+Herzlichen Glückwunsch, du leitest jetzt einen Fernsehsender! Vier Stockwerke, ein Aufzug und ein Sendeplan, auf dem noch gar nichts steht. Um 18 Uhr geht es auf Sendung, und irgendwer muss bis dahin Filme kaufen, Nachrichten füllen und Werbekunden bei Laune halten. Dieser Irgendwer bist du. Am Ende gewinnt der wertvollste Sender, der Rest zeigt Testbild.
 
-- 📼 **96 Filme und Serien:** von „Der Pasta-Pate“ bis „Das Schweigen der Hämmer“, jeder Titel mit Genre, Qualität und eigenem Publikum.
-- 🕗 **Programm nach Maß:** Zieh Kassetten und Spots auf den Sendeplan und sieh sofort, wie viele voraussichtlich zuschauen.
-- 📺 **Ein oder zwei Gegner:** Tele Tusch und TV Zickzack kaufen dir Filme weg, reagieren auf deine Gewohnheiten und fahren mit demselben Aufzug.
-- 📰 **Fünfzehn Minuten Nachrichten:** Wähle aus dem Ticker, bevor die Meldungen alt werden.
-- 💰 **Quote gegen Geld:** Werbekunden zahlen nur, wenn genug Leute zuschauen.
-- 🏙️ **Jede Stadt ist anders:** Das Quotenlabor verrät, wer bei dir was mag und wann vor dem Fernseher sitzt.
-- 🎲 **Startcodes:** Gleicher Code, gleiche Stadt, gleiche Startkassetten, gleiches Angebot.
+- 📼 **96 Filme und Serien:** Rollo von der Filmbörse schwört auf jeden einzelnen, von „Der Pasta-Pate“ bis „Das Schweigen der Hämmer“. Anfassen erlaubt, Knicken verboten.
+- 🕗 **Ein Sendeplan auf fünf Minuten genau:** Kassette hinziehen, Prognose ablesen, Kassette woanders hinziehen. So geht Fernsehen.
+- 📺 **Ein oder zwei Gegner:** Tele Tusch und TV Zickzack schnappen dir Filme weg, durchschauen deine Gewohnheiten und stehen vor demselben Aufzug. Vortritt hat, wer zuerst da war.
+- 📰 **Fünfzehn Minuten Nachrichten:** Ida Eilig hat keine Zeit, und ihre Meldungen werden auch nicht jünger.
+- 💰 **Werbung:** Dita Knapp macht es kurz. Schauen genug Leute zu, gibt es Geld. Sonst nicht.
+- 🏙️ **Jede Stadt tickt anders:** Doktor Prozent hat nachgezählt, wer bei dir was mag und wann vor dem Fernseher sitzt. Dreimal.
+- 🍲 **Eine Kantine:** Der Koch lauscht nie. Er weiß nur zufällig, was die Konkurrenz vorhat.
+- 🎲 **Startcodes:** Gleicher Code, gleiche Stadt, gleiche Kassetten. Neuladen hilft also nicht, wir haben es versucht.
 
-Drei Schwierigkeitsgrade, 10 Tage, 30 Tage oder endlos.
+Drei Schwierigkeitsgrade, 10 Tage, 30 Tage oder endlos. Bitte bleiben Sie dran.
 
 ## Spielen
 
