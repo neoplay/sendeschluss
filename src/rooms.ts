@@ -288,7 +288,7 @@ export class Rooms {
   private tapeShelf(s: S.State, st: S.Station) {
     const per = 10, lib = st.library.filter(o => this.fits(o, this.filter)).sort((a, b) => SORTS[this.sort][1](a, b, this.startOf)); this.pager(lib.length, per, 872, 572, 230, { x: 860, y: 110, w: 400, h: 450 });
     this.add(button(this.filter ? this.filterName(this.filter) : 'Filter', 872, 72, 188, () => this.toggleMenu('filter'), true, 34), button('Sortieren', 1068, 72, 188, () => this.toggleMenu('sort'), true, 34));
-    const nn = new Container(), full = S.newsUsed(s, st); nn.addChild(bevel(new Graphics(), 0, 0, 384, 34, 0xff9a7a, 0xfff0d8, 0x59324f, 3), text(S.NEWS, 10, 4, 23, INK), text(`${full}/15 gefüllt  15 Min`, 374, 4, 22, INK, { right: true })); nn.position.set(872, 114); this.add(nn); this.grab(nn, 'n', 0);
+    const nn = new Container(), full = S.newsUsed(s, st); nn.addChild(bevel(new Graphics(), 0, 0, 384, 34, 0xff9a7a, 0xfff0d8, 0x59324f, 3), text(S.NEWS, 10, 4, 23, INK), text(this.date > s.day ? '15 Min' : `${full}/15 gefüllt  15 Min`, 374, 4, 22, INK, { right: true })); nn.position.set(872, 114); this.add(nn); this.grab(nn, 'n', 0);
     if (!lib.length) this.add(text('Keine Kassette passt zum Filter.', 876, 162, 24, 0xe3c5d6));
     lib.slice(this.page * per, this.page * per + per).forEach((o, i) => { const n = new Container(); this.spine(n, o.id, o.fresh, 384, 34, false, this.sort === 'start' ? S.clock(this.startOf(o.id)) : ''); n.position.set(872, 155 + i * 41); this.add(n); this.grab(n, 'p', o.id); });
   }
@@ -307,13 +307,13 @@ export class Rooms {
   private grab(n: Container, kind: S.Kind, id: number, w = 384, h = 34) { this.spots.push({ x: n.x, y: n.y, w, h, kind, id }); n.eventMode = 'static'; n.cursor = 'point'; n.on('pointerdown', e => { if (e.button || this.carry) return; if (e.pointerType === 'touch') { this.under = { kind, id }; return; } const q = e.getLocalPosition(this.root); this.take(kind, id, q.x, q.y, null); }); }
   private episode(x: Item) { if (x.k !== 'p' || S.PROGRAMMES[x.id].eps < 2) return ''; const s = this.g.s; return `Folge ${(x.ep ?? S.airing(s, s.stations[0], x.id, this.date, x.at).ep) + 1}/${S.PROGRAMMES[x.id].eps}`; }
   private tint(kind: S.Kind, id: number) { return kind === 'p' ? num(S.GENRES[S.PROGRAMMES[id].genre].color) : kind === 'n' ? 0xff9a7a : YOU; }
-  /** Card for a tape, the news or a spot. While dragging, a line with the broadcast time is added. */
+  /** Card for a tape, the news or a spot. Reports only count for today, so later days show no fill level. While dragging, a line with the broadcast time is added. */
   private card(kind: S.Kind, id: number, dragging: boolean): Container {
     const s = this.g.s, st = s.stations[0], node = new Container(), con = kind === 'w' ? st.contracts.find(o => o.id === id) : undefined, p = kind === 'p' ? S.PROGRAMMES[id] : undefined;
     const name = kind !== 'w' ? S.titleOf(st, { k: kind, id }) : con?.brand ?? 'Spot', back = new Graphics(); node.addChild(back); node.eventMode = 'none'; let y = 5, w = 230;
     const line = (v: string, size = 21, x = 10, label = '') => { const l = text(v, x, y, size, INK, { max: 340 }); l.label = label; node.addChild(l); w = Math.max(w, x + l.width + 12); return l; };
     line(name, 24); y += 23;
-    line(p ? `Genre: ${S.GENRES[p.genre].name}${p.eps > 1 ? `, Serie mit ${p.eps} Folgen` : ''}` : kind === 'n' ? `${S.newsUsed(s, st)} von 15 Minuten gefüllt` : con ? this.offer(con) : 'Werbespot'); y += 21;
+    line(p ? `Genre: ${S.GENRES[p.genre].name}${p.eps > 1 ? `, Serie mit ${p.eps} Folgen` : ''}` : kind === 'n' ? this.date > s.day ? 'Meldungen gibt es erst am Sendetag' : `${S.newsUsed(s, st)} von 15 Minuten gefüllt` : con ? this.offer(con) : 'Werbespot'); y += 21;
     if (con) { line(`${S.euro(con.pay)} je Spot, bis Tag ${con.due}`).style.fill = this.dueColor(con, INK); y += 21; if (!dragging) { line(`Strafe ${S.euro(con.penalty)} je offenem Spot`); y += 21; } }
     if (dragging) { w = Math.max(w, 160); line('00:00 bis 00:00', 23, 10, 'time'); y += 23; line(con ? `~000 Tsd. ${con.group < 0 ? 'Zuschauer' : S.GROUPS[con.group].name}, zu wenig` : '~000 Tsd. Zuschauer', 22, 10, 'rating'); y += 22; }
     bevel(back, 0, 0, w, y + 9, this.tint(kind, id), 0xffffff, 0x59324f, 3); node.alpha = 0.95; return node;
