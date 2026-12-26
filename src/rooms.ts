@@ -233,7 +233,7 @@ export class Rooms {
         on = this.pick?.day === day && this.pick.at === x.at, r = f.get(x), n = new Container(); if (!all.length) continue;
       const con = x.k === 'w' ? st.contracts.find(c => c.id === x.id) : undefined, odds = S.doubled(plan, x) ? 'doppelt' : con && r ? S.spotOdds(con, r) : 'knapp';
       const empty = x.k === 'n' && x.n === undefined && day === s.day && !S.newsUsed(s, st), col = empty ? 0xffb3a8 : x.k !== 'w' ? this.tint(x.k, x.id) : x.paid !== undefined ? (x.paid ? 0x9be08f : 0xff9d93) : { sicher: 0xc4ec94, knapp: YOU, 'zu wenig': 0xffb3a8, doppelt: 0xffb3a8 }[odds], big = sp.reduce((a, b) => (b.w > a.w + 1 ? b : a)), box = new Graphics(); n.addChild(box);
-      if (x.k !== 'w' || con) all.forEach(b => this.spots.push({ x: b.x, y: b.y, w: b.w, h: PH - 6, kind: x.k, id: x.id }));
+      if (x.k !== 'w' || con) { const { nth, loss } = S.sameDay(plan, x), own = nth > 1 ? st.library.find(o => o.id === x.id) : undefined; all.forEach(b => this.spots.push({ x: b.x, y: b.y, w: b.w, h: PH - 6, kind: x.k, id: x.id, ...(own ? { key: `${day}/${x.at}`, make: () => this.tapeCard(x.id, own, `${nth}. Folge am selben Abend: Aktualität -${loss} %`) } : {}) })); }
       if (host) this.slot(box, big.x, big.y, col, on); else all.forEach(b => bevel(box, b.x, b.y, b.w - 1, PH - 6, col, on ? 0xffffff : 0xfff0d8, on ? 0xffffff : 0x59324f, on ? 5 : 3));
       if (gap !== null && !x.mid) { const [b] = this.spans(gap, S.SPOT); this.slot(box, b.x, b.y); n.addChild(text('Pause', b.x + 30, b.y + 14, 18, INK, { center: true }), text(S.clock(gap), b.x + 30, b.y + 32, 18, INK, { center: true })); }
       if (x.k !== 'w') {
@@ -304,8 +304,8 @@ export class Rooms {
     if (dragging) { w = Math.max(w, 160); line('00:00 bis 00:00', 23, 10, 'time'); y += 23; line(con ? `~000 Tsd. ${con.group < 0 ? 'Zuschauer' : S.GROUPS[con.group].name}, zu wenig` : '~000 Tsd. Zuschauer', 22, 10, 'rating'); y += 22; }
     bevel(back, 0, 0, w, y + 9, this.tint(kind, id), 0xffffff, 0x59324f, 3); node.alpha = 0.95; return node;
   }
-  /** Detailed card of a tape: picture, episode, values, audience groups, best time and resale value. On Rollo's shelf without own, new tapes have no history yet. */
-  private tapeCard(id: number, own?: S.Owned): Container {
+  /** Detailed card of a tape: picture, episode, values, audience groups, best time and resale value. On Rollo's shelf without own, new tapes have no history yet. note: extra line for a scheduled episode */
+  private tapeCard(id: number, own?: S.Owned, note = ''): Container {
     const p = S.PROGRAMMES[id], gen = S.GENRES[p.genre], series = p.eps > 1, W = 400, SOFT = 0x59324f, node = new Container(), back = new Graphics(), g = new Graphics(); node.eventMode = 'none'; node.addChild(back, g);
     const add = (v: string, x: number, y: number, size = 21, col = INK, o = {}) => node.addChild(text(v, x, y, size, col, o));
     // Header in the genre colour with a picture
@@ -314,6 +314,7 @@ export class Rooms {
     // Values as bars, in the same colours as on the tape
     let y = 114; const bar = (label: string, v: number, shown: string, col: number) => { add(label, 16, y, 21, SOFT); g.rect(124, y + 5, 196, 12).fill(INK).rect(126, y + 7, 192 * Math.max(0, Math.min(1, v)), 8).fill(col); add(shown, W - 16, y, 21, INK, { right: true }); y += 23; };
     bar('Qualität', p.quality / 100, String(p.quality), PAPER); if (own) bar('Aktualität', own.fresh, `${Math.round(own.fresh * 100)} %`, 0x7cc576);
+    if (note) { add(note, 16, y, 21, 0xb03a48); y += 23; }
     // Who likes it?
     y += 6; g.rect(14, y - 2, W - 28, 1).fill(0xb8a898); y += 5; S.cityOf(this.g.s).likes[p.genre].forEach((v, i) => { const x = 16 + i * 94; node.addChild(this.who(i, x, y, 1.7)); g.rect(x + 29, y + 7, 54, 11).fill(INK).rect(x + 31, y + 9, 50 * Math.min(1, v / 1.7), 7).fill(GROUP_COLOR[i]); }); y += 31;
     if (own) { add(own.seen ? `Zuletzt: Tag ${own.seen.day}, ${S.clock(own.seen.at)}` : 'Bei dir noch nicht gelaufen', 16, y); if (own.seen) add(k(own.seen.viewers), W - 16, y, 21, INK, { right: true }); y += 22; }

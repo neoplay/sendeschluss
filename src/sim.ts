@@ -74,9 +74,9 @@ export const lastDay = (s: { days: number }) => s.days || Infinity;
 export const MAX_CONTRACTS = 4, BANKRUPT = -150_000;
 /** Difficulty: starting money, broadcast costs and how carefully the rivals plan (noise 0 = always the best choice). learn: how strongly your past schedule enters their planning, react: evenings until they react, buys: titles per purchase, sponsor: the rivals' daily sponsorship money, grow: its growth per day from day 11 */
 export const LEVELS = [
-  { name: 'Leicht', cash: 340_000, rival: 200_000, cost: 30_000, noise: 0.9, spots: 1, learn: 0.2, react: 4, buys: 1, deals: 1, sponsor: 0, grow: 0, text: 'Mehr Startgeld, schusselige Konkurrenz' },
-  { name: 'Normal', cash: 260_000, rival: 260_000, cost: 40_000, noise: 0.12, spots: 2, learn: 0.6, react: 3, buys: 2, deals: 2, sponsor: 39_000, grow: 0.01, text: 'Gleiche Chancen für alle' },
-  { name: 'Schwer', cash: 200_000, rival: 360_000, cost: 50_000, noise: 0.03, spots: 2, learn: 1, react: 2, buys: 2, deals: 2, sponsor: 50_000, grow: 0.01, text: 'Knappe Kasse, reiche und schlaue Gegner' },
+  { name: 'Leicht', cash: 340_000, rival: 200_000, cost: 30_000, noise: 0.9, spots: 1, learn: 0.2, react: 4, buys: 1, deals: 1, sponsor: 25_000, grow: 0, text: 'Mehr Startgeld, schusselige Konkurrenz' },
+  { name: 'Normal', cash: 260_000, rival: 260_000, cost: 40_000, noise: 0.12, spots: 2, learn: 0.6, react: 3, buys: 2, deals: 2, sponsor: 45_000, grow: 0.055, text: 'Gleiche Chancen für alle' },
+  { name: 'Schwer', cash: 200_000, rival: 360_000, cost: 50_000, noise: 0.03, spots: 2, learn: 1, react: 2, buys: 2, deals: 2, sponsor: 55_000, grow: 0.04, text: 'Knappe Kasse, reiche und schlaue Gegner' },
 ];
 /** Starting stock: sum of the original prices in thousands, minutes of airtime in total and average quality */
 export interface Start { price: number; minutes: number; quality: number }
@@ -216,13 +216,13 @@ function checkAwards(s: State) {
 // ---------- Station upgrades ----------
 export interface Upgrade { name: string; what: string; costs: number[]; effect: (level: number) => string }
 /** Effect of one level: reach, fee per spot and broadcast costs as a share, storage as extra freshness per day. All four should be worth about the same, see test/upgrades.ts. */
-const PER_LEVEL: Record<UpgradeId, number> = { mast: 0.10, ads: 0.10, power: 0.20, storage: 0.04 };
+const PER_LEVEL: Record<UpgradeId, number> = { mast: 0.07, ads: 0.12, power: 0.20, storage: 0.06 };
 const percent = (id: UpgradeId, level: number, base = 0) => Math.round((base + PER_LEVEL[id] * level) * 100);
 export const UPGRADES: Record<UpgradeId, Upgrade> = {
   mast: { name: 'Sendemast', what: 'Mehr Haushalte empfangen dich', costs: [35_000, 55_000, 80_000], effect: l => `+${percent('mast', l)} % Zuschauer` },
   ads: { name: 'Werbeabteilung', what: 'Neue Verträge bringen mehr Geld', costs: [40_000, 65_000, 95_000], effect: l => `+${percent('ads', l)} % je Spot` },
   power: { name: 'Stromsparen', what: 'Der Sendebetrieb wird günstiger', costs: [30_000, 45_000, 65_000], effect: l => `-${percent('power', l)} % Sendekosten` },
-  storage: { name: 'Klimaraum', what: 'Kassetten erholen sich schneller', costs: [35_000, 55_000, 80_000], effect: l => `+${percent('storage', l, RECOVERY)} % Aktualität am Tag` },
+  storage: { name: 'Klimaraum', what: 'Kassetten erholen sich an freien Tagen schneller', costs: [35_000, 55_000, 80_000], effect: l => `+${percent('storage', l, RECOVERY)} % Aktualität am Tag` },
 };
 export const UPGRADE_IDS = Object.keys(UPGRADES) as UpgradeId[];
 const reachOf = (st: Station) => 1 + st.up.mast * PER_LEVEL.mast, recovery = (st: Station) => RECOVERY + st.up.storage * PER_LEVEL.storage;
@@ -321,24 +321,30 @@ export function moodOf(s: State, st: Station, g: number): Mood {
   if (awake(s, g, s.minute) < cityOf(s).size[g] * 0.16) return 'asleep';
   const v = (st.now?.shares[g] ?? 0) / (s.stations.length > 2 ? 0.75 : 1); return v >= 0.44 ? 'great' : v >= 0.28 ? 'content' : v >= 0.13 ? 'bored' : 'away';
 }
-/** Wear per broadcast: new episodes cost little, single films and the end of a season cost half */
-const wear = (eps: number, ep: number) => (ep >= eps - 1 ? AIR_LOSS : 0.93);
+/** Wear per broadcast: new episodes cost 15 %, single films and the end of a season cost half. Tapes only recover on days on which they were not shown. */
+const wear = (eps: number, ep: number) => (ep >= eps - 1 ? AIR_LOSS : 0.85);
+/** What is left of the freshness of a series for the second episode of an evening, the third one loses the same share again */
+const SAME_DAY = 0.72;
+/** Which episode of the evening is this (1 for the first), and how much freshness does it lose for that, in percent? */
+export function sameDay(plan: Item[], x: Item): { nth: number; loss: number } {
+  const nth = x.k === 'p' && PROGRAMMES[x.id].eps > 1 ? 1 + plan.filter(y => y.k === 'p' && y.id === x.id && y.at < x.at).length : 1; return { nth, loss: Math.round((1 - SAME_DAY ** (nth - 1)) * 100) };
+}
 const NEW = { fresh: 1, ep: 0 };
 /**
  * What is on at a given time, including all broadcasts scheduled earlier. Single films wear out strongly with every broadcast,
- * series only a little as long as there are new episodes. Several episodes on one day tire a bit.
+ * series less as long as there are new episodes, but shown every evening they do not recover. Several episodes on one day tire a bit.
  */
 export function airing(s: State, st: Station, prog: number, day: number, at: number): Airing {
   const own = st.library.find(o => o.id === prog), { eps } = PROGRAMMES[prog]; if (!own) return { fresh: 0, ep: 0 };
   let { fresh, ep } = own, today = 0;
   for (let d = s.day; d <= day; d++) {
-    today = 0; if (d > s.day) fresh = Math.min(1, fresh + recovery(st));
+    today = 0; if (d > s.day && !planOf(st, d - 1).some(x => x.k === 'p' && x.id === prog)) fresh = Math.min(1, fresh + recovery(st));
     for (const x of planOf(st, d)) if (x.k === 'p' && x.id === prog && (d < day || x.at < at)) {
       today++; if (d === s.day && x.ep !== undefined && endOf(x) <= s.minute) continue; // already booked
       fresh *= wear(eps, ep); if (++ep >= eps) ep = 0;
     }
   }
-  if (eps > 1) fresh *= 0.72 ** today;
+  if (eps > 1) fresh *= SAME_DAY ** today;
   return { fresh, ep };
 }
 /** Books a finished broadcast: next episode, wear after the end of the season */
@@ -631,7 +637,7 @@ function archive(s: State) {
 }
 function endDay(s: State) {
   s.stations.forEach((st, i) => {
-    if (i) st.cash += LEVELS[s.level].sponsor * (s.stations.length > 2 ? 1.3 : 1) * growth(s);
+    if (i) st.cash += LEVELS[s.level].sponsor * (s.stations.length > 2 ? 1.15 : 1) * growth(s);
     const cost = dailyCost(s, st); st.cash -= cost; st.dayLog.costs += cost; st.now = null; st.air = null;
     for (const c of st.contracts.filter(o => o.due <= s.day)) {
       const fine = c.left * c.penalty; st.cash -= fine; st.dayLog.penalties += fine;
@@ -647,7 +653,7 @@ export function nextDay(s: State) {
   s.phase = 'run'; s.day++; s.minute = DAY_START; s.curve = []; s.errands = s.errands.map(() => 0); let built = '';
   for (const st of s.stations) {
     if (st.build) { st.up[st.build]++; if (st === s.stations[0]) built = UPGRADES[st.build].name; st.build = null; }
-    st.dayLog = emptyLog(); st.clips = []; st.desk = []; st.aired = {}; st.library.forEach(o => { o.fresh = Math.min(1, o.fresh + recovery(st)); });
+    st.dayLog = emptyLog(); st.clips = []; st.desk = []; st.aired = {}; st.library.forEach(o => { if (o.seen?.day !== s.day - 1) o.fresh = Math.min(1, o.fresh + recovery(st)); });
     for (const d of Object.keys(st.plan)) if (+d < s.day) delete st.plan[+d]; else st.plan[+d] = st.plan[+d].map(x => (x.mid && !st.contracts.some(c => c.id === x.mid!.id) ? { ...x, mid: undefined } : x)).filter(x => x.k !== 'w' || st.contracts.some(c => c.id === x.id));
   }
   fillMarket(s); fillOffers(s); fillWire(s); s.house = null; s.goal = makeGoal(s); s.stats.peak = [0, 0, 0, 0]; s.stats.full = false;
