@@ -21,6 +21,10 @@ export function box(c: C, x: number, y: number, w: number, h: number, base: stri
   R(c, lo, x, y, w, h); R(c, hi, x, y, w - 1, h - 1); R(c, base, x + 1, y + 1, w - 2, h - 2);
 }
 
+/** Floorboards and striped wallpaper for all rooms seen from the inside, 640 wide */
+export const planks = (c: C, a: string, b: string, y0: number) => { R(c, a, 0, y0, 640, 320); for (let y = y0; y < 320; y += 14) { R(c, b, 0, y, 640, 1); for (let x = (y * 7) % 90; x < 640; x += 90) R(c, b, x, y, 1, 14); } };
+export const paper = (c: C, a: string, b: string, h = 320) => { R(c, a, 0, 0, 640, h); for (let x = 0; x < 640; x += 24) R(c, b, x, 0, 10, h); for (let y = 12; y < h; y += 30) for (let x = 16; x < 640; x += 24) R(c, b, x, y, 3, 3); dither(c, '#1c0d26', 0, 0, 640, 5); };
+
 // ---------- Characters ----------
 export interface Look { skin: string; shade: string; hair: string; coat: string; coat2: string; legs: string; style: 'short' | 'bun' | 'bald' | 'curls' | 'long'; hat?: string; glasses?: boolean; apron?: boolean; beard?: boolean; tie?: string }
 export const CAST: Record<string, Look> = {

@@ -16,6 +16,7 @@ Sendeschluss ist eine TV-Sender-Simulation in Pixelgrafik für den Browser. Aufb
 
 ## Grafik und Bedienung
 - Alles wird im Code gemalt, keine Bilddateien im Spiel. Ein Kunstpixel sind zwei Bildpunkte. Kurven als Pixelstufen, Balken als Kästchen, keine glatten Schrägen.
+- Figuren und Möbel haben keine schwarzen Umrisse: Fläche, helle Kante links oben, Schatten rechts, Gesichter wie bei den Porträts. Neue Bilder neben vorhandene legen und vergleichen.
 - Farben und Bausteine aus `ui.ts`, `art.ts` und `detail.ts` verwenden. Gleiches sieht überall gleich aus: Reiter (aktiv leuchtet, die anderen blass), Seitenpfeile, Kärtchen, Zettel, Knöpfe. Thematisch gestalten, etwa Holzlaschen am Regal.
 - Nichts überlappt, nichts ragt aus dem Bild, lange Namen werden gekürzt. Tooltips erscheinen mit der Maus sofort, mit dem Finger durch Antippen oder Halten.
 - Easter Eggs sind rein optisch, dort bleibt der Mauszeiger der normale Pfeil.

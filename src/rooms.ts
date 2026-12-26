@@ -3,7 +3,7 @@ import { Container, Graphics, Rectangle, Sprite, Texture, type FederatedPointerE
 import * as S from './sim';
 import type { Item } from './sim';
 import * as T from './texts';
-import { CAST, R, bust, disc, dither, tex, type C } from './art';
+import { CAST, R, bust, disc, dither, paper, planks, tex, type C } from './art';
 import { GROUP_COLOR, GROUP_SHORT, finishScene, groupFaces } from './detail';
 import { RoomEggs } from './eggs';
 import { sound, type Sfx } from './sound';
@@ -33,8 +33,6 @@ const SORTS = {
 const PX = 92, PY = 98, PH = 73, CELL = 61; // grid of the schedule
 const num = (c: string) => parseInt(c.slice(1), 16), cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '.' : s);
 const k = (n: number) => Math.round(n) + ' Tsd.';
-const planks = (c: C, a: string, b: string, y0: number) => { R(c, a, 0, y0, 640, 320); for (let y = y0; y < 320; y += 14) { R(c, b, 0, y, 640, 1); for (let x = (y * 7) % 90; x < 640; x += 90) R(c, b, x, y, 1, 14); } };
-const paper = (c: C, a: string, b: string, h = 320) => { R(c, a, 0, 0, 640, h); for (let x = 0; x < 640; x += 24) R(c, b, x, 0, 10, h); for (let y = 12; y < h; y += 30) for (let x = 16; x < 640; x += 24) R(c, b, x, y, 3, 3); dither(c, '#1c0d26', 0, 0, 640, 5); };
 const counter = (c: C, y: number, a: string, hi: string, lo: string, w = 640) => { R(c, hi, 0, y, w, 6); R(c, a, 0, y + 6, w, 320); R(c, lo, 0, y + 6, w, 3); for (let x = 10; x < w; x += 70) { R(c, lo, x, y + 18, 54, 60); R(c, a, x + 2, y + 20, 52, 58); } };
 const wood = (c: C, x: number, y: number, w: number, h: number) => { R(c, '#3a1d22', x, y, w, h); R(c, '#9c5a34', x + 2, y + 2, w - 4, h - 4); R(c, '#c97c4a', x + 2, y + 2, w - 4, 2); R(c, '#5f3320', x + 6, y + 6, w - 12, h - 12); };
 const office = (c: C, day: boolean) => { paper(c, '#82354a', '#772d42', 220); planks(c, '#8a5a34', '#64401f', 220); R(c, '#e3b98a', 40, 24, 180, 120); R(c, day ? '#7cc5de' : '#1f1033', 46, 30, 168, 108); if (day) { for (const [x, y] of [[80, 52], [168, 44]]) { disc(c, '#ffffff', x, y, 12, 5); disc(c, '#ffffff', x + 8, y - 4, 7, 5); } } else for (let i = 0; i < 40; i++) R(c, '#e3c5d6', 48 + (i * i * 31) % 160, 32 + (i * 47 + i * i) % 70, 1, 1); for (let i = 0; i < 9; i++) { const h = 24 + (i * 17) % 40; R(c, day ? '#8d4c72' : '#54294b', 46 + i * 19, 138 - h, 17, h); R(c, day ? '#4a2457' : '#ffe14d', 51 + i * 19, 142 - h, 3, 4); } R(c, '#e3b98a', 127, 24, 5, 120); disc(c, '#5e2338', 320, 288, 250, 20); R(c, '#3f7d6a', 60, 176, 280, 60); R(c, '#5aa58c', 60, 176, 280, 6); R(c, '#4f9580', 40, 222, 320, 40); R(c, '#6bb89d', 60, 222, 280, 4); R(c, '#2f6454', 30, 200, 32, 70); R(c, '#2f6454', 338, 200, 32, 70); R(c, '#3f7d6a', 30, 200, 32, 6); R(c, '#3f7d6a', 338, 200, 32, 6); R(c, '#ffd23f', 72, 192, 50, 32); R(c, '#d99a1f', 112, 192, 10, 32); };

@@ -7,7 +7,7 @@ const dark = (c: C, x: number, y: number, w: number, h: number, a = 0.22) => { c
 const mug = (c: C, x: number, y: number, col = '#d6455d') => { R(c, col, x, y, 6, 6); R(c, W, x + 1, y + 1, 1, 4); R(c, '#4a2a1c', x + 1, y, 4, 1); R(c, col, x + 6, y + 1, 2, 1); R(c, col, x + 7, y + 2, 1, 2); R(c, col, x + 6, y + 4, 2, 1); };
 const phone = (c: C, x: number, y: number, col = '#d6455d') => { R(c, col, x, y + 4, 14, 6); R(c, col, x + 2, y + 2, 10, 3); R(c, K, x - 1, y, 16, 3); R(c, K, x - 1, y + 2, 4, 2); R(c, K, x + 11, y + 2, 4, 2); disc(c, W, x + 7, y + 6, 2); };
 export const reel = (c: C, x: number, y: number, r: number) => { disc(c, '#54606e', x, y, r); disc(c, '#9fb2bb', x - 1, y - 1, r - 1); for (let i = 0; i < 5; i++) disc(c, '#33264f', x + Math.cos(i * 1.257) * r * 0.55, y + Math.sin(i * 1.257) * r * 0.55, Math.max(1, r * 0.2)); disc(c, K, x, y, Math.max(1, r * 0.14)); };
-const poster = (c: C, x: number, y: number, w: number, h: number, a: string, b: string, d: string) => { R(c, K, x - 1, y - 1, w + 2, h + 2); R(c, a, x, y, w, h); disc(c, b, x + w / 2, y + h * 0.42, w * 0.3); R(c, d, x + 3, y + h * 0.42, w - 6, h * 0.24); R(c, W, x + 3, y + h - 7, w - 6, 2); R(c, W, x + 5, y + h - 4, w - 10, 1); dither(c, d, x, y + h * 0.75, w, 2); };
+export const poster = (c: C, x: number, y: number, w: number, h: number, a: string, b: string, d: string) => { R(c, K, x - 1, y - 1, w + 2, h + 2); R(c, a, x, y, w, h); disc(c, b, x + w / 2, y + h * 0.42, w * 0.3); R(c, d, x + 3, y + h * 0.42, w - 6, h * 0.24); R(c, W, x + 3, y + h - 7, w - 6, 2); R(c, W, x + 5, y + h - 4, w - 10, 1); dither(c, d, x, y + h * 0.75, w, 2); };
 
 /** Extras for the rooms in the house view (238 × 84) */
 export const ROOM_DETAIL: Record<string, (c: C) => void> = {
