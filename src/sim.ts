@@ -18,7 +18,7 @@ export interface Report { id: number; text: number; at: number; power: number; l
 /** Regular viewers: time of day and number of days in a row on which the news ran at the same time */
 export interface Habit { at: number; day: number; streak: number }
 /** Scheduled item: show (p), news (n) or commercial (w). sum/n collect the rating, paid is the result of a spot. */
-export interface Item { k: Kind; id: number; at: number; sum?: number; n?: number; paid?: number; brand?: string; ep?: number }
+export interface Item { k: Kind; id: number; at: number; sum?: number; n?: number; paid?: number; brand?: string; ep?: number; mid?: Item }
 export type Kind = 'p' | 'n' | 'w';
 /** Tape you own. ep: episodes already shown in this run; seen: last broadcast with its rating */
 export interface Owned { id: number; fresh: number; ep: number; seen?: { day: number; at: number; viewers: number } }
@@ -66,7 +66,7 @@ export interface State {
 export const GENRES = genresJson as Record<GenreId, Genre>;
 export const GROUPS = groupsJson;
 /** Format of the save. Only raise it when old saves no longer fit, then add a migration step in save.ts. */
-export const FORMAT = 2;
+export const FORMAT = 3;
 export const STEP = 5, OPEN = 18 * 60, LAST_START = 23 * 60 + 55, DAY_START = 12 * 60, SPOT = 5;
 /** Selectable length of a game in days, 0 means endless */
 export const DURATIONS = [10, 30, 0];
@@ -75,16 +75,16 @@ export const MAX_CONTRACTS = 4, BANKRUPT = -150_000;
 /** Difficulty: starting money, broadcast costs and how carefully the rivals plan (noise 0 = always the best choice). learn: how strongly your past schedule enters their planning, react: evenings until they react, buys: titles per purchase, sponsor: the rivals' daily sponsorship money, grow: its growth per day from day 11 */
 export const LEVELS = [
   { name: 'Leicht', cash: 340_000, rival: 200_000, cost: 30_000, noise: 0.9, spots: 1, learn: 0.2, react: 4, buys: 1, deals: 1, sponsor: 0, grow: 0, text: 'Mehr Startgeld, schusselige Konkurrenz' },
-  { name: 'Normal', cash: 260_000, rival: 260_000, cost: 40_000, noise: 0.12, spots: 2, learn: 0.6, react: 3, buys: 2, deals: 2, sponsor: 42_000, grow: 0.01, text: 'Gleiche Chancen für alle' },
-  { name: 'Schwer', cash: 200_000, rival: 360_000, cost: 50_000, noise: 0.03, spots: 2, learn: 1, react: 2, buys: 2, deals: 2, sponsor: 52_000, grow: 0.01, text: 'Knappe Kasse, reiche und schlaue Gegner' },
+  { name: 'Normal', cash: 260_000, rival: 260_000, cost: 40_000, noise: 0.12, spots: 2, learn: 0.6, react: 3, buys: 2, deals: 2, sponsor: 39_000, grow: 0.01, text: 'Gleiche Chancen für alle' },
+  { name: 'Schwer', cash: 200_000, rival: 360_000, cost: 50_000, noise: 0.03, spots: 2, learn: 1, react: 2, buys: 2, deals: 2, sponsor: 50_000, grow: 0.01, text: 'Knappe Kasse, reiche und schlaue Gegner' },
 ];
 /** Starting stock: sum of the original prices in thousands, minutes of airtime in total and average quality */
 export interface Start { price: number; minutes: number; quality: number }
-const MY_START: Start = { price: 610, minutes: 345, quality: 56 };
+const MY_START: Start = { price: 610, minutes: 370, quality: 56 };
 /** Rival stations. fav are their favourite genres when buying. */
 export const RIVALS: { name: string; who: string; fav: GenreId[]; text: string; start: Start }[] = [
-  { name: 'Tele Tusch', who: 'tusch', fav: ['romance', 'crime', 'documentary'], text: 'Gediegen: Romanzen, Krimis, Dokus', start: { price: 541, minutes: 300, quality: 53 } },
-  { name: 'TV Zickzack', who: 'zickzack', fav: ['horror', 'comedy', 'adventure', 'show'], text: 'Laut und jung: Grusel, Komödien, Shows', start: { price: 380, minutes: 290, quality: 48 } },
+  { name: 'Tele Tusch', who: 'tusch', fav: ['romance', 'crime', 'documentary'], text: 'Gediegen: Romanzen, Krimis, Dokus', start: { price: 541, minutes: 325, quality: 53 } },
+  { name: 'TV Zickzack', who: 'zickzack', fav: ['horror', 'comedy', 'adventure', 'show'], text: 'Laut und jung: Grusel, Komödien, Shows', start: { price: 380, minutes: 315, quality: 48 } },
 ];
 /** Id number of a station: 0 is you, 1 Tele Tusch, 2 TV Zickzack. Determines colour, tower and character, no matter who takes part. */
 export const slotOf = (st: Station) => st.slot;
@@ -95,7 +95,7 @@ export const ERRANDS = [{ from: 759, at: 780, what: 'shop' }, { from: 819, at: 8
 const AIR_LOSS = 0.5, RECOVERY = 0.08, OFF = 0.42, INERTIA = 0.35, TYPICAL_RIVAL = 0.62;
 
 export const PROGRAMMES: Programme[] = (programmesJson as [string, GenreId, number, number, number][]).map(
-  ([title, genre, len, quality, eps], id) => ({ id, title, genre, len, quality, eps, price: Math.round((10 + (quality / 100) ** 2.2 * 150) * (0.5 + len / 100) * (1 + (eps - 1) * 0.09)) * 1000 }));
+  ([title, genre, len, quality, eps], id) => ({ id, title, genre, len, quality, eps, price: Math.round((10 + (quality / 100) ** 2.2 * 150) * (0.5 + len / (eps > 1 ? 100 : 118)) * (1 + (eps - 1) * 0.09)) * 1000 }));
 
 /**
  * Randomness without a chain: every value depends only on the start code and the occasion (e.g. 'ticker', day 3), never on what happened before.
@@ -115,12 +115,21 @@ export const planOf = (st: Station, day: number): Item[] => (st.plan[day] ??= []
 export const euro = (n: number) => (Math.round(n) || 0).toLocaleString('de-DE') + ' €';
 export const clock = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 export const NEWS_LEN = 15;
-export const dur = (x: { k: Kind; id: number }) => (x.k === 'p' ? PROGRAMMES[x.id].len : x.k === 'n' ? NEWS_LEN : SPOT);
+/** Shows from this length on have room for one spot in the middle, which makes them 5 minutes longer */
+export const LONG = 90;
+export const dur = (x: { k: Kind; id: number; mid?: Item }) => (x.k === 'p' ? PROGRAMMES[x.id].len + (x.mid ? SPOT : 0) : x.k === 'n' ? NEWS_LEN : SPOT);
 /** Name of a scheduled item without commercials */
 export const titleOf = (st: Station, x: { k: Kind; id: number; ep?: number }) => (x.k === 'n' ? NEWS : x.k === 'w' ? 'Werbung' : PROGRAMMES[x.id].title + (x.ep !== undefined && PROGRAMMES[x.id].eps > 1 ? `, Folge ${x.ep + 1}` : ''));
 export const NEWS = 'Nachrichten';
 export const endOf = (x: Item) => x.at + dur(x);
-export const itemAt = (plan: Item[], m: number) => plan.find(x => x.at <= m && m < endOf(x));
+/** Scheduled item at this minute, the spot inside a show counts as the show */
+export const slotAt = (plan: Item[], m: number) => plan.find(x => x.at <= m && m < endOf(x));
+/** What is really on the screen at this minute, including the spot inside a show */
+export const itemAt = (plan: Item[], m: number) => { const x = slotAt(plan, m); return x?.mid && x.mid.at <= m && m < endOf(x.mid) ? x.mid : x; };
+const midOf = (x: Item) => x.at + Math.round(PROGRAMMES[x.id].len / 2 / STEP) * STEP;
+/** Schedule with the spots inside shows as items of their own, each right after its show */
+export const withBreaks = (plan: Item[]): Item[] => plan.flatMap(x => (x.mid ? [x, x.mid] : [x]));
+export const spotsOf = (plan: Item[]): Item[] => withBreaks(plan).filter(x => x.k === 'w');
 export const average = (x: Item) => (x.n ? x.sum! / x.n : 0);
 
 // ---------- Ratings ----------
@@ -172,7 +181,7 @@ export function goalHave(s: State): number {
   switch (o.kind) {
     case 'title': return Math.round(Math.max(0, ...items.filter(x => x.k !== 'w' && x.n).map(average)));
     case 'average': return Math.round(mean(s, 0));
-    case 'spots': return items.filter(x => x.paid).length;
+    case 'spots': return spotsOf(items).filter(x => x.paid).length;
     case 'win': return s.curve.length && s.stations.every((_, i) => !i || mean(s, 0) > mean(s, i)) ? 1 : 0;
     case 'group': return Math.round(s.stats.peak[o.g]);
     case 'news': return s.stats.full ? 1 : 0;
@@ -292,7 +301,8 @@ function pull(plan: Item[], air: Air | null, m: number, worth: (x: Item, g: numb
   if (!x) { a.at = -1; a.ads = 0; a.base = GROUPS.map(() => 0.02); return { attr: a.base, air: a }; }
   const isNew = a.at !== x.at; a.at = x.at;
   if (x.k === 'w') { if (isNew) a.ads++; const f = SPOT_PULL[Math.min(SPOT_PULL.length, a.ads) - 1]; return { attr: a.base.map(b => b * f), air: a }; }
-  if (isNew) { a.ads = 0; a.jit = jit(); if (a.shares.length) a.lead = [...a.shares]; }
+  if (x.mid && m > x.mid.at) a.ads = 0; // the show goes on after its break
+  else if (isNew) { a.ads = 0; a.jit = jit(); if (a.shares.length) a.lead = [...a.shares]; }
   a.base = GROUPS.map((_, g) => worth(x, g, a.lead[g]) * a.jit);
   return { attr: a.base, air: a };
 }
@@ -340,7 +350,7 @@ export function forecast(s: State, st: Station, day: number): Map<Item, Rating> 
   let air: Air | null = null; const typical = s.stations.slice(1).map(() => GROUPS.map(() => TYPICAL_RIVAL)), end = Math.max(OPEN, ...plan.map(endOf));
   for (let m = OPEN; m < end; m += STEP) {
     const p = pull(plan, air, m, (x, g, l) => (x.k === 'n' ? newsPull(s, st, day, m, g, l, x) : attraction(s, x.id, fr.get(x)!.fresh, m, g, l)), () => 1); air = p.air; const r = settle(s, air, p.attr, typical, m, reachOf(st)), x = itemAt(plan, m);
-    if (!x) continue; const o = out.get(x), w = STEP / dur(x);
+    if (!x) continue; const o = out.get(x), w = STEP / (dur(x) - (x.mid ? SPOT : 0));
     if (o) { o.viewers += r.viewers * w; o.groups = o.groups.map((v, g) => v + r.groups[g] * w); } else out.set(x, { shares: r.shares, viewers: r.viewers * w, groups: r.groups.map(v => v * w) });
   }
   return out;
@@ -360,45 +370,53 @@ export const locked = (s: State, day: number, x: Item) => day < s.day || (day ==
 /** Earliest start still possible */
 export const earliest = (s: State, day: number) => (day > s.day || s.minute < OPEN ? OPEN : (Math.floor(s.minute / STEP) + 1) * STEP);
 export function remove(s: State, st: Station, day: number, x: Item): boolean {
-  if (locked(s, day, x)) return false;
-  st.plan[day] = planOf(st, day).filter(o => o !== x); return true;
+  const plan = planOf(st, day), host = plan.find(o => o.mid && o.mid === x); if (locked(s, day, host ?? x)) return false;
+  st.plan[day] = host ? plan.map(o => (o === host ? { ...o, mid: undefined } : o)) : plan.filter(o => o !== x); return true;
 }
 /** The same spot twice without anything in between: cannot be scheduled and is not paid if it happens by taking out what was in between. A pause does not count, the next day does. */
 export function doubled(plan: Item[], x: Item): boolean { const before = plan[plan.indexOf(x) - 1]; return x.k === 'w' && before?.k === 'w' && before.id === x.id; }
 export const TWICE = 'Denselben Spot zweimal nacheinander will keiner sehen. Dazwischen muss etwas anderes laufen.';
 export function plannedSpots(s: State, st: Station, contract: number): number {
-  return Object.entries(st.plan).reduce((n, [d, plan]) => n + (+d < s.day ? 0 : plan.filter(x => x.k === 'w' && x.id === contract && x.paid === undefined).length), 0);
+  return Object.entries(st.plan).reduce((n, [d, plan]) => n + (+d < s.day ? 0 : spotsOf(plan).filter(x => x.id === contract && x.paid === undefined).length), 0);
 }
 /**
  * Puts an item on any 5-minute mark. If something is already there, it snaps to its start
- * or end and pushes everything after it back. Returns an error message or null.
+ * or end and pushes everything after it back. A spot dropped inside a long show goes into its middle,
+ * only the first and last ten minutes still mean before and after. Returns an error message or null.
+ * opt.mid: spot that a show brings along when it moves, opt.item: receives the scheduled item.
  */
-export function place(s: State, st: Station, day: number, k: Kind, id: number, want: number, out: { item?: Item } = {}): string | null {
+export function place(s: State, st: Station, day: number, k: Kind, id: number, want: number, opt: { item?: Item; mid?: Item } = {}): string | null {
   if (k === 'p' && !st.library.some(o => o.id === id)) return 'Dieser Titel gehört dir nicht.';
-  if (k === 'w') {
-    const c = st.contracts.find(o => o.id === id);
+  const noSpot = (spot: number) => {
+    const c = st.contracts.find(o => o.id === spot);
     if (!c) return 'Diesen Vertrag gibt es nicht mehr.';
     if (day > c.due) return `Der Vertrag mit ${c.brand} endet schon an Tag ${c.due}.`;
-    if (plannedSpots(s, st, id) >= c.left) return `Für ${c.brand} sind schon alle offenen Spots eingeplant.`;
-  }
+    return plannedSpots(s, st, spot) >= c.left ? `Für ${c.brand} sind schon alle offenen Spots eingeplant.` : null;
+  };
+  if (k === 'w') { const err = noSpot(id); if (err) return err; }
   const first = earliest(s, day); let at = Math.round(want / STEP) * STEP;
   if (at < first) at = first;
-  const old = planOf(st, day), plan = old.map(x => ({ ...x })), hit = itemAt(plan, at);
-  if (hit && hit.at < at) at = locked(s, day, hit) || at - hit.at >= dur(hit) / 2 ? endOf(hit) : hit.at;
+  const old = planOf(st, day), plan = old.map(x => ({ ...x })), hit = slotAt(plan, at);
+  const host = k === 'w' && hit?.k === 'p' && !hit.mid && PROGRAMMES[hit.id].len >= LONG && !locked(s, day, hit) && at - hit.at >= 10 && endOf(hit) - at > 10 ? hit : undefined;
+  if (host) { host.mid = { k, id, at }; at = host.at; }
+  else if (hit && hit.at < at) at = locked(s, day, hit) || at - hit.at >= dur(hit) / 2 ? endOf(hit) : hit.at;
   if (at > LAST_START) return 'Der letzte Programmpunkt muss spätestens um 23:55 beginnen.';
-  let free = at + dur({ k, id });
-  for (const x of plan) if (x.at >= at && !locked(s, day, x)) {
+  const item: Item = host ?? { k, id, at, ...(opt.mid && !noSpot(opt.mid.id) ? { mid: opt.mid } : {}) };
+  let free = endOf(item);
+  for (const x of plan) if (x !== host && x.at >= at && !locked(s, day, x)) {
     if (x.at >= free) break;
     x.at = free; free = endOf(x);
     if (x.at > LAST_START) return 'Das passt nicht: Ein späterer Programmpunkt würde erst nach 23:55 beginnen.';
   }
-  const item: Item = { k, id, at }; plan.push(item); plan.sort((a, b) => a.at - b.at); const next = plan[plan.indexOf(item) + 1];
-  if (doubled(plan, item) || (k === 'w' && next && doubled(plan, next))) return TWICE; out.item = item; st.plan[day] = plan;
+  for (const x of [...plan, item]) if (x.mid) x.mid = { ...x.mid, at: midOf(x) };
+  if (host) { opt.item = host.mid; st.plan[day] = plan; return null; }
+  plan.push(item); plan.sort((a, b) => a.at - b.at); const next = plan[plan.indexOf(item) + 1];
+  if (doubled(plan, item) || (k === 'w' && next && doubled(plan, next))) return TWICE; opt.item = item; st.plan[day] = plan;
   return null;
 }
 /** What if? Schedules on trial and returns the actual start time with a forecast, then restores the old schedule. */
-export function preview(s: State, st: Station, day: number, k: Kind, id: number, want: number): { at: number; r: Rating } | null {
-  const old = planOf(st, day), out: { item?: Item } = {}; if (place(s, st, day, k, id, want, out)) return null;
+export function preview(s: State, st: Station, day: number, k: Kind, id: number, want: number, mid?: Item): { at: number; r: Rating } | null {
+  const old = planOf(st, day), out: { item?: Item; mid?: Item } = { mid }; if (place(s, st, day, k, id, want, out)) return null;
   const r = forecast(s, st, day).get(out.item!); st.plan[day] = old; return r ? { at: out.item!.at, r } : null;
 }
 /** Why something cannot be scheduled there, null if it can; the schedule stays as it is */
@@ -408,7 +426,7 @@ export function shift(s: State, st: Station, day: number, x: Item, by: number): 
   if (locked(s, day, x)) return 'Das läuft schon oder ist vorbei.';
   const old = planOf(st, day), at = x.at + by, before = old[old.indexOf(x) - 1];
   if (at < earliest(s, day) || (before && endOf(before) > at)) return 'Davor ist kein Platz.';
-  remove(s, st, day, x); const err = place(s, st, day, x.k, x.id, at); if (err) st.plan[day] = old;
+  remove(s, st, day, x); const err = place(s, st, day, x.k, x.id, at, { mid: x.mid }); if (err) st.plan[day] = old;
   return err;
 }
 
@@ -427,7 +445,7 @@ export const worth = (st: Station) => st.cash + invested(st) / 2 + st.library.re
 export function sell(s: State, st: Station, prog: number): string | null {
   const o = st.library.find(q => q.id === prog);
   if (!o) return 'Dieser Titel gehört dir nicht.';
-  const on = itemAt(planOf(st, s.day), s.minute); if (on?.k === 'p' && on.id === prog) return 'Der Titel läuft gerade.';
+  const on = slotAt(planOf(st, s.day), s.minute); if (on?.k === 'p' && on.id === prog) return 'Der Titel läuft gerade.';
   for (const d of Object.keys(st.plan)) st.plan[+d] = st.plan[+d].filter(x => x.k !== 'p' || x.id !== prog || locked(s, +d, x));
   st.library = st.library.filter(q => q !== o); const v = resale(o); st.cash += v; st.dayLog.bought -= v;
   return null;
@@ -530,9 +548,11 @@ export function aiPlan(s: State, me: number, day: number) {
     const pool = st.library.filter(o => m >= prime - 5 || !stars.includes(o.id)), score = new Map(pool.map(o => [o, value(o, m) * (re?.kind === 'attack' && m < prime - 5 && m + PROGRAMMES[o.id].len > prime + 5 ? 0.35 : 1) * (1 - noise / 2 + dice(s, 'planung', slotOf(st), day, m, o.id)() * noise)]));
     const best = pool.sort((a, b) => score.get(b)! - score.get(a)!)[0];
     if (!best || place(s, st, day, 'p', best.id, m)) return;
-    const x = planOf(st, day)[planOf(st, day).length - 1], r = forecast(s, st, day).get(x)!; m = endOf(x);
+    const x = planOf(st, day)[planOf(st, day).length - 1], r = forecast(s, st, day).get(x)!, wish = [...st.contracts].sort((a, b) => b.pay - a.pay);
+    if (PROGRAMMES[x.id].len >= LONG) wish.some(c => reached(c, r) * 0.86 >= c.min && !place(s, st, day, 'w', c.id, midOf(x)));
+    m = Math.max(...planOf(st, day).map(endOf));
     let f = 0.86, left = spots;
-    for (const c of [...st.contracts].sort((a, b) => b.pay - a.pay)) if (left > 0 && m <= LAST_START && reached(c, r) * f >= c.min && !place(s, st, day, 'w', c.id, m)) { m += SPOT; f -= 0.16; left--; }
+    for (const c of wish) if (left > 0 && m <= LAST_START && reached(c, r) * f >= c.min && !place(s, st, day, 'w', c.id, m)) { m += SPOT; f -= 0.16; left--; }
   }
 }
 /** Runs the next errand of rival r (0 or 1). */
@@ -574,7 +594,7 @@ export function newGame(seed: number, level = 1, rivals: number[] = [0], days = 
 /** Everything that happens in 5-minute step m: first the previous step ends, then the new one begins. */
 function onAir(s: State, m: number) {
   s.stations.forEach((st, i) => {
-    for (const x of planOf(st, s.day)) if (endOf(x) === m) {
+    for (const x of withBreaks(planOf(st, s.day))) if (endOf(x) === m) {
       if (x.k === 'p') { const o = st.library.find(q => q.id === x.id); if (o) { if (i === 0 && PROGRAMMES[o.id].eps > 1 && o.ep === PROGRAMMES[o.id].eps - 1) s.stats.season = true; aired(o); o.seen = { day: s.day, at: x.at, viewers: Math.round(average(x)) }; } continue; }
       if (x.k === 'n') {
         if (i === 0 && newsUsed(s, st) === NEWS_LEN) s.stats.full = true;
@@ -601,7 +621,7 @@ function onAir(s: State, m: number) {
 }
 const onAirAfter = (s: State, i: number, m: number) => planOf(s.stations[i], s.day).some(x => endOf(x) > m);
 /** What a station has shown up to minute m; the future stays secret. */
-export const shownBy = (s: State, st: Station, m: number): Shown[] => planOf(st, s.day).filter(x => x.at <= m && x.n).map(x => ({ title: x.k === 'w' ? x.brand ?? st.contracts.find(c => c.id === x.id)?.brand ?? 'Werbung' : titleOf(st, x), what: x.k === 'w' ? 'spot' : x.k === 'n' ? 'news' : PROGRAMMES[x.id].genre, at: x.at, end: endOf(x), v: Math.round(average(x)) }));
+export const shownBy = (s: State, st: Station, m: number): Shown[] => withBreaks(planOf(st, s.day)).filter(x => x.at <= m && x.n).map(x => ({ title: x.k === 'w' ? x.brand ?? st.contracts.find(c => c.id === x.id)?.brand ?? 'Werbung' : titleOf(st, x), what: x.k === 'w' ? 'spot' : x.k === 'n' ? 'news' : PROGRAMMES[x.id].genre, at: x.at, end: endOf(x), v: Math.round(average(x)) }));
 function archive(s: State) {
   s.log = [...s.log, { day: s.day, curve: s.curve, shows: s.stations.map(st => shownBy(s, st, Infinity)) }].slice(-7);
   s.trend = [...s.trend, { day: s.day, avg: s.stations.map((_, i) => Math.round(mean(s, i))) }];
@@ -616,7 +636,7 @@ function endDay(s: State) {
     }
     st.contracts = st.contracts.filter(o => o.due > s.day);
   });
-  archive(s); checkAwards(s); note(s); const own = planOf(s.stations[0], s.day); s.last = { failed: own.filter(x => x.paid === 0).length, paid: own.filter(x => x.paid).length, win: s.stats.wins > 0 };
+  archive(s); checkAwards(s); note(s); const own = spotsOf(planOf(s.stations[0], s.day)); s.last = { failed: own.filter(x => x.paid === 0).length, paid: own.filter(x => x.paid).length, win: s.stats.wins > 0 };
   s.phase = s.day >= lastDay(s) || s.stations[0].cash < BANKRUPT ? 'over' : 'report';
 }
 export function nextDay(s: State) {
@@ -625,7 +645,7 @@ export function nextDay(s: State) {
   for (const st of s.stations) {
     if (st.build) { st.up[st.build]++; if (st === s.stations[0]) built = UPGRADES[st.build].name; st.build = null; }
     st.dayLog = emptyLog(); st.clips = []; st.desk = []; st.aired = {}; st.library.forEach(o => { o.fresh = Math.min(1, o.fresh + recovery(st)); });
-    for (const d of Object.keys(st.plan)) if (+d < s.day) delete st.plan[+d]; else st.plan[+d] = st.plan[+d].filter(x => x.k !== 'w' || st.contracts.some(c => c.id === x.id));
+    for (const d of Object.keys(st.plan)) if (+d < s.day) delete st.plan[+d]; else st.plan[+d] = st.plan[+d].map(x => (x.mid && !st.contracts.some(c => c.id === x.mid!.id) ? { ...x, mid: undefined } : x)).filter(x => x.k !== 'w' || st.contracts.some(c => c.id === x.id));
   }
   fillMarket(s); fillOffers(s); fillWire(s); s.house = null; s.goal = makeGoal(s); s.stats.peak = [0, 0, 0, 0]; s.stats.full = false;
   say(s, `Tag ${s.day}: neue Filme und Werbekunden sind da.`);

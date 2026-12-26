@@ -8,6 +8,8 @@ const FORMAT_1: Record<string, string> = {
   titel: 'title', schnitt: 'average', sieg: 'win', gruppe: 'group', nachrichten: 'news', mischung: 'mix', luecke: 'gapless', offen: 'open', geschafft: 'done', verfehlt: 'missed',
   quote: 'rating', stamm: 'regulars', staffel: 'season', ausbau: 'upgrade', serie: 'streak', ziele: 'goals',
 };
+/** Former length of the films that became longer with format 3, by title id */
+const FORMAT_2: Record<number, number> = { 0: 95, 3: 110, 5: 95, 6: 90, 8: 85, 10: 95, 12: 105, 13: 90, 15: 100, 20: 80, 33: 75, 34: 90, 35: 95, 36: 85, 40: 95, 41: 100, 43: 85, 47: 100, 49: 90, 50: 95, 51: 45, 52: 45, 58: 90, 59: 100, 61: 90, 72: 95, 73: 100, 74: 105, 75: 80, 76: 90, 77: 110, 79: 80, 82: 75, 87: 80, 88: 90, 89: 85, 90: 70, 93: 85, 94: 95 };
 /**
  * Migration steps: STEPS[0] turns format 1 into format 2 and so on, S.FORMAT counts along.
  * Only needed when the structure of State changes so that old saves no longer fit. Saves without a number are format 1.
@@ -20,6 +22,17 @@ const STEPS: ((o: any) => void)[] = [
     for (const d of o.diary) d.genre = en(d.genre);
     for (const st of o.stations) { st.up = Object.fromEntries(Object.entries(st.up).map(([k, v]) => [en(k), v])); st.build = en(st.build); }
     o.goal.kind = en(o.goal.kind); o.goal.state = en(o.goal.state); o.awards = o.awards.map(en);
+  },
+  o => { // format 2 had shorter films: what is over keeps its end, everything still to come moves back
+    const len = (x: any, was: boolean) => (x.k !== 'p' ? S.dur(x) : was ? FORMAT_2[x.id] ?? S.PROGRAMMES[x.id].len : S.PROGRAMMES[x.id].len);
+    for (const st of o.stations) for (const [day, plan] of Object.entries<any[]>(st.plan)) {
+      let free = 0; const today = +day === o.day;
+      for (const x of plan) {
+        if (today && x.at + len(x, true) <= o.minute) x.at += len(x, true) - len(x, false);
+        else { if (!today || x.at > o.minute) x.at = Math.max(x.at, free); free = x.at + len(x, false); }
+      }
+      st.plan[day] = plan.filter(x => x.at <= S.LAST_START || (today && x.at <= o.minute));
+    }
   },
 ];
 

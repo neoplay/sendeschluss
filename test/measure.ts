@@ -19,7 +19,7 @@ async function work(dir: string, rivals: string, level: number, games: number, f
     while (s.phase !== 'over') {
       if (s.phase === 'report') { S.nextDay(s); continue; }
       if (s.minute === 750 || s.minute === 900) S.aiShop(s, 0); if (s.minute === ads) S.aiSign(s, 0); if (s.minute === 1020) { S.aiPlan(s, 0, s.day); S.aiBuild(s, 0); }
-      S.tick(s); if (s.phase !== 'run') for (const x of s.stations[0].plan[s.day] ?? []) if (x.k === 'w') { spots++; if (x.paid) paid++; }
+      S.tick(s); if (s.phase !== 'run') for (const x of (S.spotsOf ?? ((p: any[]) => p.filter(q => q.k === 'w')))(s.stations[0].plan[s.day] ?? [])) { spots++; if (x.paid) paid++; }
     }
     const w = s.stations.map(S.worth); if (w[0] === Math.max(...w)) win++; me += w[0]; foe += Math.max(...w.slice(1));
   }

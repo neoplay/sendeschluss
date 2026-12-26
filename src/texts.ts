@@ -4,10 +4,10 @@ import * as S from './sim';
 const euro = S.euro, pickOne = (s: S.State, list: string[], ...why: (string | number)[]) => list[Math.floor(S.dice(s, 'text', ...why)() * list.length)];
 /** Figures of the evening that just ended */
 export function evening(s: S.State) {
-  const me = s.stations[0], items = S.planOf(me, s.day), n = Math.max(1, s.curve.length), avg = s.stations.map((_, i) => s.curve.reduce((v, q) => v + q[i + 1], 0) / n);
+  const me = s.stations[0], items = S.planOf(me, s.day), ads = S.spotsOf(items), n = Math.max(1, s.curve.length), avg = s.stations.map((_, i) => s.curve.reduce((v, q) => v + q[i + 1], 0) / n);
   const shows = items.filter(x => x.k !== 'w' && x.n).sort((a, b) => S.average(b) - S.average(a)), foe = avg.indexOf(Math.max(...avg.slice(1)), 1);
   return { me, foe: s.stations[foe], avg, win: avg[0] > avg[foe], gap: avg[0] / Math.max(1, avg[foe]), best: shows[0], worst: shows[shows.length - 1], shows: shows.length, dark: s.curve.filter(q => q[0] < S.LAST_START && !S.itemAt(items, q[0])).length * S.STEP,
-    failed: items.filter(x => x.paid === 0).length, paid: items.filter(x => x.paid).length, spots: items.filter(x => x.k === 'w').length, late: s.minute - 1440, news: items.find(x => x.k === 'n' && x.n) };
+    failed: ads.filter(x => x.paid === 0).length, paid: ads.filter(x => x.paid).length, spots: ads.length, late: s.minute - 1440, news: items.find(x => x.k === 'n' && x.n) };
 }
 
 /** The issue for the day that just ended */
@@ -21,7 +21,7 @@ export interface Finale { title: string; why: string; won: boolean; broke: boole
 export function finaleOf(s: S.State): Finale {
   const papers = [...s.papers.filter(p => p.day !== s.day), paperOf(s)], me = s.stations[0], broke = me.cash < S.BANKRUPT, ranking = s.stations.map(st => ({ slot: S.slotOf(st), name: st.name, worth: S.worth(st) })).sort((a, b) => (broke ? Number(a.slot === 0) - Number(b.slot === 0) : 0) || b.worth - a.worth);
   const hits = papers.flatMap(p => (p.best && p.best.v > 0 ? [{ title: p.best.title, what: p.best.what, day: p.day, v: p.best.v }] : [])).sort((a, b) => b.v - a.v), flops = papers.flatMap(p => (p.worst ? [{ title: p.worst.title, day: p.day, v: p.worst.v }] : [])).sort((a, b) => a.v - b.v);
-  const evenings = s.trend.filter(d => d.avg.slice(1).every(v => d.avg[0] > v)).length, won = ranking[0].slot === 0, own = S.worth(me), foe = Math.max(...s.stations.slice(1).map(S.worth)), part = evenings / Math.max(1, s.trend.length), hit = hits[0] ?? null, flop = flops[0] && (flops[0].title !== hit?.title || flops[0].day !== hit.day) ? flops[0] : null;
+  const evenings = s.trend.filter(d => d.avg.slice(1).every(v => d.avg[0] > v)).length, won = ranking[0].slot === 0, own = S.worth(me), foe = Math.max(...s.stations.slice(1).map(S.worth)), part = evenings / Math.max(1, s.trend.length), hit = hits[0] ?? null, flop = flops[0] && (flops[0].title !== hit?.title || flops[0].day !== hit.day || flops[0].v !== hit.v) ? flops[0] : null;
   const [title, why] = HONOURS.find(h => h[0]({ won, broke, part, ratio: own / Math.max(1, foe), awards: s.awards.length }))!.slice(1) as [string, string]; return { title, why, won, broke, ranking, evenings, hit, flop };
 }
 /** Honorary titles, the first one that fits is awarded. part: share of evenings won, ratio: own station value against the best rival */

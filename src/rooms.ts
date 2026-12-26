@@ -223,8 +223,8 @@ export class Rooms {
     const past = day === s.day ? s.minute : 0;
     for (let row = 0; row < 6; row++) { this.add(text(String(18 + row), 58, PY + row * PH + 1, 32, PAPER, { center: true, title: true })); S.GROUPS.forEach((q, i) => { const v = S.awake(s, i, S.OPEN + row * 60 + 30) / S.cityOf(s).size[i]; g.rect(33 + i * 13, PY + row * PH + 40, 11, 26).fill(0x1c0d26).rect(33 + i * 13, PY + row * PH + 66 - v * 26, 11, v * 26).fill(GROUP_COLOR[i]); }); for (let c = 0; c < 12; c++) g.rect(PX + c * CELL, PY + row * PH, CELL - 1, PH - 6).fill(S.OPEN + row * 60 + c * 5 <= past ? 0x35203d : c % 3 ? 0x4a2a52 : 0x5b3562); }
     this.add(g);
-    for (const x of plan) {
-      const lock = S.locked(s, day, x), len = S.dur(x), sp = this.spans(x.at, len), on = this.pick?.day === day && this.pick.at === x.at, r = f.get(x), n = new Container();
+    for (const x of S.withBreaks(plan)) {
+      const host = plan.find(q => q.mid === x), lock = S.locked(s, day, host ?? x), sp = x.mid ? [...this.spans(x.at, x.mid.at - x.at), ...this.spans(S.endOf(x.mid), S.endOf(x) - S.endOf(x.mid))] : this.spans(x.at, S.dur(x)), on = this.pick?.day === day && this.pick.at === x.at, r = f.get(x), n = new Container();
       const con = x.k === 'w' ? st.contracts.find(c => c.id === x.id) : undefined, odds = S.doubled(plan, x) ? 'doppelt' : con && r ? S.spotOdds(con, r) : 'knapp';
       const empty = x.k === 'n' && x.n === undefined && day === s.day && !S.newsUsed(s, st), col = empty ? 0xffb3a8 : x.k !== 'w' ? this.tint(x.k, x.id) : x.paid !== undefined ? (x.paid ? 0x9be08f : 0xff9d93) : { sicher: 0xc4ec94, knapp: YOU, 'zu wenig': 0xffb3a8, doppelt: 0xffb3a8 }[odds], big = sp.reduce((a, b) => (b.w > a.w + 1 ? b : a)), box = new Graphics(); n.addChild(box);
       if (x.k !== 'w' || con) sp.forEach(b => this.spots.push({ x: b.x, y: b.y, w: b.w, h: PH - 6, kind: x.k, id: x.id }));
@@ -239,11 +239,11 @@ export class Rooms {
     }
     if (day === s.day && s.minute >= S.OPEN && s.minute < 1440) { const q = s.minute - S.OPEN; this.add(new Graphics().rect(PX + (q % 60) / 5 * CELL, PY + Math.floor(q / 60) * PH - 3, 4, PH).fill(0xffffff)); }
     const end = Math.max(S.LAST_START, ...plan.map(S.endOf)), last = plan[plan.length - 1]; this.add(text(`${last && end > 1440 ? `Nach Mitternacht läuft „${cut(S.titleOf(st, { ...last, ep: undefined }), 18)}“ weiter.  ` : ''}Sendeschluss ${S.clock(end)}`, PX, PY + 6 * PH + 1, 24, YOU));
-    const sel = this.pick?.day === day ? plan.find(x => x.at === this.pick!.at) : undefined, y = 564;
+    const sel = this.pick?.day === day ? S.withBreaks(plan).find(x => x.at === this.pick!.at) : undefined, y = 564;
     if (sel) {
-      const go = (by: number) => { const e = S.shift(s, st, day, sel, by); this.said = e ?? ''; if (!e) this.pick = { day, at: sel.at + by }; this.g.changed(); }, free = !S.locked(s, day, sel), r = f.get(sel), c = st.contracts.find(q => q.id === sel.id);
+      const go = (by: number) => { const e = S.shift(s, st, day, sel, by); this.said = e ?? ''; if (!e) this.pick = { day, at: sel.at + by }; this.g.changed(); }, inside = plan.find(q => q.mid === sel), free = !S.locked(s, day, inside ?? sel), r = f.get(sel), c = st.contracts.find(q => q.id === sel.id);
       this.add(text(this.said || (sel.k !== 'w' ? `${cut(S.titleOf(st, { ...sel, ep: undefined }), 42)}\n${S.clock(sel.at)} bis ${S.clock(S.endOf(sel))}, ${this.episode(sel) && `${this.episode(sel)}, `}${sel.n ? 'gesehen ' + k(S.average(sel)) : (this.episode(sel) ? '~' : 'Prognose ') + k(r?.viewers ?? 0)}` : `Spot ${sel.brand ?? c?.brand ?? ''}\n${S.clock(sel.at)}, ${c && r ? `braucht ${k(c.min)}, Prognose ${k(S.reached(c, r))}` : sel.paid ? 'bezahlt' : 'nicht bezahlt'}`), 40, y - 7, 22, PAPER, { w: 400 })); if (r && !this.said) this.crowd(40, y + 35, r.groups.map((v, g) => v / 160), 56, undefined, 1.5);
-      this.add(button('-5 Min', 450, y, 116, () => go(-5), free, 38), button('+5 Min', 572, y, 116, () => go(5), free, 38), button('Weg', 700, y, 120, () => { S.remove(s, st, day, sel); this.pick = null; this.g.changed(); }, free, 38));
+      this.add(button('-5 Min', 450, y, 116, () => go(-5), free && !inside, 38), button('+5 Min', 572, y, 116, () => go(5), free && !inside, 38), button('Weg', 700, y, 120, () => { S.remove(s, st, day, sel); this.pick = null; this.g.changed(); }, free, 38));
     } else this.add(text(this.said || 'Kassetten und Spots auf ein 5-Minuten-Kästchen ziehen. Was im Weg ist, rückt nach hinten. ' + (input.touch ? 'Zum Entfernen herausziehen.' : 'Rechtsklick entfernt.'), 40, y - 1, 23, 0xe3c5d6, { w: 780 }));
     this.shelfTabs(st.contracts.reduce((n, c) => n + c.left - S.plannedSpots(s, st, c.id), 0));
     if (this.shelf === 'spots') this.spotShelf(s, st); else this.tapeShelf(s, st);
@@ -280,7 +280,7 @@ export class Rooms {
         text(c.brand, 10, 13, 24, INK, { w: W - 16, lines: 2 }), text(this.offer(c), 10, 63, 19, C, { max: W - 14 }), text(`${S.euro(c.pay)}/Spot`, 10, 84, 21, C), text(`bis Tag ${c.due}`, 10, 106, 21, C), text(left ? `noch ${left} ${left === 1 ? 'Spot' : 'Spots'}` : 'verplant', 10, 132, 27, INK), text(`${planned} eingeplant`, 10, 160, 20, C));
       if (c.group >= 0) n.addChild(this.who(c.group, W - 40, 104)); n.position.set(870 + (i % 2) * 195, 82 + Math.floor(i / 2) * 206); this.add(n); if (left) this.grab(n, 'w', c.id, W, H);
     });
-    this.add(text(st.contracts.length ? 'Zettel auf den Sendeplan ziehen. Jeder Spot dauert 5 Minuten.' : 'Keine Verträge. Die gibt es bei Dita in der Werbeagentur.', 876, st.contracts.length ? 502 : 84, 24, 0xe3c5d6, { w: 370 }));
+    this.add(text(st.contracts.length ? `Zettel auf den Sendeplan ziehen. Ab ${S.LONG} Minuten Länge passt ein Spot mitten in die Sendung.` : 'Keine Verträge. Die gibt es bei Dita in der Werbeagentur.', 876, st.contracts.length ? 502 : 84, 24, 0xe3c5d6, { w: 370 }));
   }
   /** Pick up by dragging, or by clicking and clicking again. */
   private grab(n: Container, kind: S.Kind, id: number, w = 384, h = 34) { this.spots.push({ x: n.x, y: n.y, w, h, kind, id }); n.eventMode = 'static'; n.cursor = 'point'; n.on('pointerdown', e => { if (e.button || this.carry) return; if (e.pointerType === 'touch') { this.under = { kind, id }; return; } const q = e.getLocalPosition(this.root); this.take(kind, id, q.x, q.y, null); }); }
@@ -303,7 +303,7 @@ export class Rooms {
     const add = (v: string, x: number, y: number, size = 21, col = INK, o = {}) => node.addChild(text(v, x, y, size, col, o));
     // Header in the genre colour with a picture
     const pic = new Sprite(this.g.world.covers[p.genre]); pic.scale.set(1.4); pic.position.set(14, 14); g.rect(5, 5, W - 10, 98).fill(num(gen.color)).rect(5, 103, W - 10, 3).fill(INK).rect(11, 11, 146, 84).fill(INK); node.addChild(pic);
-    add(p.title, 168, 12, 25, INK, { w: W - 182, lines: 2 }); add(gen.name, 168, 56, 22); add(series ? `${own ? `Folge ${own.ep + 1} von ${p.eps}` : `${p.eps} Folgen`}, je ${p.len} Min` : `${p.genre === 'show' || p.genre === 'documentary' ? '' : 'Film, '}${p.len} Min`, 168, 76, 21);
+    add(p.title, 168, 12, 25, INK, { w: W - 182, lines: 2 }); add(gen.name, 168, 56, 22); add(series ? `${own ? `Folge ${own.ep + 1} von ${p.eps}` : `${p.eps} Folgen`}, je ${p.len} Min` : `${p.genre === 'show' || p.genre === 'documentary' ? '' : 'Film, '}${p.len} Min${p.len >= S.LONG ? ', Werbepause' : ''}`, 168, 76, 21);
     // Values as bars, in the same colours as on the tape
     let y = 114; const bar = (label: string, v: number, shown: string, col: number) => { add(label, 16, y, 21, SOFT); g.rect(124, y + 5, 196, 12).fill(INK).rect(126, y + 7, 192 * Math.max(0, Math.min(1, v)), 8).fill(col); add(shown, W - 16, y, 21, INK, { right: true }); y += 23; };
     bar('Qualität', p.quality / 100, String(p.quality), PAPER); if (own) bar('Aktualität', own.fresh, `${Math.round(own.fresh * 100)} %`, 0x7cc576);
@@ -330,17 +330,17 @@ export class Rooms {
   }
   /** Shows which minutes would be occupied while dragging. */
   private aim(x: number, y: number) {
-    const c = this.carry!, want = this.minuteAt(x, y), len = S.dur({ k: c.kind, id: c.id }), s = this.g.s, st = s.stations[0]; this.ghost.clear();
-    const key = `${want}/${s.minute}`; if (c.key !== key) { c.key = key; c.guess = want === null ? null : S.preview(s, st, this.date, c.kind, c.id, want); c.twice = want !== null && !c.guess && S.refusal(s, st, this.date, c.kind, c.id, want) === S.TWICE; } // only recalculate when the box changes
+    const c = this.carry!, want = this.minuteAt(x, y), len = S.dur({ k: c.kind, id: c.id, mid: c.from?.mid }), s = this.g.s, st = s.stations[0]; this.ghost.clear();
+    const key = `${want}/${s.minute}`; if (c.key !== key) { c.key = key; c.guess = want === null ? null : S.preview(s, st, this.date, c.kind, c.id, want, c.from?.mid); c.twice = want !== null && !c.guess && S.refusal(s, st, this.date, c.kind, c.id, want) === S.TWICE; } // only recalculate when the box changes
     const at = c.guess?.at ?? want, con = c.kind === 'w' ? st.contracts.find(q => q.id === c.id) : undefined, r = c.guess?.r;
     (c.node.getChildByLabel('rating') as any).text = want === null ? 'Auf den Sendeplan ziehen' : !r ? (c.twice ? 'Nicht zweimal nacheinander' : 'Passt hier nicht') : con ? `~${k(S.reached(con, r))} ${con.group < 0 ? 'Zuschauer' : S.GROUPS[con.group].name}, ${S.spotOdds(con, r)}` : `~${k(r.viewers)} Zuschauer`;
     if (at !== null) for (const b of this.spans(at, len)) this.ghost.rect(b.x, b.y, b.w - 1, PH - 6).fill({ color: 0xffffff, alpha: 0.25 }).stroke({ width: 3, color: 0xffffff });
     (c.node.getChildByLabel('time') as any).text = at === null ? `${len} Minuten` : `${S.clock(at)} bis ${S.clock(at + len)}`;
   }
-  cancel() { const c = this.carry; this.ghost.clear(); this.press = null; this.under = null; if (this.hold || this.pinned) { this.pinned = ''; this.release(); } if (!c) return; c.node.destroy({ children: true }); this.carry = null; if (c.from) { S.place(this.g.s, this.g.s.stations[0], this.date, c.kind, c.id, c.from.at); this.g.changed(); } }
+  cancel() { const c = this.carry; this.ghost.clear(); this.press = null; this.under = null; if (this.hold || this.pinned) { this.pinned = ''; this.release(); } if (!c) return; c.node.destroy({ children: true }); this.carry = null; if (c.from) { S.place(this.g.s, this.g.s.stations[0], this.date, c.kind, c.id, c.from.at, { mid: c.from.mid }); this.g.changed(); } }
   private drop(e: FederatedPointerEvent) {
     const c = this.carry!, q = e.getLocalPosition(this.root), at = this.minuteAt(q.x, q.y - this.lift(e)), s = this.g.s, st = s.stations[0], from = c.from; c.from = null; this.cancel();
-    if (at !== null) { const err = S.place(s, st, this.date, c.kind, c.id, at); this.said = err ?? ''; sound.play(err ? 'error' : 'clack'); if (err && from) S.place(s, st, this.date, c.kind, c.id, from.at); } this.g.changed();
+    if (at !== null) { const err = S.place(s, st, this.date, c.kind, c.id, at, { mid: from?.mid }); this.said = err ?? ''; sound.play(err ? 'error' : 'clack'); if (err && from) S.place(s, st, this.date, c.kind, c.id, from.at, { mid: from.mid }); } this.g.changed();
   }
   /** Station upgrades on the roof: four areas with three levels each */
   r_roof() {

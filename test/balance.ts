@@ -1,5 +1,6 @@
 // Plays many games without graphics: bot against bot and an idle player. Also checks the scheduling rules.
 import * as S from '../src/sim';
+import { check } from '../src/save';
 import assert from 'node:assert';
 import * as T from '../src/texts';
 const N = 60;
@@ -14,7 +15,7 @@ const run = (seed: number, bot: 'good' | 'idle', level = 1, rivals = [0]) => {
       if (s.minute === 1020) { S.aiPlan(s, 0, s.day); if (builds) S.aiBuild(s, 0); }
     }
     S.tick(s);
-    if (s.phase as string !== 'run') { close.push(s.minute); for (const x of s.stations[0].plan[s.day] ?? []) if (x.k === 'w') { spots++; assert(x.paid !== undefined); if (x.paid) paid++; } }
+    if (s.phase as string !== 'run') { close.push(s.minute); for (const x of S.spotsOf(s.stations[0].plan[s.day] ?? [])) { spots++; assert(x.paid !== undefined); if (x.paid) paid++; } }
     for (const st of s.stations) {
       assert(Number.isFinite(st.cash)); st.contracts.forEach(c => assert(c.left > 0));
       for (const plan of Object.values(st.plan)) plan.forEach((x, i) => { assert(x.at % 5 === 0 && x.at >= S.OPEN && x.at <= S.LAST_START); if (i) assert(S.endOf(plan[i - 1]) <= x.at, 'Überlappung'); });
@@ -119,6 +120,20 @@ if (only === '0') { builds = false; report('Normal ohne Ausbau', 'good', 1, [0])
     const f = S.forecast(g, q, 1), said = S.planOf(q, 1).filter(x => x.k === 'w').map(x => [x.at, S.spotOdds(q.contracts.find(c => c.id === x.id)!, f.get(x)!)] as const); while (g.phase === 'run') S.tick(g); for (const [at, w] of said) { const x = S.planOf(q, 1).find(y => y.k === 'w' && y.at === at)!; (hit[w] ??= [0, 0])[1]++; if (x.paid) hit[w][0]++; } }
   console.log('Spots bezahlt je Stufe:', Object.entries(hit).map(([w, [a, n]]) => `${w} ${a}/${n}`).join(', ')); const q = (w: string) => hit[w][0] / hit[w][1]; assert(q('sicher') > q('knapp') && q('knapp') > q('zu wenig')); }
 // Series
+// One spot in the middle of a long show
+{ const g = S.newGame(3), q = g.stations[0], big = S.PROGRAMMES.find(p => p.len === 100)!, small = S.PROGRAMMES.find(p => p.eps === 1 && p.len < 90)!, own = (id: number) => ({ id, fresh: 1, ep: 0 }), plan = () => S.planOf(q, 1);
+  q.library = [own(big.id), own(small.id)]; q.plan = {}; q.contracts = [1, 2].map(id => ({ id, brand: 'Spot ' + id, group: -1, min: 5, spots: 3, days: 5, pay: 1000, penalty: 0, left: 3, due: 5 }));
+  S.place(g, q, 1, 'p', big.id, 1200); S.place(g, q, 1, 'p', small.id, 1300); const before = S.forecast(g, q, 1).get(plan()[0])!.viewers;
+  assert.equal(S.place(g, q, 1, 'w', 1, 1230), null); assert.equal(plan().length, 2); assert.equal(plan()[0].mid!.at, 1250, 'genau in der Mitte'); assert.equal(S.endOf(plan()[0]), 1305); assert.equal(plan()[1].at, 1305, 'Folgendes rückt 5 Minuten nach');
+  assert.equal(S.plannedSpots(g, q, 1), 1); const f = S.forecast(g, q, 1), v = f.get(plan()[0])!.viewers; assert(f.get(plan()[0].mid!)!.viewers > 5 && v < before && v > before * 0.85, `kleiner Verlust durch die Pause: ${before} ${v}`);
+  assert.equal(S.shift(g, q, 1, plan()[0], -10), null); assert.equal(plan()[0].mid!.at, 1240, 'Pause wandert mit'); const seen = JSON.stringify(plan()); assert(S.preview(g, q, 1, 'w', 2, 1335)); assert.equal(JSON.stringify(plan()), seen, 'Vorschau ändert nichts');
+  assert.equal(S.place(g, q, 1, 'w', 2, 1230), null); assert.equal(plan()[0].k, 'w', 'zweiter Spot landet davor'); assert.equal(S.place(g, q, 1, 'w', 2, 1340), null); assert(plan().every(x => x.id !== small.id || !x.mid), 'kurze Sendungen haben keine Pause');
+  const film = plan().find(x => x.mid)!; assert(S.remove(g, q, 1, film.mid!)); assert.equal(S.dur(plan().find(x => x.id === big.id && x.k === 'p')!), 100); assert.equal(S.place(g, q, 1, 'w', 1, film.at + 50), null);
+  while (g.phase === 'run') S.tick(g); const mid = S.spotsOf(plan()).find(x => x.id === 1)!; assert(mid.paid, 'Spot im Film wird bezahlt'); assert.equal(q.library[0].seen!.at, film.at); assert.equal(q.library[0].fresh, 0.5, 'Film nur einmal abgenutzt'); assert.equal(g.stats.spots, S.spotsOf(plan()).filter(x => x.paid).length); assert(S.shownBy(g, q, Infinity).some(x => x.what === 'spot' && x.at === mid.at)); }
+// Older saves: longer films must not overlap anything or run twice
+{ const g = S.newGame(3), q = g.stations[0], film = S.PROGRAMMES.find(p => p.title === 'Titanickel')!, next = S.PROGRAMMES.find(p => p.eps > 1)!, own = (id: number) => ({ id, fresh: 1, ep: 0 });
+  for (const minute of [1000, 1220, 1290]) { const o: any = structuredClone(g); Object.assign(o, { v: 2, minute }); o.stations[0].library = [own(film.id), own(next.id)]; o.stations[0].plan = { 1: [{ k: 'p', id: film.id, at: 1180 }, { k: 'p', id: next.id, at: 1275 }], 2: [{ k: 'p', id: film.id, at: 1200 }, { k: 'p', id: next.id, at: 1295 }] };
+    const c = check(o)!; assert(c, 'alter Stand passt'); const p = c.stations[0].plan; assert.equal(p[2][1].at, 1200 + film.len); if (minute < 1275) assert.equal(p[1][1].at, 1180 + film.len); else { assert.equal(S.endOf(p[1][0]), 1275, 'schon gelaufen, endet wie zuvor'); assert.equal(p[1][1].at, 1275); } } }
 const sr = S.newGame(3), z = sr.stations[0], pr = S.PROGRAMMES.find(p => p.eps === 3)!; z.library = [{ id: pr.id, fresh: 1, ep: 0 }]; z.plan = {};
 assert(new Set(S.PROGRAMMES.map(p => p.eps)).size > 10, 'unterschiedlich viele Folgen'); assert(S.PROGRAMMES.some(p => p.eps === 1));
 S.place(sr, z, 1, 'p', pr.id, 1080); S.place(sr, z, 1, 'p', pr.id, 1080 + pr.len); S.place(sr, z, 2, 'p', pr.id, 1080); S.place(sr, z, 2, 'p', pr.id, 1080 + pr.len);
