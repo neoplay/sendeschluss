@@ -63,12 +63,15 @@ export class Rooms {
   private hold: { x: number; y: number; t: number; item: { kind: S.Kind; id: number } | null; shown: boolean } | null = null; private under: { kind: S.Kind; id: number } | null = null;
   /** What a tap does once the finger is lifted; holding shows the card instead */
   private later: (() => void) | null = null; private wait = (run: () => void) => { this.later = run; };
+  /** A report in the news bar is pressed; to is its new position once it is being dragged, x its left edge */
+  private slide: { id: number; sx: number; sy: number; grip: number; x: number; to: number | null } | null = null; private slab: Container | null = null;
   private said = ''; private talk = 0; private t = 0; private sel = -1; private page = 0; private gossip: string[] | null = null;
   constructor(private g: Host) {
     this.root.visible = false; this.root.addChild(this.body, this.over); this.root.eventMode = 'static'; this.root.hitArea = new Rectangle(0, 0, 1280, 640); // a fixed area also catches taps that end before the new picture is drawn
     this.over.addChild(this.ghost);
     this.root.on('pointermove', e => {
       const q = e.getLocalPosition(this.root), b = this.press, c = this.carry, finger = e.pointerType === 'touch', h = this.hold;
+      if (this.slide && this.slideTo(q.x, q.y)) { if (!finger) this.mouse = { x: q.x, y: q.y }; return; }
       if (finger && h) { // holding still explains, moving drags
         if (h.item) { if (Math.hypot(q.x - h.x, q.y - h.y) < 11) return; this.release(); this.take(h.item.kind, h.item.id, q.x, q.y, null); return; }
         if (h.shown) { this.mouse = { x: q.x, y: q.y }; this.hover(); }
@@ -79,12 +82,13 @@ export class Rooms {
     });
     this.root.on('pointerdown', e => { if (e.button === 2) { this.cancel(); return; } if (this.carry?.sticky) { this.drop(e); return; } if (e.pointerType === 'touch') { const q = e.getLocalPosition(this.root); this.hold = { x: q.x, y: q.y, t: this.t, item: this.under, shown: false }; this.under = null; } });
     this.root.on('pointerup', e => {
+      if (this.slide) { this.slideEnd(); return; }
       const h = this.hold, run = this.later; this.later = null; if (h) { this.release(); if (h.shown) return; if (run) { const q = e.getLocalPosition(this.root); if (Math.hypot(q.x - h.x, q.y - h.y) < 11) run(); return; } this.pin(h.x, h.y); if (h.item) return; }
       if (this.press) { this.pick = { day: this.date, at: this.press.x.at }; this.press = null; this.said = ''; this.render(); return; }
       const c = this.carry; if (!c || c.sticky) return; const q = e.getLocalPosition(this.root); if (Math.hypot(q.x - c.sx, q.y - c.sy) > 14) this.drop(e); else c.sticky = true;
     });
     this.root.on('pointerleave', () => { if (this.pinned) return; this.mouse = { x: -1, y: -1 }; this.hover(); });
-    this.root.on('pointerupoutside', () => { this.press = null; this.cancel(); }); addEventListener('pointercancel', () => this.cancel());
+    this.root.on('pointerupoutside', () => { if (this.slide?.to != null) { this.slideEnd(); return; } this.press = null; this.cancel(); }); addEventListener('pointercancel', () => this.cancel());
     addEventListener('pointerdown', () => { this.unpinned = this.pinned; if (this.pinned) { this.pinned = ''; this.release(); } }, true);
   }
   /** A tapped card stays open until something else is tapped. Tapping the same spot again only closes it. */
@@ -153,9 +157,16 @@ export class Rooms {
       n.position.set(38, y); hot(n, () => { const e = own ? null : S.buyReport(s, st, r.id), e2 = e ?? S.toggleReport(s, st, r.id); this.act(e2, e2 ? '' : T.reply(s, on ? 'out' : f < 0.5 ? 'stale' : r.power > 75 ? 'scoop' : 'report')); }, this.wait); this.add(n); this.reportTip(r, 38, y, 808, 30);
     });
     // The 15 minutes of airtime
-    const X = 40, Y = 548, M = 53, used = S.newsUsed(s, st), plan = S.planOf(st, s.day).filter(x => x.k === 'n'), next = plan.find(x => x.at > s.minute) ?? plan[plan.length - 1]; let m = 0;
+    const { x: X, y: Y, m: M } = Rooms.BAR, used = S.newsUsed(s, st), plan = S.planOf(st, s.day).filter(x => x.k === 'n'), next = plan.find(x => x.at > s.minute) ?? plan[plan.length - 1]; let m = 0;
     this.add(text(`${S.NEWS}: ${used} von 15 Minuten gefüllt`, X, 506, 27, YOU)); const bar = new Graphics(); this.add(bar); for (let i = 0; i < 15; i++) bar.rect(X + i * M, Y, M - 2, 56).fill(0x5f3320);
-    st.desk.forEach((id, i) => { const r = s.wire.find(q => q.id === id)!, n = new Container(), w = r.len * M - 2; n.addChild(bevel(new Graphics(), 0, 0, w, 56, num(S.topicOf(r).color), 0xfff0d8, 0x59324f, 3), text(S.REPORTS[r.text][0], 8, 4, 19, INK, { w: w - 14, lines: i ? 2 : 1 }), text(i ? '' : 'Aufmacher', w - 8, 33, 18, INK, { right: true })); n.position.set(X + m * M, Y); m += r.len; hot(n, () => this.act(S.toggleReport(s, st, id), 'Raus damit!'), this.wait); this.add(n); this.reportTip(r, n.x, Y, w, 56); });
+    const sl = this.slide?.to != null && st.desk.includes(this.slide.id) ? this.slide : null, order = sl ? S.reordered(st.desk, sl.id, sl.to!) : st.desk; this.slab = null;
+    if (st.desk.length > 1) this.add(text(`Ziehen sortiert, ${input.touch ? 'Tippen' : 'Klick'} nimmt heraus`, X + 15 * M, 510, 21, 0xe3c5d6, { right: true }));
+    order.forEach((id, i) => {
+      const r = s.wire.find(q => q.id === id)!, n = new Container(), w = r.len * M - 2, held = sl?.id === id; n.addChild(bevel(new Graphics(), 0, 0, w, 56, num(S.topicOf(r).color), held ? 0xffffff : 0xfff0d8, 0x59324f, held ? 5 : 3), text(S.REPORTS[r.text][0], 8, 4, 19, INK, { w: w - 14, lines: i ? 2 : 1 }), text(i ? '' : 'Aufmacher', w - 8, 33, 18, INK, { right: true }));
+      n.position.set(held ? sl!.x : X + m * M, held ? Y - 8 : Y); if (held) { this.slab = n; bar.rect(X + m * M, Y, w, 56).fill(INK); } m += r.len; n.eventMode = 'static'; n.cursor = 'point'; n.on('pointerover', () => { if (!input.touch && !this.slide) n.alpha = 0.86; }); n.on('pointerout', () => { n.alpha = 1; });
+      n.on('pointerdown', e => { if (e.button) return; const q = e.getLocalPosition(this.root); this.slide = { id, sx: q.x, sy: q.y, grip: q.x - n.x, x: n.x, to: null }; }); this.add(n); this.reportTip(r, n.x, Y, w, 56);
+    });
+    if (this.slab) this.add(this.slab); // on top of the others
     // Choose a time and schedule it right away
     const future = plan.find(x => !S.locked(s, s.day, x)); this.when ||= future?.at ?? (st.habit && s.day - st.habit.day <= 1 ? st.habit.at : 1185); this.when = Math.max(S.earliest(s, s.day), Math.min(S.LAST_START, this.when));
     const go = (by: number) => { this.when += by; this.render(); }, late = S.earliest(s, s.day) > S.LAST_START;
@@ -169,6 +180,23 @@ export class Rooms {
     const p = S.PROGRAMMES[id], tall = h > 40; n.addChild(bevel(new Graphics(), 0, 0, w, h, num(S.GENRES[p.genre].color), on ? 0xffffff : 0xfff0d8, on ? 0xffffff : 0x59324f, 3).rect(w - 66, 10, 52, 6).fill(INK).rect(w - 66, 10, 52 * p.quality / 100, 6).fill(PAPER).rect(w - 66, h - 15, 52, 6).fill(INK).rect(w - 66, h - 15, 52 * fresh, 6).fill(0x7cc576));
     const info = tall ? null : text(`${start ? `${start}  ` : p.eps > 1 ? `${(this.g.s.stations[0].library.find(o => o.id === id)?.ep ?? 0) + 1}/${p.eps}  ` : ''}${p.len} Min`, w - 76, 4, 22, INK, { right: true }); if (info) n.addChild(info);
     n.addChild(text(p.title, 10, tall ? 3 : 4, 23, INK, { max: info ? w - 98 - info.width : w - 90 })); if (tall) n.addChild(text(`${S.GENRES[p.genre].name}, ${p.len} Minuten`, 10, 23, 20, INK));
+  }
+  /** Left edge and width of a minute in the news bar */
+  private static BAR = { x: 40, y: 548, m: 53 };
+  /** Drag a report along the bar; returns true while it is being dragged. The others make room as soon as it is closer to another position. */
+  private slideTo(x: number, y: number): boolean {
+    const sl = this.slide!, s = this.g.s, st = s.stations[0], { x: X, m: M } = Rooms.BAR, len = (id: number) => s.wire.find(r => r.id === id)?.len ?? 0;
+    if (sl.to === null) { if (Math.hypot(x - sl.sx, y - sl.sy) < 11) return false; const e = S.newsLocked(s, st); if (e || !st.desk.includes(sl.id)) { this.slide = null; if (this.hold) this.release(); if (e) this.act(e, ''); return true; } sl.to = st.desk.indexOf(sl.id); if (this.hold) this.release(); this.hover(); sound.play('grab'); this.render(); }
+    sl.x = Math.max(X, Math.min(X + (S.newsUsed(s, st) - len(sl.id)) * M, x - sl.grip)); let left = X, to = 0, gap = Math.abs(sl.x - X);
+    st.desk.filter(id => id !== sl.id).forEach((id, i) => { left += len(id) * M; const d = Math.abs(sl.x - left); if (d < gap) { gap = d; to = i + 1; } });
+    if (to !== sl.to) { sl.to = to; this.render(); } else if (this.slab) this.slab.x = sl.x; return true;
+  }
+  /** Released: a short press takes the report out, after dragging it stays at its new position */
+  private slideEnd() {
+    const sl = this.slide!, s = this.g.s, st = s.stations[0], shown = this.hold?.shown; this.slide = null; if (this.hold) this.release();
+    if (sl.to === null) { if (!shown) { sound.play('click'); this.act(S.toggleReport(s, st, sl.id), 'Raus damit!'); } return; }
+    const lead = st.desk[0], same = st.desk.indexOf(sl.id) === sl.to, e = S.moveReport(s, st, sl.id, sl.to); if (same && !e) { this.render(); return; }
+    this.act(e, st.desk[0] !== lead ? T.reply(s, 'lead') : this.said, 'clack');
   }
   /** Card of a report: topic, who cares most, pull now and when it was fresh */
   private reportTip(r: S.Report, x: number, y: number, w: number, h: number) {
@@ -342,7 +370,7 @@ export class Rooms {
     n.position.set(x + 14 + b.width > 1272 ? x - b.width - 8 : x + 14, Math.min(y + 12, 634 - b.height)); }
   /** Shows the card for whatever is under the mouse */
   private hover() {
-    const { x, y } = this.mouse, h = this.root.visible && !this.carry && !this.press ? [...this.spots].reverse().find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) : undefined, key = h ? h.key ?? h.kind + h.id : '';
+    const { x, y } = this.mouse, h = this.root.visible && !this.carry && !this.press && this.slide?.to == null ? [...this.spots].reverse().find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) : undefined, key = h ? h.key ?? h.kind + h.id : '';
     if (key !== this.tipKey) { const shop = this.id === 'exchange' && this.mode !== 'sell', own = shop ? undefined : this.g.s.stations[0].library.find(o => o.id === h?.id); this.bubbleCard?.destroy({ children: true }); this.bubbleCard = null; this.tipKey = key; if (h) { this.bubbleCard = h.make ? h.make() : h.kind === 'p' && (own || shop) ? this.tapeCard(h.id, own) : this.card(h.kind, h.id, false); this.over.addChild(this.bubbleCard); } }
     if (this.bubbleCard) this.beside(this.bubbleCard, x, y);
   }
@@ -359,7 +387,7 @@ export class Rooms {
     if (at !== null) for (const b of this.spans(at, len)) this.ghost.rect(b.x, b.y, b.w - 1, PH - 6).fill({ color: 0xffffff, alpha: 0.25 }).stroke({ width: 3, color: 0xffffff });
     (c.node.getChildByLabel('time') as any).text = at === null ? `${len} Minuten` : `${S.clock(at)} bis ${S.clock(at + len)}`;
   }
-  cancel() { const c = this.carry; this.ghost.clear(); this.press = null; this.under = null; this.later = null; if (this.hold || this.pinned) { this.pinned = ''; this.release(); } if (!c) return; c.node.destroy({ children: true }); this.carry = null; if (c.from) { S.place(this.g.s, this.g.s.stations[0], this.date, c.kind, c.id, c.from.at, { mid: c.from.mid }); this.g.changed(); } }
+  cancel() { const c = this.carry, sl = this.slide; this.slide = null; if (sl?.to != null) this.render(); this.ghost.clear(); this.press = null; this.under = null; this.later = null; if (this.hold || this.pinned) { this.pinned = ''; this.release(); } if (!c) return; c.node.destroy({ children: true }); this.carry = null; if (c.from) { S.place(this.g.s, this.g.s.stations[0], this.date, c.kind, c.id, c.from.at, { mid: c.from.mid }); this.g.changed(); } }
   private drop(e: FederatedPointerEvent) {
     const c = this.carry!, q = e.getLocalPosition(this.root), at = this.minuteAt(q.x, q.y - this.lift(e)), s = this.g.s, st = s.stations[0], from = c.from; c.from = null; this.cancel();
     if (at !== null) { const err = S.place(s, st, this.date, c.kind, c.id, at, { mid: from?.mid }); this.said = err ?? ''; sound.play(err ? 'error' : 'clack'); if (err && from) S.place(s, st, this.date, c.kind, c.id, from.at, { mid: from.mid }); } this.g.changed();

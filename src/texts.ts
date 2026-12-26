@@ -114,6 +114,7 @@ export const REPLIES = {
   report: ['Nehmen wir.', 'Passt, wackelt, ist gekauft.'],
   stale: ['Ganz schön alt, aber bitte.', 'Neu ist anders, aber gut.'],
   out: ['Raus damit!', 'Ab in den Papierkorb!'],
+  lead: ['Damit machen wir auf! Gutes Näschen.', 'Neuer Aufmacher! Ich schreibe die Schlagzeile um.'],
   evening: ['Zahlen lügen nie. Fast nie.', 'Schauen wir, wer geschaut hat!'],
   upgrade: ['Wird gemacht! Morgen früh läuft alles.', 'Schon am Schrauben! Bis morgen steht es.'],
 };
