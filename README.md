@@ -94,6 +94,7 @@ Die Lizenztexte von PixiJS, den Schriften und den übrigen Bibliotheken landen b
 - `npm run test:pwa`: Installation, Offline-Betrieb und Updates
 - `npm run test:layout`: sucht Überlappungen auf allen Bildschirmen, braucht Playwright mit Chromium und vorher `npm run build`
 - `node test/touch.cjs`: spielt alle Fingergesten durch, braucht ebenfalls Playwright
+- `npx tsx test/messen.ts`: Siegchancen vorher und nachher, Aufruf steht oben in der Datei
 - `npx tsx test/lang.ts 0|1|2`: Schwierigkeit langer Partien
 - `npx tsx test/ausbau.ts`: ob sich jeder Ausbau lohnt
 - `node test/ton.cjs [Ordner]`: misst alle Stücke und Geräusche und schreibt sie auf Wunsch als WAV
