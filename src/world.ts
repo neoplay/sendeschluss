@@ -6,6 +6,7 @@ import { drawShow } from './shows';
 import { finishHouse, finishRoom } from './detail';
 import { StreetEggs, type Block } from './eggs';
 import { sound } from './sound';
+import { detour } from './texts';
 import { input } from './touch';
 import { COLORS, INK, PAPER, RIV, YOU, text } from './ui';
 
@@ -23,7 +24,7 @@ export const ROOF: Room = { id: 'dach', name: 'Sendemast', f: 4, x: 590, hot: 98
 export const floorY = (f: number) => TOP + (4 - f) * FLOOR - 4;
 type Dir = 1 | -1;
 /** Jemand im Haus. walk: läuft, queue: Aufzug besetzt, call: hat ihn gerufen, lift: steht in der Kabine */
-export interface Person { who: string; x: number; f: number; face: Dir; mode: 'walk' | 'queue' | 'call' | 'lift'; step: number; moving: boolean; wish: number | null; goal: { f: number; x: number; act?: () => void } | null }
+export interface Person { who: string; x: number; f: number; face: Dir; mode: 'walk' | 'queue' | 'call' | 'lift'; step: number; moving: boolean; wish: number | null; goal: { f: number; x: number; act?: () => void } | null; turn?: number }
 const newPerson = (who: string, x: number, f = 0): Person => ({ who, x, f, face: -1, mode: 'walk', step: 0, moving: false, wish: null, goal: null });
 
 export class World {
@@ -32,7 +33,7 @@ export class World {
   /** Eine Kabine, eine Person: user ist, wer sie gerufen hat oder darin steht. */
   lift = { y: 0, door: 0, user: null as Person | null, idle: 0 };
   private city = new Container(); private house = new Container(); private cam = { x: 160, y: WH - VH };
-  private frames: Record<string, Texture[]> = {}; private bodies = new Map<string, Sprite>(); private car = new Container(); private riders = new Container(); private walkers = new Container(); private carDoors: Sprite[] = []; private gates: { l: Sprite; r: Sprite; lamp: Graphics; sign: Text }[] = []; private rivalWait = [0, 0]; private tower1 = new Container(); private tower2 = new Container(); private hint: Text; private npcs: Sprite[] = [];
+  private frames: Record<string, Texture[]> = {}; private bodies = new Map<string, Sprite>(); private car = new Container(); private riders = new Container(); private walkers = new Container(); private carDoors: Sprite[] = []; private gates: { l: Sprite; r: Sprite; lamp: Graphics; sign: Text }[] = []; private rivalWait = [0, 0]; private trips: ({ room: string; line: string; on: boolean } | null)[] = [null, null]; private words: string[] = ['', '']; private balloons: Container[] = []; private turns = 0; private tower1 = new Container(); private tower2 = new Container(); private hint: Text; private npcs: Sprite[] = [];
   private sky: Sprite[] = []; private wins: { s: Sprite; to: number; x: number; y: number; layer: number }[] = []; private blocks: Block[] = []; private eggs!: StreetEggs; private queue: number[] = []; private order: number[] = [];
   private t = 0; private shot = 0; private waves = new Graphics(); private mast = new Graphics(); private toni!: Sprite; private sign = text('', 600, TOP - 35, 17, YOU, { title: true, center: true }); private stars: Sprite; private moon: Sprite; private prompt = new Container(); private showG = new Graphics(); private showC = new Container();
   private clouds: Sprite[] = []; private cars: Sprite[] = []; private fx = new Graphics();
@@ -165,21 +166,33 @@ export class World {
   atLift() { return Math.abs(this.p.x - SHAFT) < 34; }
   /** Zifferntaste oder Klick auf die Kabinenknöpfe */
   press(f: number) { if (this.p.mode === 'lift' || this.atLift()) { this.p.goal = null; if (f === this.p.f && this.p.mode !== 'lift') return; this.p.wish = f; if (this.p.mode === 'walk') this.p.mode = 'queue'; } }
-  reset() { this.p = newPerson('du', 712); this.rivals = [null, null]; this.lift.user = null; this.look = 0; }
+  reset() { this.p = newPerson('du', 712); this.rivals = [null, null]; this.trips = [null, null]; this.words = ['', '']; this.lift.user = null; this.look = 0; }
 
   /** Standorte für den Spielstand. Wer im Aufzug fährt, steht nach dem Laden auf dem nächsten Stock. */
   store(): S.House {
     const f = (p: Person) => (p.mode === 'lift' ? Math.round(this.lift.y) : p.f), r1 = Math.round;
-    return { x: r1(this.p.x), f: f(this.p), lift: r1(this.lift.y), rivals: this.rivals.map((r, i) => r && { x: r1(r.x), f: f(r), leaving: !r.goal || r.goal.x === 940, wait: this.rivalWait[i] }) };
+    return { x: r1(this.p.x), f: f(this.p), lift: r1(this.lift.y), rivals: this.rivals.map((r, i) => r && { x: r1(r.x), f: f(r), leaving: !r.goal || r.goal.x === 940 || !!this.trips[i]?.on, wait: this.trips[i]?.on ? 0 : this.rivalWait[i], trip: this.trips[i]?.room }) };
   }
   load(s: S.State) {
     this.reset(); const h = s.house; if (!h) return; this.p.x = h.x; this.p.f = h.f; this.lift.y = h.lift; this.lift.door = 0;
-    this.rivals = s.errands.map((_, i) => { const r = h.rivals[i]; if (!r) return null; const q = this.visitor(s, i); q.x = r.x; q.f = r.f; this.rivalWait[i] = r.wait; if (r.leaving) q.goal = null; return q; });
+    this.rivals = s.errands.map((_, i) => { const r = h.rivals[i]; if (!r) return null; const q = this.visitor(s, i); q.x = r.x; q.f = r.f; this.rivalWait[i] = r.wait; if (r.leaving) { q.goal = null; if (r.trip) this.trips[i] = { ...detour(s, i, Math.max(0, s.errands[i] - 1)), on: false }; } return q; });
   }
   /** Einkäufer des Gegners i mit dem Ziel seiner nächsten Besorgung */
   private visitor(s: S.State, i: number): Person {
     const e = S.ERRANDS[s.errands[i]], q = newPerson(S.RIVALS[S.slotOf(s.stations[i + 1]) - 1].who, 940); if (!e) return q;
-    const room = ROOMS[e.what === 'shop' ? 0 : 2]; q.goal = { f: room.f, x: room.x + room.hot + 24 + i * 22, act: () => { S.runErrand(s, i); this.rivalWait[i] = 2.5; this.fresh = true; } }; return q;
+    q.goal = this.errand(s, i); return q;
+  }
+  private spot(id: string, i: number) { const m = ROOMS.find(q => q.id === id)!; return { f: m.f, x: m.x + m.hot + 24 + i * 22 }; }
+  /** Weg zur nächsten Besorgung. Danach schlendert er noch in einen anderen Raum, wenn die Zeit reicht. */
+  private errand(s: S.State, i: number): Person['goal'] {
+    const n = s.errands[i]; return { ...this.spot(S.ERRANDS[n].what === 'shop' ? 'boerse' : 'werbung', i), act: () => { S.runErrand(s, i); this.rivalWait[i] = 2.5; this.fresh = true; if (s.minute < 1030) this.trips[i] = { ...detour(s, i, n), on: false }; } };
+  }
+  /** Fertig mit Herumstehen: erst eine fällige Besorgung, dann der Abstecher, sonst nach Hause */
+  private onward(s: S.State, i: number): Person['goal'] {
+    const e = S.ERRANDS[s.errands[i]], trip = this.trips[i]; this.words[i] = '';
+    if (e && s.minute >= e.from + S.delay(s, i) && s.minute < 1070) { this.trips[i] = null; return this.errand(s, i); }
+    if (trip) { trip.on = true; return { ...this.spot(trip.room, i), act: () => { this.trips[i] = null; this.words[i] = trip.line; this.rivalWait[i] = 4; } }; }
+    return { f: 0, x: 940, act: () => { this.rivals[i] = null; } };
   }
   private fresh = false; private look = 0; silent = false;
   /** Blick nach oben (negativ) oder unten verschieben; bleibt stehen, bis die Figur sich bewegt. */
@@ -209,13 +222,14 @@ export class World {
 this.rivals[i] = this.visitor(s, i); return;
       }
       this.move(r, dt, 0, 0, true);
-      if (!r.goal && r.mode === 'walk' && (this.rivalWait[i] -= dt) <= 0) r.goal = { f: 0, x: 940, act: () => { this.rivals[i] = null; } };
+      if (!r.goal && r.mode === 'walk' && (this.rivalWait[i] -= dt) <= 0) r.goal = this.onward(s, i);
     });
     this.runLift(dt, active ? ax : 0, active ? ay : 0); if (this.fresh) { this.fresh = false; changed = true; } return changed;
   }
   private move(p: Person, dt: number, ax: number, ay: number, on: boolean) {
     p.moving = false; const L = this.lift;
-    if (p.mode === 'queue') { if (ax || (!on && p.who === 'du')) { p.mode = 'walk'; p.wish = null; } else if (!L.user) { L.user = p; p.mode = 'call'; } }
+    if (p.mode === 'queue') { if (ax || (!on && p.who === 'du')) { p.mode = 'walk'; p.wish = null; } else { p.turn ??= ++this.turns; if (!L.user && this.first(p)) { L.user = p; p.mode = 'call'; } } }
+    if (p.mode !== 'queue') p.turn = undefined;
     if (p.mode === 'call' && ax) { L.user = null; p.mode = 'walk'; p.wish = null; }
     if (p.mode !== 'walk' || !on) return;
     let dx = ax; const g = p.goal;
@@ -225,6 +239,8 @@ this.rivals[i] = this.visitor(s, i); return;
     }
     if (dx) { p.face = dx as Dir; p.moving = true; p.x = this.clampX(p.f, p.x + dx * dt * (p.who === 'du' ? 125 : 90)); const foot = Math.floor(p.step / 2); p.step += dt * 9; if (p.who === 'du' && !this.silent && Math.floor(p.step / 2) !== foot) sound.play('schritt'); }
   }
+  /** Wer zuerst am Aufzug stand, ist zuerst dran */
+  private first(p: Person) { return ![this.p, ...this.rivals].some(q => q && q !== p && q.mode === 'queue' && q.turn !== undefined && q.turn < p.turn!); }
   private runLift(dt: number, ax: number, ay: number) {
     const L = this.lift, u = L.user, door = (to: number) => { if (to === 1 && L.door === 0 && u?.who === 'du' && !this.silent) { sound.play('ding'); sound.play('tuer'); } L.door = to > L.door ? Math.min(to, L.door + dt * 3) : Math.max(to, L.door - dt * 3); };
     const drive = (to: number) => { if (L.door > 0) { door(0); return false; } const d = to - L.y, v = dt * 1.05; if (Math.abs(d) <= v) { L.y = to; return true; } L.y += Math.sign(d) * v; return false; };
@@ -257,6 +273,12 @@ this.rivals[i] = this.visitor(s, i); return;
     if (tick % 4 < 2) F.circle(704, 7, 5).fill(0xff5a4a);
     const near = active ? this.near() : undefined, msg = !active ? '' : p.mode === 'queue' ? 'Besetzt!' : p.mode === 'call' ? 'Kommt ...' : p.mode === 'lift' ? (L.door === 1 ? (input.touch ? 'Stockwerk antippen' : 'Hoch/Runter, 0-4') : '') : near ? (input.touch ? 'Antippen' : 'Enter') : this.atLift() ? (input.touch ? 'Stockwerk antippen' : 'Hoch/Runter') : '';
     this.prompt.visible = !!msg; if (msg) { if (this.hint.text !== msg || !this.prompt.children.length) { this.hint.text = msg; this.prompt.removeChildren(); const wd = Math.ceil(this.hint.width) + 12; this.hint.position.set(0, 1); this.prompt.addChild(new Graphics().rect(-wd / 2, 0, wd, 17).fill(INK).rect(-wd / 2 + 2, 2, wd - 4, 13).fill(p.mode === 'queue' ? 0xffb3a8 : PAPER), this.hint); } this.prompt.position.set(p.x, y - 66 + Math.round(Math.sin(this.t * 5))); }
+    // Sprechblasen der Einkäufer
+    this.rivals.forEach((r, i) => {
+      const say = r && !r.goal && r.mode === 'walk' && !this.silent && this.rivalWait[i] > 0.4 ? this.words[i] : '', b = this.balloons[i] ??= this.house.addChild(new Container()); b.visible = !!say; if (!say || !r) return;
+      if (b.label !== say) { b.label = say; b.removeChildren().forEach(q => q.destroy()); const l = text(say, 0, 1, 16, INK, { center: true }), w = Math.ceil(l.width) + 12; b.addChild(new Graphics().rect(-w / 2, 0, w, 20).rect(-3, 20, 6, 3).fill(INK).rect(-w / 2 + 2, 2, w - 4, 16).rect(-1, 18, 2, 3).fill(0xffffff), l); }
+      const o = i ? this.rivals[0] : null, both = o && this.balloons[0]?.visible && o.f === r.f && Math.abs(o.x - r.x) < 150; b.position.set(Math.round(r.x), floorY(r.f) - (both ? 91 : 69));
+    });
     // Kamera
     const cx = Math.max(0, Math.min(WW - VW, p.x < 200 ? p.x - 320 : p.x > 780 ? p.x - 320 : 160)), cy = Math.max(0, Math.min(WH - VH, this.camBase() + this.look)), k = Math.min(1, dt * 5);
     this.cam.x += (cx - this.cam.x) * k; this.cam.y += (cy - this.cam.y) * k; const X = Math.round(this.cam.x), Y = Math.round(this.cam.y); this.house.position.set(-X, -Y); this.city.position.set(-Math.round(X / 2), -Math.round(Y / 2));

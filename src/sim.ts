@@ -35,7 +35,7 @@ export interface Station {
 }
 export type UpgradeId = 'mast' | 'werbung' | 'strom' | 'lager';
 /** Wer gerade wo im Haus ist, damit Neuladen niemanden zurücksetzt */
-export interface House { x: number; f: number; lift: number; rivals: ({ x: number; f: number; leaving: boolean; wait: number } | null)[] }
+export interface House { x: number; f: number; lift: number; rivals: ({ x: number; f: number; leaving: boolean; wait: number; trip?: string } | null)[] }
 export type GoalKind = 'titel' | 'schnitt' | 'spots' | 'sieg' | 'gruppe' | 'nachrichten' | 'mischung' | 'luecke';
 /** Tagesziel: need ist der Zielwert, g die Zielgruppe, state das Ergebnis */
 export interface Goal { kind: GoalKind; need: number; g: number; reward: number; state: 'offen' | 'geschafft' | 'verfehlt' }

@@ -101,6 +101,19 @@ export function reply(s: S.State, key: keyof typeof REPLIES): string { const t =
 /** Unterzeilen auf dem Titelbild */
 export const TAGLINES = ['Eine Stadt. Ein Aufzug. Und Quote, Quote, Quote.', 'Sechs Stunden Programm. Und alle schauen zu.', 'Bitte bleiben Sie dran. Bitte!', 'Wer umschaltet, verpasst was.'];
 
+const VISITS: Record<string, string[]> = {
+  foyer: ['Schöne Schlüssel.', 'Wir kommen wieder.', 'Ist die Klingel echt?', 'Nett habt ihr es hier. Noch.'],
+  kantine: ['Ist der Eintopf von heute?', 'Mmh, Pudding.', 'Bei uns gibt es nur Kekse.', 'Einmal Klatsch, bitte.'],
+  labor: ['Ist die Kurve da unsere?', 'Nur mal schauen!', 'So viele Knöpfe.', 'Zählt ihr auch mich?'],
+  redaktion: ['Ich war nie hier.', 'Schreibt ihr das etwa auf?', 'Gibt es was Neues?', 'Nicht zitieren!'],
+};
+/** Wohin ein Einkäufer nach Besorgung n noch schlendert und was er dort sagt. Rein optisch, je Startcode und Tag fest. */
+export function detour(s: S.State, rival: number, n: number): { room: string; line: string } {
+  const tusch = S.slotOf(s.stations[rival + 1]) === 1, r = S.dice(s, 'abstecher', s.day, S.slotOf(s.stations[rival + 1]), n);
+  const list = n === 0 ? (tusch ? ['foyer', 'kantine'] : ['kantine', 'kantine', 'foyer']) : n === 1 ? ['kantine'] : tusch ? ['labor', 'labor', 'redaktion', 'kantine'] : ['kantine', 'kantine', 'redaktion', 'labor'];
+  const room = list[Math.floor(r() * list.length)]; return { room, line: VISITS[room][Math.floor(r() * VISITS[room].length)] };
+}
+
 const GOSSIP = [
   'Schlau wird man im Quotenlabor. Der Doktor hat ein Merkblatt über die Zuschauer.', 'Kinder hocken um 18 Uhr vorm Fernseher. Um 21 Uhr schlafen die.', 'Nach 22 Uhr wollen die jungen Leute Grusel. Versteh einer die Jugend.', 'Ein starker Film zieht die nächste Sendung mit. Alte Fernsehregel!',
   'Toni war gestern mit Schraubenschlüssel im Aufzug. Seitdem fährt er leiser.', 'Rollo schläft zwischen den Kassetten. Sagt Rollo.', 'Dita lächelt nur bei fünfstelligen Beträgen.', 'Ida hat neulich eine Meldung über sich selbst gebracht.', 'Der Portier zählt die Schlüssel. Jede Nacht einer weniger.',
