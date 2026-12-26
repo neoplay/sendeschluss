@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/icon.png" width="112" alt="Sendeschluss-Icon: ein Röhrenfernseher mit traurigem Testbild">
+<img src="docs/icon.png" width="112" alt="Sendeschluss-Icon: ein Röhrenfernseher mit zwinkerndem Testbild">
 
 # Sendeschluss
 
