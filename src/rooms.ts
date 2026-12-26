@@ -1,5 +1,5 @@
 // Rooms from the inside: painted sets with things to operate (1280 × 640).
-import { Container, Graphics, Sprite, Texture, type FederatedPointerEvent } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, Texture, type FederatedPointerEvent } from 'pixi.js';
 import * as S from './sim';
 import type { Item } from './sim';
 import * as T from './texts';
@@ -64,7 +64,7 @@ export class Rooms {
   private hold: { x: number; y: number; t: number; item: { kind: S.Kind; id: number } | null; shown: boolean } | null = null; private under: { kind: S.Kind; id: number } | null = null;
   private said = ''; private talk = 0; private t = 0; private sel = -1; private page = 0; private gossip: string[] | null = null;
   constructor(private g: Host) {
-    this.root.visible = false; this.root.addChild(this.body, this.over); this.root.eventMode = 'static';
+    this.root.visible = false; this.root.addChild(this.body, this.over); this.root.eventMode = 'static'; this.root.hitArea = new Rectangle(0, 0, 1280, 640); // a fixed area also catches taps that end before the new picture is drawn
     this.over.addChild(this.ghost);
     this.root.on('pointermove', e => {
       const q = e.getLocalPosition(this.root), b = this.press, c = this.carry, finger = e.pointerType === 'touch', h = this.hold;
@@ -78,7 +78,7 @@ export class Rooms {
     });
     this.root.on('pointerdown', e => { if (e.button === 2) { this.cancel(); return; } if (this.carry?.sticky) { this.drop(e); return; } if (e.pointerType === 'touch') { const q = e.getLocalPosition(this.root); this.hold = { x: q.x, y: q.y, t: this.t, item: this.under, shown: false }; this.under = null; } });
     this.root.on('pointerup', e => {
-      const h = this.hold; if (h) { this.release(); if (h.shown) return; if (h.item || this.id !== 'exchange') { this.pin(h.x, h.y); if (h.item) return; } }
+      const h = this.hold; if (h) { this.release(); if (h.shown) return; this.pin(h.x, h.y); if (h.item) return; }
       if (this.press) { this.pick = { day: this.date, at: this.press.x.at }; this.press = null; this.said = ''; this.render(); return; }
       const c = this.carry; if (!c || c.sticky) return; const q = e.getLocalPosition(this.root); if (Math.hypot(q.x - c.sx, q.y - c.sy) > 14) this.drop(e); else c.sticky = true;
     });
@@ -106,7 +106,7 @@ export class Rooms {
   render() {
     const egg = this.eggs; this.body.removeChild(egg.back, egg.hits, egg.front); const old = this.body.removeChildren(); old.forEach(n => n.destroy({ children: true })); this.face = null; this.spots = [];
     if (!this.id) { this.hover(); return; }
-    const key = this.id + (/^(chef|dach)$/.test(this.id) && this.g.s.minute < 1080 ? 'Tag' : ''); this.bg[key] ??= tex(640, 320, c => { SCENES[key](c); finishScene(c, key); }); const b = new Sprite(this.bg[key]); b.scale.set(2); this.body.addChild(b, egg.back, egg.hits);
+    const key = this.id + (/^(office|roof)$/.test(this.id) && this.g.s.minute < 1080 ? 'Day' : ''); this.bg[key] ??= tex(640, 320, c => { SCENES[key](c); finishScene(c, key); }); const b = new Sprite(this.bg[key]); b.scale.set(2); this.body.addChild(b, egg.back, egg.hits);
     (this as any)['r_' + this.id](); this.body.addChild(egg.front);
     this.body.addChild(button('Raus (Esc)', 1118, 590, 150, () => this.g.close())); if (this.id === 'planning' || this.id === 'exchange') this.drawMenu(); this.tipKey = '-'; this.hover();
   }
@@ -117,9 +117,6 @@ export class Rooms {
   }
   /** Face of an audience group */
   private who(g: number, x: number, y: number, z = 2) { const f = new Sprite(groupFaces()[g]); f.scale.set(z); f.position.set(x, y); return f; }
-  /** Four faces with bars; v between 0 and 1 */
-  private crowd(x: number, y: number, v: number[], w = 56, label?: string[], z = 2) { v.forEach((q, g) => { const X = x + g * (w + 44); this.add(this.who(g, X, y, z), new Graphics().rect(X + 32, y + 4, w, 9).fill(INK).rect(X + 32, y + 4, Math.max(2, Math.min(1, q) * w), 9).fill(GROUP_COLOR[g])); if (label) this.add(text(label[g], X + 32, y + 13, 18, PAPER)); }); }
-  private info(id: number, fresh?: number) { const p = S.PROGRAMMES[id]; return `${S.GENRES[p.genre].name}, ${p.eps > 1 ? `${p.eps} Folgen je ` : ''}${p.len} Min, Qualität ${p.quality}${fresh === undefined ? '' : `, Aktualität ${Math.round(fresh * 100)} %`}`; }
 
   r_exchange() {
     const s = this.g.s, st = s.stations[0], sell = this.mode === 'sell'; this.npc('rollo', 500, 384);
@@ -132,14 +129,13 @@ export class Rooms {
       const pic = new Sprite(this.g.world.covers[p.genre]); pic.position.set(15, 14); pic.scale.set(1.6); n.addChild(pic, text(p.title, 12, 104, 22, INK, { w: 170, lines: 3 }), text(p.eps > 1 ? `${p.eps}x${p.len} Min` : `${p.len} Min`, 12, 162, p.eps > 1 ? 19 : 22, INK), text(S.euro(price(id)), 178, 160, 24, INK, { right: true }));
       if (p.eps > 1) n.addChild(new Graphics().rect(15, 14, 62, 20).fill(INK), text('Serie', 46, 15, 21, YOU, { center: true }));
       if (sell && this.sellSort === 'start') n.addChild(new Graphics().rect(117, 14, 58, 20).fill(INK), text(S.clock(this.startOf(id)), 146, 15, 21, YOU, { center: true }));
-      if (sell) this.spots.push({ x, y, w: 190, h: 196, kind: 'p', id });
+      this.spots.push({ x, y, w: 190, h: 196, kind: 'p', id });
       n.position.set(x, y); hot(n, () => { this.sel = id; this.say(T.opinion(s, id, sell)); this.render(); }); this.add(n);
     });
     this.add(button(sell ? 'Kaufen' : 'Verkaufen', 1118, 536, 150, () => { this.mode = sell ? '' : 'sell'; this.menu = ''; this.sel = -1; this.page = 0; this.say(T.reply(s, sell ? 'toBuy' : 'toSell')); this.render(); }));
     if (all.includes(this.sel)) {
-      const p = S.PROGRAMMES[this.sel]; this.add(bevel(new Graphics(), 420, 516, 680, 110, 0xfff4e6, 0xffffff, 0xb8a898), text(p.title, 440, 528, 32, INK, { max: 385 }), text(this.info(p.id, sell ? own(p.id)?.fresh : undefined), 440, 562, 21, 0x59324f),
+      const p = S.PROGRAMMES[this.sel]; this.add(bevel(new Graphics(), 420, 516, 680, 110, 0xfff4e6, 0xffffff, 0xb8a898), text(p.title, 442, 534, 36, INK, { max: 480 }), text(`${sell ? 'Erlös' : 'Preis'} ${S.euro(price(p.id))}`, 442, 576, 28, 0x59324f),
         button(sell ? 'Weg damit' : 'Kaufen', 940, 570, 140, () => { const e = sell ? S.sell(s, st, p.id) : S.buy(s, st, p.id); if (!e) this.sel = -1; this.act(e, e ? '' : T.reply(s, sell ? 'sold' : 'bought'), 'till'); }, sell || st.cash >= p.price));
-      this.crowd(440, 590, S.cityOf(s).likes[p.genre].map(q => q / 1.7), 66); const seen = own(p.id)?.seen; this.add(text(!sell ? `Beste Startzeit: ${S.clock(S.bestStart(s, p.id))}` : seen ? `Tag ${seen.day}: ${k(seen.viewers)}` : 'noch nie gezeigt', 1082, 532, 24, INK, { right: true }));
     } else this.add(text(sell ? `${input.touch ? 'Tippe' : 'Klick'} auf eine deiner Kassetten, um sie zu verkaufen.` : `${input.touch ? 'Tippe' : 'Klick'} auf eine Hülle, um sie dir anzusehen.`, 440, 552, 28, PAPER));
   }
   /** Newsroom: the ticker on the left, the 15 minutes of airtime of the news show at the bottom */
@@ -170,6 +166,8 @@ export class Rooms {
     const info = tall ? null : text(`${start ? `${start}  ` : p.eps > 1 ? `${(this.g.s.stations[0].library.find(o => o.id === id)?.ep ?? 0) + 1}/${p.eps}  ` : ''}${p.len} Min`, w - 76, 4, 22, INK, { right: true }); if (info) n.addChild(info);
     n.addChild(text(p.title, 10, tall ? 3 : 4, 23, INK, { max: info ? w - 98 - info.width : w - 90 })); if (tall) n.addChild(text(`${S.GENRES[p.genre].name}, ${p.len} Minuten`, 10, 23, 20, INK));
   }
+  /** Four faces with bars; v between 0 and 1 */
+  private crowd(x: number, y: number, v: number[], w = 56, label?: string[], z = 2) { v.forEach((q, g) => { const X = x + g * (w + 44); this.add(this.who(g, X, y, z), new Graphics().rect(X + 32, y + 4, w, 9).fill(INK).rect(X + 32, y + 4, Math.max(2, Math.min(1, q) * w), 9).fill(GROUP_COLOR[g])); if (label) this.add(text(label[g], X + 32, y + 13, 18, PAPER)); }); }
   private offer(o: S.Offer): string { return `ab ${k(o.min)} ${o.group < 0 ? 'Zuschauer' : S.GROUPS[o.group].name}`; }
   r_ads() {
     const s = this.g.s, st = s.stations[0]; this.npc('dita', 452, 288);
@@ -195,7 +193,7 @@ export class Rooms {
   }
   private turn(by: number) { const p = Math.max(0, Math.min(this.pages - 1, this.page + by)); if (p === this.page) return; this.page = p; if (this.id === 'exchange') this.sel = -1; this.render(); }
   wheel(dir: number) {
-    const a = this.pageArea, { x, y } = this.mouse; if (!/^(boerse|programm)$/.test(this.id) || this.menu || this.carry || this.press || x < a.x || y < a.y || x > a.x + a.w || y > a.y + a.h) return;
+    const a = this.pageArea, { x, y } = this.mouse; if (!/^(exchange|planning)$/.test(this.id) || this.menu || this.carry || this.press || x < a.x || y < a.y || x > a.x + a.w || y > a.y + a.h) return;
     const now = performance.now(); if (now - this.wheelAt < 160) return; this.wheelAt = now; this.turn(dir); // touchpads send many small steps
   }
   private toggleMenu(m: 'filter' | 'sort') { this.menu = this.menu === m ? '' : m; this.render(); }
@@ -301,20 +299,20 @@ export class Rooms {
     if (dragging) { w = Math.max(w, 160); line('00:00 bis 00:00', 23, 10, 'time'); y += 23; line(con ? `~000 Tsd. ${con.group < 0 ? 'Zuschauer' : S.GROUPS[con.group].name}, zu wenig` : '~000 Tsd. Zuschauer', 22, 10, 'rating'); y += 22; }
     bevel(back, 0, 0, w, y + 9, this.tint(kind, id), 0xffffff, 0x59324f, 3); node.alpha = 0.95; return node;
   }
-  /** Detailed card of a tape: picture, episode, values, audience groups, best time and resale value */
-  private tapeCard(id: number): Container {
-    const st = this.g.s.stations[0], own = st.library.find(o => o.id === id)!, p = S.PROGRAMMES[id], gen = S.GENRES[p.genre], series = p.eps > 1, W = 400, SOFT = 0x59324f, node = new Container(), back = new Graphics(), g = new Graphics(); node.eventMode = 'none'; node.addChild(back, g);
+  /** Detailed card of a tape: picture, episode, values, audience groups, best time and resale value. On Rollo's shelf without own, new tapes have no history yet. */
+  private tapeCard(id: number, own?: S.Owned): Container {
+    const p = S.PROGRAMMES[id], gen = S.GENRES[p.genre], series = p.eps > 1, W = 400, SOFT = 0x59324f, node = new Container(), back = new Graphics(), g = new Graphics(); node.eventMode = 'none'; node.addChild(back, g);
     const add = (v: string, x: number, y: number, size = 21, col = INK, o = {}) => node.addChild(text(v, x, y, size, col, o));
     // Header in the genre colour with a picture
     const pic = new Sprite(this.g.world.covers[p.genre]); pic.scale.set(1.4); pic.position.set(14, 14); g.rect(5, 5, W - 10, 98).fill(num(gen.color)).rect(5, 103, W - 10, 3).fill(INK).rect(11, 11, 146, 84).fill(INK); node.addChild(pic);
-    add(p.title, 168, 12, 25, INK, { w: W - 182, lines: 2 }); add(gen.name, 168, 56, 22); add(series ? `Folge ${own.ep + 1} von ${p.eps}, je ${p.len} Min` : `Film, ${p.len} Min`.replace('Film', p.genre === 'show' ? 'Show' : p.genre === 'documentary' ? 'Doku' : 'Film'), 168, 76, 21);
+    add(p.title, 168, 12, 25, INK, { w: W - 182, lines: 2 }); add(gen.name, 168, 56, 22); add(series ? `${own ? `Folge ${own.ep + 1} von ${p.eps}` : `${p.eps} Folgen`}, je ${p.len} Min` : `${p.genre === 'show' || p.genre === 'documentary' ? '' : 'Film, '}${p.len} Min`, 168, 76, 21);
     // Values as bars, in the same colours as on the tape
     let y = 114; const bar = (label: string, v: number, shown: string, col: number) => { add(label, 16, y, 21, SOFT); g.rect(124, y + 5, 196, 12).fill(INK).rect(126, y + 7, 192 * Math.max(0, Math.min(1, v)), 8).fill(col); add(shown, W - 16, y, 21, INK, { right: true }); y += 23; };
-    bar('Qualität', p.quality / 100, String(p.quality), PAPER); bar('Aktualität', own.fresh, `${Math.round(own.fresh * 100)} %`, 0x7cc576); if (series) bar('Fans', own.fans, `${Math.round(own.fans * 100)} %`, 0xe0518a);
+    bar('Qualität', p.quality / 100, String(p.quality), PAPER); if (own) bar('Aktualität', own.fresh, `${Math.round(own.fresh * 100)} %`, 0x7cc576); if (own && series) bar('Fans', own.fans, `${Math.round(own.fans * 100)} %`, 0xe0518a);
     // Who likes it?
     y += 6; g.rect(14, y - 2, W - 28, 1).fill(0xb8a898); y += 5; S.cityOf(this.g.s).likes[p.genre].forEach((v, i) => { const x = 16 + i * 94; node.addChild(this.who(i, x, y, 1.7)); g.rect(x + 29, y + 7, 54, 11).fill(INK).rect(x + 31, y + 9, 50 * Math.min(1, v / 1.7), 7).fill(GROUP_COLOR[i]); }); y += 31;
-    add(own.seen ? `Zuletzt: Tag ${own.seen.day}, ${S.clock(own.seen.at)}` : 'Bei dir noch nicht gelaufen', 16, y); if (own.seen) add(k(own.seen.viewers), W - 16, y, 21, INK, { right: true }); y += 22;
-    add(`Beste Startzeit: ${S.clock(S.bestStart(this.g.s, id))}`, 16, y, 21, SOFT); add(`Wert ${S.euro(S.resale(own))}`, W - 16, y, 21, SOFT, { right: true });
+    if (own) { add(own.seen ? `Zuletzt: Tag ${own.seen.day}, ${S.clock(own.seen.at)}` : 'Bei dir noch nicht gelaufen', 16, y); if (own.seen) add(k(own.seen.viewers), W - 16, y, 21, INK, { right: true }); y += 22; }
+    add(`Beste Startzeit: ${S.clock(S.bestStart(this.g.s, id))}`, 16, y, 21, SOFT); add(own ? `Wert ${S.euro(S.resale(own))}` : `Preis ${S.euro(p.price)}`, W - 16, y, 21, SOFT, { right: true });
     bevel(back, 0, 0, W, y + 32, 0xf1e6cf, 0xffffff, 0x8d7c6a, 3); return node;
   }
   /** Place the card next to the pointer without leaving the picture */
@@ -325,7 +323,7 @@ export class Rooms {
   /** Shows the card for whatever is under the mouse */
   private hover() {
     const { x, y } = this.mouse, h = this.root.visible && !this.carry && !this.press ? [...this.spots].reverse().find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) : undefined, key = h ? h.key ?? h.kind + h.id : '';
-    if (key !== this.tipKey) { this.bubbleCard?.destroy({ children: true }); this.bubbleCard = null; this.tipKey = key; if (h) { this.bubbleCard = h.make ? h.make() : h.kind === 'p' && this.g.s.stations[0].library.some(o => o.id === h.id) ? this.tapeCard(h.id) : this.card(h.kind, h.id, false); this.over.addChild(this.bubbleCard); } }
+    if (key !== this.tipKey) { const shop = this.id === 'exchange' && this.mode !== 'sell', own = shop ? undefined : this.g.s.stations[0].library.find(o => o.id === h?.id); this.bubbleCard?.destroy({ children: true }); this.bubbleCard = null; this.tipKey = key; if (h) { this.bubbleCard = h.make ? h.make() : h.kind === 'p' && (own || shop) ? this.tapeCard(h.id, own) : this.card(h.kind, h.id, false); this.over.addChild(this.bubbleCard); } }
     if (this.bubbleCard) this.beside(this.bubbleCard, x, y);
   }
   private take(kind: S.Kind, id: number, x: number, y: number, from: Item | null) {

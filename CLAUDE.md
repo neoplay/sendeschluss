@@ -48,7 +48,7 @@ Sendeschluss ist eine TV-Sender-Simulation in Pixelgrafik für den Browser. Aufb
 ## Commits
 - Commit-Nachrichten sind auf Englisch.
 - Jedes fertige Feature und jede Korrektur wird sofort committet und nach `main` gepusht, außer es wird ausdrücklich etwas anderes verlangt (zum Beispiel „noch nicht committen“ oder „erst Vorschlag“).
-- Vorher müssen Build und passende Tests durchlaufen: `npm run build`, `npm test`, `npm run test:layout`, bei Änderungen an der Bedienung auch `node test/touch.cjs`, bei Änderungen an Build, Service Worker oder Laden auch `npm run test:pwa` und `npm run test:start`.
+- Vorher müssen Build und passende Tests durchlaufen: `npm run build`, `npm test`, `npm run test:layout`, bei Änderungen an der Bedienung auch `node test/touch.cjs` und `node test/rooms.cjs`, bei Änderungen an Build, Service Worker oder Laden auch `npm run test:pwa` und `npm run test:start`.
 
 ## Spielstand
 - Laufende Partien sollen Updates überstehen. Neue Felder in `State` deshalb möglichst so ergänzen, dass alte Stände weiter passen.
