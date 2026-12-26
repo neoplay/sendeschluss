@@ -20,10 +20,10 @@ export interface Habit { at: number; day: number; streak: number }
 /** Scheduled item: show (p), news (n) or commercial (w). sum/n collect the rating, paid is the result of a spot. */
 export interface Item { k: Kind; id: number; at: number; sum?: number; n?: number; paid?: number; brand?: string; ep?: number }
 export type Kind = 'p' | 'n' | 'w';
-/** Tape you own. ep: episodes already shown in this run; fans: 0 to 1; last: day of the last episode; seen: last broadcast with its rating */
-export interface Owned { id: number; fresh: number; ep: number; fans: number; last: number; seen?: { day: number; at: number; viewers: number } }
-/** State of a show at a given time: freshness, episode (from 0) and pull from fans and finale */
-export interface Airing { fresh: number; ep: number; boost: number }
+/** Tape you own. ep: episodes already shown in this run; seen: last broadcast with its rating */
+export interface Owned { id: number; fresh: number; ep: number; seen?: { day: number; at: number; viewers: number } }
+/** State of a show at a given time: freshness and episode (from 0) */
+export interface Airing { fresh: number; ep: number }
 export interface Rating { viewers: number; groups: number[]; shares: number[] }
 interface Air { shares: number[]; lead: number[]; base: number[]; at: number; ads: number; jit: number }
 export interface Station {
@@ -75,8 +75,8 @@ export const MAX_CONTRACTS = 4, BANKRUPT = -150_000;
 /** Difficulty: starting money, broadcast costs and how carefully the rivals plan (noise 0 = always the best choice). learn: how strongly your past schedule enters their planning, react: evenings until they react, buys: titles per purchase, sponsor: the rivals' daily sponsorship money, grow: its growth per day from day 11 */
 export const LEVELS = [
   { name: 'Leicht', cash: 340_000, rival: 200_000, cost: 30_000, noise: 0.9, spots: 1, learn: 0.2, react: 4, buys: 1, deals: 1, sponsor: 0, grow: 0, text: 'Mehr Startgeld, schusselige Konkurrenz' },
-  { name: 'Normal', cash: 260_000, rival: 260_000, cost: 40_000, noise: 0.12, spots: 2, learn: 0.6, react: 3, buys: 2, deals: 2, sponsor: 32_000, grow: 0.01, text: 'Gleiche Chancen für alle' },
-  { name: 'Schwer', cash: 200_000, rival: 360_000, cost: 50_000, noise: 0.03, spots: 2, learn: 1, react: 2, buys: 2, deals: 2, sponsor: 47_000, grow: 0.01, text: 'Knappe Kasse, reiche und schlaue Gegner' },
+  { name: 'Normal', cash: 260_000, rival: 260_000, cost: 40_000, noise: 0.12, spots: 2, learn: 0.6, react: 3, buys: 2, deals: 2, sponsor: 42_000, grow: 0.01, text: 'Gleiche Chancen für alle' },
+  { name: 'Schwer', cash: 200_000, rival: 360_000, cost: 50_000, noise: 0.03, spots: 2, learn: 1, react: 2, buys: 2, deals: 2, sponsor: 52_000, grow: 0.01, text: 'Knappe Kasse, reiche und schlaue Gegner' },
 ];
 /** Starting stock: sum of the original prices in thousands, minutes of airtime in total and average quality */
 export interface Start { price: number; minutes: number; quality: number }
@@ -311,13 +311,13 @@ export function moodOf(s: State, st: Station, g: number): Mood {
 }
 /** Wear per broadcast: new episodes cost little, single films and the end of a season cost half */
 const wear = (eps: number, ep: number) => (ep >= eps - 1 ? AIR_LOSS : 0.93);
-const NEW = { fresh: 1, ep: 0, fans: 0, last: 0 };
+const NEW = { fresh: 1, ep: 0 };
 /**
  * What is on at a given time, including all broadcasts scheduled earlier. Single films wear out strongly with every broadcast,
- * series only a little as long as there are new episodes. Several episodes on one day tire a bit, fans and the finale add pull.
+ * series only a little as long as there are new episodes. Several episodes on one day tire a bit.
  */
 export function airing(s: State, st: Station, prog: number, day: number, at: number): Airing {
-  const own = st.library.find(o => o.id === prog), { eps } = PROGRAMMES[prog]; if (!own) return { fresh: 0, ep: 0, boost: 1 };
+  const own = st.library.find(o => o.id === prog), { eps } = PROGRAMMES[prog]; if (!own) return { fresh: 0, ep: 0 };
   let { fresh, ep } = own, today = 0;
   for (let d = s.day; d <= day; d++) {
     today = 0; if (d > s.day) fresh = Math.min(1, fresh + recovery(st));
@@ -327,12 +327,11 @@ export function airing(s: State, st: Station, prog: number, day: number, at: num
     }
   }
   if (eps > 1) fresh *= 0.72 ** today;
-  return { fresh, ep, boost: eps > 1 ? (1 + 0.3 * own.fans) * (ep === eps - 1 ? 1.15 : 1) : 1 };
+  return { fresh, ep };
 }
-/** Books a finished broadcast: next episode, new fans, wear after the end of the season */
-function aired(s: State, o: Owned) {
+/** Books a finished broadcast: next episode, wear after the end of the season */
+function aired(o: Owned) {
   const { eps } = PROGRAMMES[o.id];
-  if (eps > 1 && o.last !== s.day) { o.fans += (1 - o.fans) * (!o.last || s.day - o.last <= 2 ? 0.3 : 0.15); o.last = s.day; }
   o.fresh *= wear(eps, o.ep); if (++o.ep >= eps) o.ep = 0;
 }
 /** Forecast per scheduled item against average rivals: the real rival can be better or worse. */
@@ -340,7 +339,7 @@ export function forecast(s: State, st: Station, day: number): Map<Item, Rating> 
   const plan = planOf(st, day), out = new Map<Item, Rating>(), fr = new Map(plan.map(x => [x, x.k === 'p' ? airing(s, st, x.id, day, x.at) : null]));
   let air: Air | null = null; const typical = s.stations.slice(1).map(() => GROUPS.map(() => TYPICAL_RIVAL)), end = Math.max(OPEN, ...plan.map(endOf));
   for (let m = OPEN; m < end; m += STEP) {
-    const p = pull(plan, air, m, (x, g, l) => (x.k === 'n' ? newsPull(s, st, day, m, g, l, x) : attraction(s, x.id, fr.get(x)!.fresh, m, g, l) * fr.get(x)!.boost), () => 1); air = p.air; const r = settle(s, air, p.attr, typical, m, reachOf(st)), x = itemAt(plan, m);
+    const p = pull(plan, air, m, (x, g, l) => (x.k === 'n' ? newsPull(s, st, day, m, g, l, x) : attraction(s, x.id, fr.get(x)!.fresh, m, g, l)), () => 1); air = p.air; const r = settle(s, air, p.attr, typical, m, reachOf(st)), x = itemAt(plan, m);
     if (!x) continue; const o = out.get(x), w = STEP / dur(x);
     if (o) { o.viewers += r.viewers * w; o.groups = o.groups.map((v, g) => v + r.groups[g] * w); } else out.set(x, { shares: r.shares, viewers: r.viewers * w, groups: r.groups.map(v => v * w) });
   }
@@ -421,7 +420,8 @@ export function buy(s: State, st: Station, prog: number): string | null {
   s.market.splice(i, 1); st.cash -= p.price; st.dayLog.bought += p.price; st.library.push({ id: prog, ...NEW });
   return null;
 }
-export const resale = (o: Owned) => Math.round(PROGRAMMES[o.id].price * 0.5 * (0.4 + 0.6 * o.fresh * (1 - 0.5 * o.ep / PROGRAMMES[o.id].eps)) / 1000) * 1000;
+/** What the film exchange pays: 75 % of the price for an unused tape, less with every broadcast */
+export const resale = (o: Owned) => Math.round(PROGRAMMES[o.id].price * 0.75 * (0.4 + 0.6 * o.fresh * (1 - 0.5 * o.ep / PROGRAMMES[o.id].eps)) / 1000) * 1000;
 /** Station value: bank balance, resale value of the tapes and half of all upgrade costs. This decides the final result. */
 export const worth = (st: Station) => st.cash + invested(st) / 2 + st.library.reduce((n, o) => n + resale(o), 0);
 export function sell(s: State, st: Station, prog: number): string | null {
@@ -521,7 +521,7 @@ export function aiPlan(s: State, me: number, day: number) {
   const st = s.stations[me], { noise, spots } = me ? LEVELS[s.level] : LEVELS[1];
   const re = me ? reaction(s, me) : null, prime = re?.kind === 'attack' ? Math.max(1140, re.at - 10) : 1185;
   const others = (m: number, g: number) => (me ? expected(s, m, g) ** 1.4 + (s.stations.length - 2) * TYPICAL_RIVAL ** 1.4 : (s.stations.length - 1) * TYPICAL_RIVAL ** 1.4);
-  const value = (o: Owned, m: number, now = airing(s, st, o.id, day, m)) => GROUPS.reduce((n, _, g) => { const a = (attraction(s, o.id, now.fresh, m + PROGRAMMES[o.id].len / 2, g, 0.3) * now.boost) ** 1.4; return n + a / (a + others(m, g) + OFF) * awake(s, g, m); }, 0) * (m >= 1140 && m <= 1320 ? taste(s, re, PROGRAMMES[o.id].genre) : 1);
+  const value = (o: Owned, m: number, now = airing(s, st, o.id, day, m)) => GROUPS.reduce((n, _, g) => { const a = attraction(s, o.id, now.fresh, m + PROGRAMMES[o.id].len / 2, g, 0.3) ** 1.4; return n + a / (a + others(m, g) + OFF) * awake(s, g, m); }, 0) * (m >= 1140 && m <= 1320 ? taste(s, re, PROGRAMMES[o.id].genre) : 1);
   const stars = [...st.library].sort((a, b) => value(b, 1200) - value(a, 1200)).slice(0, 2).map(o => o.id);
   let m = Math.max(earliest(s, day), ...planOf(st, day).map(endOf)), news = planOf(st, day).some(x => x.k === 'n');
   if (!news && day === s.day) aiNews(s, me, noise);
@@ -575,7 +575,7 @@ export function newGame(seed: number, level = 1, rivals: number[] = [0], days = 
 function onAir(s: State, m: number) {
   s.stations.forEach((st, i) => {
     for (const x of planOf(st, s.day)) if (endOf(x) === m) {
-      if (x.k === 'p') { const o = st.library.find(q => q.id === x.id); if (o) { if (i === 0 && PROGRAMMES[o.id].eps > 1 && o.ep === PROGRAMMES[o.id].eps - 1) s.stats.season = true; aired(s, o); o.seen = { day: s.day, at: x.at, viewers: Math.round(average(x)) }; } continue; }
+      if (x.k === 'p') { const o = st.library.find(q => q.id === x.id); if (o) { if (i === 0 && PROGRAMMES[o.id].eps > 1 && o.ep === PROGRAMMES[o.id].eps - 1) s.stats.season = true; aired(o); o.seen = { day: s.day, at: x.at, viewers: Math.round(average(x)) }; } continue; }
       if (x.k === 'n') {
         if (i === 0 && newsUsed(s, st) === NEWS_LEN) s.stats.full = true;
         for (const id of st.desk) st.aired[id] = (st.aired[id] ?? 0) + 1;
@@ -590,7 +590,7 @@ function onAir(s: State, m: number) {
     }
   });
   const live = s.stations.map(st => { const x = itemAt(planOf(st, s.day), m); if (x?.k !== 'p') return null; const a = airing(s, st, x.id, s.day, x.at); x.ep = a.ep; return a; });
-  const on = s.stations.map((st, i) => pull(planOf(st, s.day), st.air, m, (x, g, l) => (x.k === 'n' ? newsPull(s, st, s.day, m, g, l, x) : attraction(s, x.id, live[i]!.fresh, m, g, l) * live[i]!.boost), () => 0.94 + dice(s, 'sendung', slotOf(st), s.day, m, itemAt(planOf(st, s.day), m)?.id ?? 0)() * 0.12));
+  const on = s.stations.map((st, i) => pull(planOf(st, s.day), st.air, m, (x, g, l) => (x.k === 'n' ? newsPull(s, st, s.day, m, g, l, x) : attraction(s, x.id, live[i]!.fresh, m, g, l)), () => 0.94 + dice(s, 'sendung', slotOf(st), s.day, m, itemAt(planOf(st, s.day), m)?.id ?? 0)() * 0.12));
   if ((m - OPEN) % 30 === 0 && m < 1440) s.pulls.push(on[0].attr.map(v => Math.round(v * 1000) / 1000));
   s.stations.forEach((st, i) => {
     st.air = on[i].air; st.now = settle(s, st.air, on[i].attr, on.filter((_, j) => j !== i).map(o => o.attr), m, reachOf(st));
@@ -608,7 +608,7 @@ function archive(s: State) {
 }
 function endDay(s: State) {
   s.stations.forEach((st, i) => {
-    if (i) st.cash += LEVELS[s.level].sponsor * (s.stations.length > 2 ? 1.5 : 1) * growth(s);
+    if (i) st.cash += LEVELS[s.level].sponsor * (s.stations.length > 2 ? 1.3 : 1) * growth(s);
     const cost = dailyCost(s, st); st.cash -= cost; st.dayLog.costs += cost; st.now = null; st.air = null;
     for (const c of st.contracts.filter(o => o.due <= s.day)) {
       const fine = c.left * c.penalty; st.cash -= fine; st.dayLog.penalties += fine;
@@ -624,7 +624,7 @@ export function nextDay(s: State) {
   s.phase = 'run'; s.day++; s.minute = DAY_START; s.curve = []; s.errands = s.errands.map(() => 0); let built = '';
   for (const st of s.stations) {
     if (st.build) { st.up[st.build]++; if (st === s.stations[0]) built = UPGRADES[st.build].name; st.build = null; }
-    st.dayLog = emptyLog(); st.clips = []; st.desk = []; st.aired = {}; st.library.forEach(o => { o.fresh = Math.min(1, o.fresh + recovery(st)); if (o.last && s.day - o.last > 2) o.fans *= 0.6; });
+    st.dayLog = emptyLog(); st.clips = []; st.desk = []; st.aired = {}; st.library.forEach(o => { o.fresh = Math.min(1, o.fresh + recovery(st)); });
     for (const d of Object.keys(st.plan)) if (+d < s.day) delete st.plan[+d]; else st.plan[+d] = st.plan[+d].filter(x => x.k !== 'w' || st.contracts.some(c => c.id === x.id));
   }
   fillMarket(s); fillOffers(s); fillWire(s); s.house = null; s.goal = makeGoal(s); s.stats.peak = [0, 0, 0, 0]; s.stats.full = false;

@@ -138,7 +138,7 @@ export function detour(s: S.State, rival: number, n: number): { room: string; li
 const GOSSIP = [
   'Schlau wird man im Quotenlabor. Der Doktor hat ein Merkblatt über die Zuschauer.', 'Kinder hocken um 18 Uhr vorm Fernseher. Um 21 Uhr schlafen die.', 'Nach 22 Uhr wollen die jungen Leute Grusel. Versteh einer die Jugend.', 'Ein starker Film zieht die nächste Sendung mit. Alte Fernsehregel!',
   'Toni war gestern mit Schraubenschlüssel im Aufzug. Seitdem fährt er leiser.', 'Rollo schläft zwischen den Kassetten. Sagt Rollo.', 'Dita lächelt nur bei fünfstelligen Beträgen.', 'Ida hat neulich eine Meldung über sich selbst gebracht.', 'Der Portier zählt die Schlüssel. Jede Nacht einer weniger.',
-  'Drei Spots am Stück, und meine Frau schaltet um. Jedes Mal.', 'Serien muss man regelmäßig zeigen. Sonst vergessen die Leute, wer wen geheiratet hat.', 'Eine frisch gezeigte Kassette braucht Ruhe. Wie mein Teig.', 'Nachrichten immer zur gleichen Zeit! Meine Mutter schwört darauf.', 'Doktor Prozent zählt sogar die Erbsen im Eintopf.',
+  'Drei Spots am Stück, und meine Frau schaltet um. Jedes Mal.', 'Eine neue Folge ist wie frisches Brot. Zwei am Abend, und keiner hat mehr Hunger.', 'Eine frisch gezeigte Kassette braucht Ruhe. Wie mein Teig.', 'Nachrichten immer zur gleichen Zeit! Meine Mutter schwört darauf.', 'Doktor Prozent zählt sogar die Erbsen im Eintopf.',
   'Im dritten Stock spukt es. Oder jemand macht Überstunden.', 'Wer jeden Abend dasselbe sendet, den durchschauen die anderen.', 'Das Sofa in deinem Büro? Da schläft mittags die halbe Belegschaft.', 'Der Eintopf von gestern ist der Star von heute.',
 ];
 /** What the canteen talks about today: first solid news about the rivals, then gossip */

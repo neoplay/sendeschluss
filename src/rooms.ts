@@ -306,7 +306,7 @@ export class Rooms {
     add(p.title, 168, 12, 25, INK, { w: W - 182, lines: 2 }); add(gen.name, 168, 56, 22); add(series ? `${own ? `Folge ${own.ep + 1} von ${p.eps}` : `${p.eps} Folgen`}, je ${p.len} Min` : `${p.genre === 'show' || p.genre === 'documentary' ? '' : 'Film, '}${p.len} Min`, 168, 76, 21);
     // Values as bars, in the same colours as on the tape
     let y = 114; const bar = (label: string, v: number, shown: string, col: number) => { add(label, 16, y, 21, SOFT); g.rect(124, y + 5, 196, 12).fill(INK).rect(126, y + 7, 192 * Math.max(0, Math.min(1, v)), 8).fill(col); add(shown, W - 16, y, 21, INK, { right: true }); y += 23; };
-    bar('Qualität', p.quality / 100, String(p.quality), PAPER); if (own) bar('Aktualität', own.fresh, `${Math.round(own.fresh * 100)} %`, 0x7cc576); if (own && series) bar('Fans', own.fans, `${Math.round(own.fans * 100)} %`, 0xe0518a);
+    bar('Qualität', p.quality / 100, String(p.quality), PAPER); if (own) bar('Aktualität', own.fresh, `${Math.round(own.fresh * 100)} %`, 0x7cc576);
     // Who likes it?
     y += 6; g.rect(14, y - 2, W - 28, 1).fill(0xb8a898); y += 5; S.cityOf(this.g.s).likes[p.genre].forEach((v, i) => { const x = 16 + i * 94; node.addChild(this.who(i, x, y, 1.7)); g.rect(x + 29, y + 7, 54, 11).fill(INK).rect(x + 31, y + 9, 50 * Math.min(1, v / 1.7), 7).fill(GROUP_COLOR[i]); }); y += 31;
     if (own) { add(own.seen ? `Zuletzt: Tag ${own.seen.day}, ${S.clock(own.seen.at)}` : 'Bei dir noch nicht gelaufen', 16, y); if (own.seen) add(k(own.seen.viewers), W - 16, y, 21, INK, { right: true }); y += 22; }
