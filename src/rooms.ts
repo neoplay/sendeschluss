@@ -9,11 +9,11 @@ import { RoomEggs } from './eggs';
 import { sound, type Sfx } from './sound';
 import { input } from './touch';
 import type { World } from './world';
-import { COLORS, INK, PAPER, YOU, bevel, bubble, button, hot, tab, text } from './ui';
+import { COLORS, INK, NIGHT_BLUE, NIGHT_TEXT, PAPER, YOU, bevel, bubble, button, hot, moon, tab, text } from './ui';
 import * as records from './records';
 
 export interface Host { s: S.State; world: World; changed(): void; close(): void; sleep(until: number): void; papers(): void; records(): void }
-interface Carry { kind: S.Kind; id: number; from: Item | null; node: Container; sx: number; sy: number; sticky: boolean; key?: string; guess?: { at: number; r: S.Rating } | null; twice?: boolean }
+interface Carry { kind: S.Kind; id: number; from: Item | null; node: Container; sx: number; sy: number; sticky: boolean; key?: string; guess?: { at: number; r: S.Rating } | null; no?: string }
 /** start returns the best start time of a programme in this city */
 type Sort = readonly [string, (a: S.Owned, b: S.Owned, start: (id: number) => number) => number];
 /** Sort orders for the tapes, the same ones in the planning office and when selling */
@@ -207,20 +207,27 @@ export class Rooms {
   /** Four faces with bars; v between 0 and 1 */
   private crowd(x: number, y: number, v: number[], w = 56, label?: string[], z = 2) { v.forEach((q, g) => { const X = x + g * (w + 44); this.add(this.who(g, X, y, z), new Graphics().rect(X + 32, y + 4, w, 9).fill(INK).rect(X + 32, y + 4, Math.max(2, Math.min(1, q) * w), 9).fill(GROUP_COLOR[g])); if (label) this.add(text(label[g], X + 32, y + 13, 18, PAPER)); }); }
   /** Red on the last day of a contract as long as spots are still missing in the schedule */
-  private dueColor(c: S.Contract, normal: number) { const s = this.g.s; return c.due === s.day && c.left > S.plannedSpots(s, s.stations[0], c.id) ? LOSS : normal; }
+  private dueColor(c: S.Contract, normal: number, dark = false) { const s = this.g.s; return c.due === s.day && c.left > S.plannedSpots(s, s.stations[0], c.id) ? (dark ? 0xff9d93 : LOSS) : normal; }
   private offer(o: S.Offer): string { return `ab ${k(o.min)} ${o.group < 0 ? 'Zuschauer' : S.GROUPS[o.group].name}`; }
   r_ads() {
     const s = this.g.s, st = s.stations[0]; this.npc('dita', 452, 288);
     s.offers.forEach((o, i) => {
-      const n = new Container(), W = 222; n.position.set(332 + (i % 4) * 232, 42 + Math.floor(i / 4) * 198);
-      n.addChild(new Graphics().rect(4, 5, W, 186).fill(0x8a5a34).rect(0, 0, W, 186).fill(PAPER).rect(0, 0, W, 6).fill([0xe8736a, 0xf7b84b, 0x7cc576, 0x79b8e0, 0xf08bb8][i % 5]).rect(W / 2 - 5, -5, 10, 10).fill(0xd6455d),
-        text(o.brand, 10, 13, 24, INK, { w: W - 16, lines: 2 }), text(this.offer(o), 10, 58, 21, 0x59324f, { w: W - 16 }), text(`${o.spots} Spots, ${o.days} Tage`, 10, 78, 21, 0x59324f), text(`Strafe ${S.euro(o.penalty)}`, 10, 97, 21, 0xb03a48), text(`${S.euro(S.payFor(st, o))}/Spot`, 10, 116, 25, INK),
-        button('Unterschreiben', 8, 144, W - 16, () => { const e = S.sign(s, st, o.id); if (!e) this.inked.push(o.id); this.act(e, `Abgemacht! ${o.brand} freut sich. Im Programmbüro Spots einplanen.`, 'pen'); }, st.contracts.length < S.MAX_CONTRACTS, 36)); if (o.group >= 0) n.addChild(this.who(o.group, W - 38, 108)); this.add(n);
+      const n = new Container(), W = 222, dark = !!o.night, main = dark ? PAPER : INK, soft = dark ? NIGHT_TEXT : 0x59324f; n.position.set(332 + (i % 4) * 232, 42 + Math.floor(i / 4) * 198);
+      n.addChild(new Graphics().rect(4, 5, W, 186).fill(0x8a5a34).rect(0, 0, W, 186).fill(dark ? NIGHT_BLUE : PAPER).rect(0, 0, W, 6).fill(dark ? 0x6673b8 : [0xe8736a, 0xf7b84b, 0x7cc576, 0x79b8e0, 0xf08bb8][i % 5]).rect(W / 2 - 5, -5, 10, 10).fill(0xd6455d),
+        text(o.brand, 10, 13, 24, main, { w: W - (dark ? 40 : 16), lines: 2 }), text(this.offer(o), 10, 58, 21, soft, { w: W - 16 }), text(`${o.spots} Spots, ${o.days} Tage`, 10, 78, 21, soft), text(`Strafe ${S.euro(o.penalty)}`, 10, 97, 21, dark ? 0xff9d93 : 0xb03a48), text(`${S.euro(S.payFor(st, o))}/Spot`, 10, 116, 25, main), ...(dark ? [moon(new Graphics(), W - 26, 14), text('ab 22 Uhr', W - 8, 80, 18, YOU, { right: true })] : []),
+        button('Unterschreiben', 8, 144, W - 16, () => { const e = S.sign(s, st, o.id); if (!e) this.inked.push(o.id); this.act(e, `Abgemacht! ${o.brand} freut sich. Im Programmbüro Spots einplanen.`, 'pen'); }, S.hasRoom(st, o), 36)); if (o.group >= 0) n.addChild(this.who(o.group, W - 38, 108)); this.add(n);
     });
-    this.add(text(`Deine Verträge, ${st.contracts.length} von ${S.MAX_CONTRACTS}`, 24, 470, 30, INK));
-    st.contracts.forEach((c, i) => { const x = 24 + i * 270, back = this.inked.includes(c.id); this.add(new Graphics().rect(x + 4, 508, 258, 116).fill(0xcbbfc4).rect(x, 504, 258, 116).fill(YOU), text(c.brand, x + 10, 510, 24, INK, { max: 238 }), text(this.offer(c), x + 10, 534, 21, INK), text(`noch ${c.left} ${c.left === 1 ? 'Spot' : 'Spots'} bis Tag ${c.due}`, x + 10, 554, 21, this.dueColor(c, INK)), text(`${S.plannedSpots(s, st, c.id)} eingeplant`, x + 10, 574, 21, INK), text(`${S.euro(c.pay)}/Spot`, x + 10, 593, 24, INK)); if (c.group >= 0) this.add(this.who(c.group, x + 220, back ? 538 : 584));
-      if (back) { this.add(button('Zurück', x + 152, 574, 100, () => { const e = S.unsign(s, st, c.id); if (!e) this.inked = this.inked.filter(id => id !== c.id); this.act(e, e ? '' : T.reply(s, 'unsign'), 'pen'); }, true, 40)); this.spots.push({ x: x + 152, y: 574, w: 100, h: 40, kind: 'p', id: -1, key: `unsign${c.id}`, make: () => this.facts('Zurück ans Brett', ['Geht nur, solange du hier bist.'], 0xf1e6cf) }); } });
-    if (!st.contracts.length) this.add(text('Noch keine. Such dir oben etwas aus, das deine Quote schafft.', 24, 520, 26, 0x59324f));
+    const normal = st.contracts.filter(c => !c.night), night = st.contracts.find(c => c.night), W = 210;
+    this.add(text(`Deine Verträge, ${normal.length} von ${S.MAX_CONTRACTS}`, 24, 470, 30, INK), text('Nachtvertrag', 24 + 4 * 218, 470, 30, INK));
+    [...normal.map((c, i) => [c, i] as const), ...(night ? [[night, 4] as const] : [])].forEach(([c, i]) => {
+      const x = 24 + i * 218, back = this.inked.includes(c.id), dark = !!c.night, main = dark ? PAPER : INK;
+      this.add(new Graphics().rect(x + 4, 508, W, 116).fill(0xcbbfc4).rect(x, 504, W, 116).fill(dark ? NIGHT_BLUE : YOU), text(c.brand, x + 10, 510, 24, main, { max: W - 20 - (c.group >= 0 ? 28 : 0) }), text(this.offer(c), x + 10, 534, 21, main), text(`noch ${c.left} ${c.left === 1 ? 'Spot' : 'Spots'} bis Tag ${c.due}`, x + 10, 554, 21, this.dueColor(c, main, dark))); if (c.group >= 0) this.add(this.who(c.group, x + W - 32, 509));
+      if (back) { // just signed, so nothing is scheduled yet
+        this.add(text(S.euro(c.pay), x + 10, 574, 24, main), text('je Spot', x + 10, 596, 21, main), button('Zurück', x + 104, 576, 100, () => { const e = S.unsign(s, st, c.id); if (!e) this.inked = this.inked.filter(id => id !== c.id); this.act(e, e ? '' : T.reply(s, 'unsign'), 'pen'); }, true, 40)); this.spots.push({ x: x + 104, y: 576, w: 100, h: 40, kind: 'p', id: -1, key: `unsign${c.id}`, make: () => this.facts('Zurück ans Brett', ['Geht nur, solange du hier bist.'], 0xf1e6cf) });
+      } else this.add(text(`${S.plannedSpots(s, st, c.id)} eingeplant`, x + 10, 574, 21, main), text(`${S.euro(c.pay)}/Spot`, x + 10, 593, 24, main));
+    });
+    if (!night) { const x = 24 + 4 * 218, g = new Graphics(); g.rect(x, 504, W, 116).fill({ color: NIGHT_BLUE, alpha: 0.12 }); for (let q = 0; q < W; q += 12) g.rect(x + q, 504, 6, 2).rect(x + q, 618, 6, 2); for (let q = 0; q < 116; q += 12) g.rect(x, 504 + q, 2, 6).rect(x + W - 2, 504 + q, 2, 6); g.fill(NIGHT_BLUE); this.add(g, moon(new Graphics(), x + W / 2 - 8, 530, NIGHT_BLUE), text('Platz für einen Nachtkunden, ab 22 Uhr', x + W / 2, 556, 21, NIGHT_BLUE, { center: true, w: W - 20 })); }
+    if (!normal.length) this.add(text('Noch keine. Such dir oben etwas aus, das deine Quote schafft.', 24, 520, 26, 0x59324f));
   }
   // ---------- Filtering and sorting tapes ----------
   private filter = ''; private sort: keyof typeof SORTS = 'strong'; private sellSort: keyof typeof SORTS = 'pricey'; private menu: '' | 'filter' | 'sort' = '';
@@ -283,7 +290,7 @@ export class Rooms {
         const ep = empty ? 'noch leer!' : this.episode(x), p = { title: S.titleOf(st, { ...x, ep: undefined }) }, v = x.n ? k(S.average(x)) : '~' + k(r?.viewers ?? 0), one = big.w < 200;
         n.addChild(text(p.title, big.x + 8, big.y + 3, 22, INK, one ? { w: big.w - 12, lines: big.w > 100 ? 1 : 2 } : { max: big.w - 16 })); n.addChild(text(one ? S.clock(x.at) + (empty && big.w > 150 ? ' noch leer!' : '') : `${S.clock(x.at)} bis ${S.clock(S.endOf(x))}${ep && ` ${ep}`}`, big.x + 8, big.y + PH - 35, 21, INK)); if (big.w > (ep ? 340 : 280)) n.addChild(text(v, big.x + big.w - 9, big.y + PH - 35, 21, INK, { right: true }));
         if (big !== sp[0] && sp[0].w >= 58) n.addChild(text(S.clock(x.at), sp[0].x + 7, sp[0].y + 5, 21, INK));
-      } else n.addChild(text(cut((con?.brand ?? x.brand ?? 'Spot').split(' ')[0], 7), big.x + 30, big.y + (host ? 14 : 5), 18, INK, { center: true }), text(x.paid !== undefined ? (x.paid ? 'bezahlt' : S.doubled(plan, x) ? 'doppelt' : 'zu leer') : odds, big.x + 30, big.y + (host ? 32 : 23), (odds === 'zu wenig' || odds === 'doppelt') && !x.paid ? 17 : 18, INK, { center: true }), ...(host || (con && con.group >= 0) ? [] : [text(S.clock(x.at), big.x + 30, big.y + PH - 31, 18, INK, { center: true })])); if (!host && con && con.group >= 0) n.addChild(this.who(con.group, big.x + 20, big.y + 42, 1.4)); // instead of the time, which is shown in the grid and in the selection
+      } else n.addChild(text(cut((con?.brand ?? x.brand ?? 'Spot').split(' ')[0], 7), big.x + 30, big.y + (host ? 14 : 5), 18, INK, { center: true }), text(x.paid !== undefined ? (x.paid ? 'bezahlt' : S.doubled(plan, x) ? 'doppelt' : 'zu leer') : odds, big.x + 30, big.y + (host ? 32 : 23), (odds === 'zu wenig' || odds === 'doppelt') && !x.paid ? 17 : 18, INK, { center: true }), ...(host || (con && (con.night || con.group >= 0)) ? [] : [text(S.clock(x.at), big.x + 30, big.y + PH - 31, 18, INK, { center: true })])); if (!host && con && con.group >= 0) n.addChild(this.who(con.group, big.x + (con.night ? 32 : 20), big.y + 42, 1.4)); if (!host && con?.night) n.addChild(moon(new Graphics(), big.x + (con.group >= 0 ? 10 : 22), big.y + 44, NIGHT_BLUE)); // instead of the time, which is shown in the grid and in the selection
       if (lock) n.alpha = 0.62; n.eventMode = 'static'; n.cursor = 'point'; this.add(n);
       n.on('pointerdown', e => { if (this.carry) return; if (e.button === 2) { if (S.remove(s, st, day, x)) { this.pick = null; this.g.changed(); } return; } const q = e.getLocalPosition(this.root); if (lock) { this.pick = { day, at: x.at }; this.render(); } else this.press = { x, sx: q.x, sy: q.y }; });
     }
@@ -323,14 +330,14 @@ export class Rooms {
   }
   /** Contracts as notes like on the board of the ad agency; once everything is scheduled the note fades */
   private spotShelf(s: S.State, st: S.Station) {
-    this.pager(0, 1, 0, 0, 0, { x: 0, y: 0, w: 0, h: 0 }); const W = 187, H = 186, C = 0x59324f;
-    st.contracts.forEach((c, i) => {
-      const n = new Container(), planned = S.plannedSpots(s, st, c.id), left = c.left - planned;
-      n.addChild(new Graphics().rect(4, 5, W, H).fill(0x3d2015).rect(0, 0, W, H).fill(left ? PAPER : 0xb9a9a4).rect(0, 0, W, 6).fill(left ? [0xe8736a, 0xf7b84b, 0x7cc576, 0x79b8e0][i % 4] : 0x8d7c92).rect(W / 2 - 5, -5, 10, 10).fill(0xd6455d),
-        text(c.brand, 10, 13, 24, INK, { w: W - 16, lines: 2 }), text(this.offer(c), 10, 63, 19, C, { max: W - 14 }), text(`${S.euro(c.pay)}/Spot`, 10, 84, 21, C), text(`bis Tag ${c.due}`, 10, 106, 21, this.dueColor(c, C)), text(left ? `noch ${left} ${left === 1 ? 'Spot' : 'Spots'}` : 'verplant', 10, 132, 27, INK), text(`${planned} eingeplant`, 10, 160, 20, C));
-      if (c.group >= 0) n.addChild(this.who(c.group, W - 40, 104)); n.position.set(870 + (i % 2) * 195, 82 + Math.floor(i / 2) * 206); this.add(n); if (left) this.grab(n, 'w', c.id, W, H);
+    this.pager(0, 1, 0, 0, 0, { x: 0, y: 0, w: 0, h: 0 }); const W = 187, H = 150; let day = 0;
+    st.contracts.forEach(c => {
+      const n = new Container(), planned = S.plannedSpots(s, st, c.id), left = c.left - planned, dark = !!c.night, i = dark ? 4 : day++, main = dark ? PAPER : INK, soft = dark ? NIGHT_TEXT : 0x59324f; // the night customer always hangs below the others
+      n.addChild(new Graphics().rect(4, 5, W, H).fill(0x3d2015).rect(0, 0, W, H).fill(dark ? (left ? NIGHT_BLUE : 0x4d5270) : left ? PAPER : 0xb9a9a4).rect(0, 0, W, 6).fill(dark ? 0x6673b8 : left ? [0xe8736a, 0xf7b84b, 0x7cc576, 0x79b8e0][i % 4] : 0x8d7c92).rect(W / 2 - 5, -5, 10, 10).fill(0xd6455d),
+        text(c.brand, 10, 10, 23, main, { max: W - (dark ? 40 : 16) }), text(this.offer(c), 10, 34, 19, soft, { max: W - 14 }), text(`${S.euro(c.pay)}/Spot`, 10, 53, 21, soft), text(`bis Tag ${c.due}`, 10, 73, 21, this.dueColor(c, soft, dark)), text(left ? `noch ${left} ${left === 1 ? 'Spot' : 'Spots'}` : 'verplant', 10, 97, 27, main), text(`${planned} eingeplant`, 10, 125, 20, soft));
+      if (dark) n.addChild(moon(new Graphics(), W - 26, 12), text('ab 22 Uhr', W - 10, 74, 19, YOU, { right: true })); if (c.group >= 0) n.addChild(this.who(c.group, W - 38, dark ? 96 : 78)); n.position.set(870 + (i % 2) * 195, 78 + Math.floor(i / 2) * 162); this.add(n); if (left) this.grab(n, 'w', c.id, W, H);
     });
-    this.add(text(st.contracts.length ? `Zettel auf den Sendeplan ziehen. Ab ${S.LONG} Minuten Länge passt ein Spot mitten in die Sendung.` : 'Keine Verträge. Die gibt es bei Dita in der Werbeagentur.', 876, st.contracts.length ? 502 : 84, 24, 0xe3c5d6, { w: 370 }));
+    const night = st.contracts.some(c => c.night); this.add(text(st.contracts.length ? `Zettel auf den Sendeplan ziehen. Ab ${S.LONG} Minuten Länge passt ein Spot mitten in die Sendung.` : 'Keine Verträge. Die gibt es bei Dita in der Werbeagentur.', night ? 1067 : 876, st.contracts.length ? 406 : 84, night ? 22 : 24, 0xe3c5d6, { w: night ? 188 : 370 }));
   }
   /** Pick up by dragging, or by clicking and clicking again. */
   private grab(n: Container, kind: S.Kind, id: number, w = 384, h = 34) { this.spots.push({ x: n.x, y: n.y, w, h, kind, id }); n.eventMode = 'static'; n.cursor = 'point'; n.on('pointerdown', e => { if (e.button || this.carry) return; if (e.pointerType === 'touch') { this.under = { kind, id }; return; } const q = e.getLocalPosition(this.root); this.take(kind, id, q.x, q.y, null); }); }
@@ -343,7 +350,7 @@ export class Rooms {
     const line = (v: string, size = 21, x = 10, label = '') => { const l = text(v, x, y, size, INK, { max: 340 }); l.label = label; node.addChild(l); w = Math.max(w, x + l.width + 12); return l; };
     line(name, 24); y += 23;
     line(p ? `Genre: ${S.GENRES[p.genre].name}${p.eps > 1 ? `, Serie mit ${p.eps} Folgen` : ''}` : kind === 'n' ? this.date > s.day ? 'Meldungen gibt es erst am Sendetag' : `${S.newsUsed(s, st)} von 15 Minuten gefüllt` : con ? this.offer(con) : 'Werbespot'); y += 21;
-    if (con) { line(`${S.euro(con.pay)} je Spot, bis Tag ${con.due}`).style.fill = this.dueColor(con, INK); y += 21; if (!dragging) { line(`Strafe ${S.euro(con.penalty)} je offenem Spot`); y += 21; } }
+    if (con) { line(`${S.euro(con.pay)} je Spot, bis Tag ${con.due}`).style.fill = this.dueColor(con, INK); y += 21; if (!dragging) { line(`Strafe ${S.euro(con.penalty)} je offenem Spot`); y += 21; } if (con.night) { line('Nachtkunde, läuft ab 22 Uhr'); y += 21; } }
     if (dragging) { w = Math.max(w, 160); line('00:00 bis 00:00', 23, 10, 'time'); y += 23; line(con ? `~000 Tsd. ${con.group < 0 ? 'Zuschauer' : S.GROUPS[con.group].name}, zu wenig` : '~000 Tsd. Zuschauer', 22, 10, 'rating'); y += 22; }
     bevel(back, 0, 0, w, y + 9, this.tint(kind, id), 0xffffff, 0x59324f, 3); node.alpha = 0.95; return node;
   }
@@ -382,9 +389,10 @@ export class Rooms {
   /** Shows which minutes would be occupied while dragging. */
   private aim(x: number, y: number) {
     const c = this.carry!, want = this.minuteAt(x, y), len = S.dur({ k: c.kind, id: c.id, mid: c.from?.mid }), s = this.g.s, st = s.stations[0]; this.ghost.clear();
-    const key = `${want}/${s.minute}`; if (c.key !== key) { c.key = key; c.guess = want === null ? null : S.preview(s, st, this.date, c.kind, c.id, want, c.from?.mid); c.twice = want !== null && !c.guess && S.refusal(s, st, this.date, c.kind, c.id, want) === S.TWICE; } // only recalculate when the box changes
+    const key = `${want}/${s.minute}`; if (c.key !== key) { c.key = key; c.guess = want === null ? null : S.preview(s, st, this.date, c.kind, c.id, want, c.from?.mid); const no = want !== null && !c.guess ? S.refusal(s, st, this.date, c.kind, c.id, want, c.from?.mid) : ''; c.no = no === S.TWICE ? 'Nicht zweimal nacheinander' : no === S.TOO_EARLY ? 'Erst ab 22 Uhr' : 'Passt hier nicht'; } // only recalculate when the box changes
     const at = c.guess?.at ?? want, con = c.kind === 'w' ? st.contracts.find(q => q.id === c.id) : undefined, r = c.guess?.r;
-    (c.node.getChildByLabel('rating') as any).text = want === null ? 'Auf den Sendeplan ziehen' : !r ? (c.twice ? 'Nicht zweimal nacheinander' : 'Passt hier nicht') : con ? `~${k(S.reached(con, r))} ${con.group < 0 ? 'Zuschauer' : S.GROUPS[con.group].name}, ${S.spotOdds(con, r)}` : `~${k(r.viewers)} Zuschauer`;
+    (c.node.getChildByLabel('rating') as any).text = want === null ? 'Auf den Sendeplan ziehen' : !r ? c.no! : con ? `~${k(S.reached(con, r))} ${con.group < 0 ? 'Zuschauer' : S.GROUPS[con.group].name}, ${S.spotOdds(con, r)}` : `~${k(r.viewers)} Zuschauer`;
+    if (con?.night) for (let row = 0; row < 4; row++) this.ghost.rect(PX, PY + row * PH, 12 * CELL - 1, PH - 6).fill({ color: INK, alpha: 0.5 }); // before 22:00 is out of bounds
     if (at !== null) for (const b of this.spans(at, len)) this.ghost.rect(b.x, b.y, b.w - 1, PH - 6).fill({ color: 0xffffff, alpha: 0.25 }).stroke({ width: 3, color: 0xffffff });
     (c.node.getChildByLabel('time') as any).text = at === null ? `${len} Minuten` : `${S.clock(at)} bis ${S.clock(at + len)}`;
   }

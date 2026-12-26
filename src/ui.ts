@@ -19,6 +19,10 @@ export function fit(t: Text, s: string, o: { max?: number; lines?: number }) {
 export function bevel(g: Graphics, x: number, y: number, w: number, h: number, base: number, hi: number, lo: number, e = 4) {
   return g.rect(x, y, w, h).fill(INK).rect(x + 2, y + 2, w - 4, h - 4).fill(lo).rect(x + 2, y + 2, w - 4 - e, h - 4 - e).fill(hi).rect(x + 2 + e, y + 2 + e, w - 4 - 2 * e, h - 4 - 2 * e).fill(base);
 }
+/** Dark blue of everything that belongs to the night customers, with its lighter text colour */
+export const NIGHT_BLUE = 0x2b3566, NIGHT_TEXT = 0xc3cdf2;
+/** Small pixel moon, 16 × 16 */
+export function moon(g: Graphics, x: number, y: number, col = YOU) { ['..###...', '.###....', '###.....', '###.....', '###....#', '.###..##', '.######.', '..####..'].forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') g.rect(x + i * 2, y + j * 2, 2, 2); })); return g.fill(col); }
 /** Clickable area. later: receives the action of a finger instead of running it at once, for things that explain themselves while held */
 export function hot(n: Container, fn: (e: FederatedPointerEvent) => void, later?: (run: () => void) => void) {
   n.eventMode = 'static'; n.cursor = 'point'; n.on('pointerover', () => { if (!input.touch) n.alpha = 0.86; }); n.on('pointerout', () => { n.alpha = 1; });
