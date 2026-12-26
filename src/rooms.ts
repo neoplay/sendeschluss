@@ -16,24 +16,19 @@ export interface Host { s: S.State; world: World; changed(): void; close(): void
 interface Carry { kind: S.Kind; id: number; from: Item | null; node: Container; sx: number; sy: number; sticky: boolean; key?: string; guess?: { at: number; r: S.Rating } | null }
 /** start returns the best start time of a programme in this city */
 type Sort = readonly [string, (a: S.Owned, b: S.Owned, start: (id: number) => number) => number];
-/** Sort orders for the tapes, shared by planning and selling */
-const SHARED_SORTS = {
+/** Sort orders for the tapes, the same ones in the planning office and when selling */
+const SORTS = {
   strong: ['Stärkste zuerst', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[b.id].quality * b.fresh - S.PROGRAMMES[a.id].quality * a.fresh],
+  weak: ['Schwächste zuerst', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[a.id].quality * a.fresh - S.PROGRAMMES[b.id].quality * b.fresh],
+  start: ['Beste Startzeit', (a: S.Owned, b: S.Owned, start: (id: number) => number) => start(a.id) - start(b.id) || S.PROGRAMMES[b.id].quality * b.fresh - S.PROGRAMMES[a.id].quality * a.fresh],
   qual: ['Qualität', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[b.id].quality - S.PROGRAMMES[a.id].quality],
   fresh: ['Aktualität', (a: S.Owned, b: S.Owned) => b.fresh - a.fresh || S.PROGRAMMES[b.id].quality - S.PROGRAMMES[a.id].quality],
   rating: ['Letzte Quote', (a: S.Owned, b: S.Owned) => (b.seen?.viewers ?? -1) - (a.seen?.viewers ?? -1)],
   long: ['Längste zuerst', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[b.id].len - S.PROGRAMMES[a.id].len],
   short: ['Kürzeste zuerst', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[a.id].len - S.PROGRAMMES[b.id].len],
-  title: ['Titel A bis Z', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[a.id].title.localeCompare(S.PROGRAMMES[b.id].title, 'de')],
-} satisfies Record<string, Sort>;
-/** Planning office: additionally by best start time, the strongest first within the same time */
-const { strong, ...OTHERS } = SHARED_SORTS, SORTS = { strong, start: ['Beste Startzeit', (a, b, start) => start(a.id) - start(b.id) || strong[1](a, b)], ...OTHERS } satisfies Record<string, Sort>;
-/** When selling, also by proceeds and with the weakest first */
-const SELL_SORTS = {
   pricey: ['Höchster Erlös', (a: S.Owned, b: S.Owned) => S.resale(b) - S.resale(a)],
   cheap: ['Niedrigster Erlös', (a: S.Owned, b: S.Owned) => S.resale(a) - S.resale(b)],
-  weak: ['Schwächste zuerst', (a: S.Owned, b: S.Owned) => SHARED_SORTS.strong[1](b, a)],
-  ...SHARED_SORTS,
+  title: ['Titel A bis Z', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[a.id].title.localeCompare(S.PROGRAMMES[b.id].title, 'de')],
 } satisfies Record<string, Sort>;
 const PX = 92, PY = 98, PH = 73, CELL = 61; // grid of the schedule
 const num = (c: string) => parseInt(c.slice(1), 16), cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '.' : s);
@@ -128,7 +123,7 @@ export class Rooms {
 
   r_exchange() {
     const s = this.g.s, st = s.stations[0], sell = this.mode === 'sell'; this.npc('rollo', 500, 384);
-    const all = sell ? [...st.library].sort((a, b) => SELL_SORTS[this.sellSort][1](a, b)).map(o => o.id) : s.market;
+    const all = sell ? [...st.library].sort((a, b) => SORTS[this.sellSort][1](a, b, this.startOf)).map(o => o.id) : s.market;
     const own = (id: number) => st.library.find(o => o.id === id), price = (id: number) => (sell ? S.resale(own(id)!) : S.PROGRAMMES[id].price);
     this.pager(all.length, 8, 734, 473, 206, { x: 414, y: 28, w: 846, h: 485 }); if (sell) this.add(button('Sortieren', 1118, 473, 142, () => this.toggleMenu('sort'), true, 36));
     all.slice(this.page * 8, this.page * 8 + 8).forEach((id, i) => {
@@ -136,6 +131,7 @@ export class Rooms {
       n.addChild(bevel(new Graphics(), 0, 0, 190, 196, num(S.GENRES[p.genre].color), 0xfff4e6, this.sel === id ? 0xffffff : 0x59324f, this.sel === id ? 6 : 4));
       const pic = new Sprite(this.g.world.covers[p.genre]); pic.position.set(15, 14); pic.scale.set(1.6); n.addChild(pic, text(p.title, 12, 104, 22, INK, { w: 170, lines: 3 }), text(p.eps > 1 ? `${p.eps}x${p.len} Min` : `${p.len} Min`, 12, 162, p.eps > 1 ? 19 : 22, INK), text(S.euro(price(id)), 178, 160, 24, INK, { right: true }));
       if (p.eps > 1) n.addChild(new Graphics().rect(15, 14, 62, 20).fill(INK), text('Serie', 46, 15, 21, YOU, { center: true }));
+      if (sell && this.sellSort === 'start') n.addChild(new Graphics().rect(117, 14, 58, 20).fill(INK), text(S.clock(this.startOf(id)), 146, 15, 21, YOU, { center: true }));
       if (sell) this.spots.push({ x, y, w: 190, h: 196, kind: 'p', id });
       n.position.set(x, y); hot(n, () => { this.sel = id; this.say(T.opinion(s, id, sell)); this.render(); }); this.add(n);
     });
@@ -188,7 +184,7 @@ export class Rooms {
     if (!st.contracts.length) this.add(text('Noch keine. Such dir oben etwas aus, das deine Quote schafft.', 24, 520, 26, 0x59324f));
   }
   // ---------- Filtering and sorting tapes ----------
-  private filter = ''; private sort: keyof typeof SORTS = 'strong'; private sellSort: keyof typeof SELL_SORTS = 'pricey'; private menu: '' | 'filter' | 'sort' = '';
+  private filter = ''; private sort: keyof typeof SORTS = 'strong'; private sellSort: keyof typeof SORTS = 'pricey'; private menu: '' | 'filter' | 'sort' = '';
   private fits(o: S.Owned, f: string) { const p = S.PROGRAMMES[o.id]; return !f || (f === 'series' ? p.eps > 1 : f === 'single' ? p.eps === 1 : p.genre === f); }
   private filterName(f: string) { return f === '' ? 'Alle' : f === 'series' ? 'Serien' : f === 'single' ? 'Einzeln' : S.GENRES[f as S.GenreId].name; }
   private pages = 1; private pageArea = { x: 0, y: 0, w: 0, h: 0 }; private wheelAt = 0;
@@ -205,14 +201,14 @@ export class Rooms {
   private toggleMenu(m: 'filter' | 'sort') { this.menu = this.menu === m ? '' : m; this.render(); }
   /** Drop-down menu below the buttons; clicking elsewhere closes it */
   private drawMenu() {
-    if (!this.menu) return; const lib = this.g.s.stations[0].library, isF = this.menu === 'filter', shop = this.id === 'exchange', sorts = shop ? SELL_SORTS : SORTS;
-    const rows = isF ? ['', 'single', 'series', ...Object.keys(S.GENRES)].map(f => ({ id: f, name: this.filterName(f), n: lib.filter(o => this.fits(o, f)).length })).filter(r => r.n || !r.id || r.id === this.filter) : Object.entries(sorts).map(([id, q]) => ({ id, name: q[0] as string, n: -1 }));
+    if (!this.menu) return; const lib = this.g.s.stations[0].library, isF = this.menu === 'filter', shop = this.id === 'exchange';
+    const rows = isF ? ['', 'single', 'series', ...Object.keys(S.GENRES)].map(f => ({ id: f, name: this.filterName(f), n: lib.filter(o => this.fits(o, f)).length })).filter(r => r.n || !r.id || r.id === this.filter) : Object.entries(SORTS).map(([id, q]) => ({ id, name: q[0] as string, n: -1 }));
     const close = hot(new Graphics().rect(0, 0, 1280, 640).fill({ color: INK, alpha: 0.001 }), e => { e.stopPropagation(); this.menu = ''; this.render(); }), w = 258, x = shop ? 1002 : 998, y = shop ? 469 - rows.length * 34 - 12 : 108, box = new Container(); close.cursor = 'default'; box.position.set(x, y);
     box.addChild(bevel(new Graphics(), 0, 0, w, rows.length * 34 + 12, 0xf1e6cf, 0xffffff, 0x8d7c6a, 3));
     rows.forEach((r, i) => {
       const on = r.id === (isF ? this.filter : shop ? this.sellSort : this.sort), row = new Container(); row.position.set(6, 6 + i * 34); const g = new Graphics().rect(0, 0, w - 12, 33).fill(on ? YOU : 0xf1e6cf); if (r.id in S.GENRES) g.rect(8, 9, 14, 14).fill(INK).rect(10, 11, 10, 10).fill(num(S.GENRES[r.id as S.GenreId].color));
       row.addChild(g, text(r.name, isF ? 32 : 12, 5, 24, INK)); if (r.n >= 0) row.addChild(text(String(r.n), w - 24, 5, 24, 0x59324f, { right: true }));
-      hot(row, e => { e.stopPropagation(); if (isF) this.filter = r.id; else if (shop) { this.sellSort = r.id as keyof typeof SELL_SORTS; this.sel = -1; } else this.sort = r.id as keyof typeof SORTS; this.menu = ''; this.page = 0; this.render(); }); box.addChild(row);
+      hot(row, e => { e.stopPropagation(); if (isF) this.filter = r.id; else if (shop) { this.sellSort = r.id as keyof typeof SORTS; this.sel = -1; } else this.sort = r.id as keyof typeof SORTS; this.menu = ''; this.page = 0; this.render(); }); box.addChild(row);
     });
     this.add(close, box); this.spots = [];
   }
