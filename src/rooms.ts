@@ -63,8 +63,8 @@ export class Rooms {
   private hold: { x: number; y: number; t: number; item: { kind: S.Kind; id: number } | null; shown: boolean } | null = null; private under: { kind: S.Kind; id: number } | null = null;
   /** What a tap does once the finger is lifted; holding shows the card instead */
   private later: (() => void) | null = null; private wait = (run: () => void) => { this.later = run; };
-  /** A report in the news bar is pressed; to is its new position once it is being dragged, x its left edge */
-  private slide: { id: number; sx: number; sy: number; grip: number; x: number; to: number | null } | null = null; private slab: Container | null = null;
+  /** A report in the news bar is pressed; to is its new position once it is being dragged, OUT above the bar; x and y are its top left corner */
+  private slide: { id: number; sx: number; sy: number; grip: number; lift: number; x: number; y: number; to: number | null } | null = null; private slab: Container | null = null;
   private said = ''; private talk = 0; private t = 0; private sel = -1; private page = 0; private gossip: string[] | null = null;
   constructor(private g: Host) {
     this.root.visible = false; this.root.addChild(this.body, this.over); this.root.eventMode = 'static'; this.root.hitArea = new Rectangle(0, 0, 1280, 640); // a fixed area also catches taps that end before the new picture is drawn
@@ -157,16 +157,15 @@ export class Rooms {
       n.position.set(38, y); hot(n, () => { const e = own ? null : S.buyReport(s, st, r.id), e2 = e ?? S.toggleReport(s, st, r.id); this.act(e2, e2 ? '' : T.reply(s, on ? 'out' : f < 0.5 ? 'stale' : r.power > 75 ? 'scoop' : 'report')); }, this.wait); this.add(n); this.reportTip(r, 38, y, 808, 30);
     });
     // The 15 minutes of airtime
-    const { x: X, y: Y, m: M } = Rooms.BAR, used = S.newsUsed(s, st), plan = S.planOf(st, s.day).filter(x => x.k === 'n'), next = plan.find(x => x.at > s.minute) ?? plan[plan.length - 1]; let m = 0;
+    const { x: X, y: Y, m: M } = Rooms.BAR, used = S.newsUsed(s, st) - (this.slide?.to === Rooms.OUT ? s.wire.find(r => r.id === this.slide!.id)?.len ?? 0 : 0), plan = S.planOf(st, s.day).filter(x => x.k === 'n'), next = plan.find(x => x.at > s.minute) ?? plan[plan.length - 1]; let m = 0;
     this.add(text(`${S.NEWS}: ${used} von 15 Minuten gefüllt`, X, 506, 27, YOU)); const bar = new Graphics(); this.add(bar); for (let i = 0; i < 15; i++) bar.rect(X + i * M, Y, M - 2, 56).fill(0x5f3320);
-    const sl = this.slide?.to != null && st.desk.includes(this.slide.id) ? this.slide : null, order = sl ? S.reordered(st.desk, sl.id, sl.to!) : st.desk; this.slab = null;
-    if (st.desk.length > 1) this.add(text(`Ziehen sortiert, ${input.touch ? 'Tippen' : 'Klick'} nimmt heraus`, X + 15 * M, 510, 21, 0xe3c5d6, { right: true }));
+    const sl = this.slide?.to != null && st.desk.includes(this.slide.id) ? this.slide : null, out = sl?.to === Rooms.OUT, order = out ? [...st.desk.filter(q => q !== sl!.id), sl!.id] : sl ? S.reordered(st.desk, sl.id, sl.to!) : st.desk; this.slab = null;
+    if (out || st.desk.length > 1) this.add(text(out ? 'Loslassen nimmt heraus' : `Ziehen sortiert, ${input.touch ? 'Tippen' : 'Klick'} nimmt heraus`, X + 15 * M, 510, 21, 0xe3c5d6, { right: true }));
     order.forEach((id, i) => {
-      const r = s.wire.find(q => q.id === id)!, n = new Container(), w = r.len * M - 2, held = sl?.id === id; n.addChild(bevel(new Graphics(), 0, 0, w, 56, num(S.topicOf(r).color), held ? 0xffffff : 0xfff0d8, 0x59324f, held ? 5 : 3), text(S.REPORTS[r.text][0], 8, 4, 19, INK, { w: w - 14, lines: i ? 2 : 1 }), text(i ? '' : 'Aufmacher', w - 8, 33, 18, INK, { right: true }));
-      n.position.set(held ? sl!.x : X + m * M, held ? Y - 8 : Y); if (held) { this.slab = n; bar.rect(X + m * M, Y, w, 56).fill(INK); } m += r.len; n.eventMode = 'static'; n.cursor = 'point'; n.on('pointerover', () => { if (!input.touch && !this.slide) n.alpha = 0.86; }); n.on('pointerout', () => { n.alpha = 1; });
-      n.on('pointerdown', e => { if (e.button) return; const q = e.getLocalPosition(this.root); this.slide = { id, sx: q.x, sy: q.y, grip: q.x - n.x, x: n.x, to: null }; }); this.add(n); this.reportTip(r, n.x, Y, w, 56);
+      const r = s.wire.find(q => q.id === id)!, n = new Container(), w = r.len * M - 2, held = sl?.id === id; n.addChild(bevel(new Graphics(), 0, 0, w, 56, num(S.topicOf(r).color), held ? 0xffffff : 0xfff0d8, 0x59324f, held ? 5 : 3), text(S.REPORTS[r.text][0], 8, 4, 19, INK, { w: w - 14, lines: i || held && out ? 2 : 1 }), text(i || held && out ? '' : 'Aufmacher', w - 8, 33, 18, INK, { right: true }));
+      n.position.set(held ? sl!.x : X + m * M, held ? sl!.y : Y); if (held) this.slab = n; if (held && !out) { bar.rect(X + m * M, Y, w, 56).fill(INK); } m += r.len; n.eventMode = 'static'; n.cursor = 'point'; n.on('pointerover', () => { if (!input.touch && !this.slide) n.alpha = 0.86; }); n.on('pointerout', () => { n.alpha = 1; });
+      n.on('pointerdown', e => { if (e.button === 2 && !this.slide) { this.act(S.toggleReport(s, st, id), 'Raus damit!'); return; } if (e.button) return; const q = e.getLocalPosition(this.root); this.slide = { id, sx: q.x, sy: q.y, grip: q.x - n.x, lift: q.y - n.y, x: n.x, y: n.y, to: null }; }); this.add(n); this.reportTip(r, n.x, Y, w, 56);
     });
-    if (this.slab) this.add(this.slab); // on top of the others
     // Choose a time and schedule it right away
     const future = plan.find(x => !S.locked(s, s.day, x)); this.when ||= future?.at ?? (st.habit && s.day - st.habit.day <= 1 ? st.habit.at : 1185); this.when = Math.max(S.earliest(s, s.day), Math.min(S.LAST_START, this.when));
     const go = (by: number) => { this.when += by; this.render(); }, late = S.earliest(s, s.day) > S.LAST_START;
@@ -174,6 +173,7 @@ export class Rooms {
       button(future ? 'Verschieben' : 'Einplanen', 872, 584, 238, () => { const old = [...S.planOf(st, s.day)]; if (future) S.remove(s, st, s.day, future); const e = S.place(s, st, s.day, 'n', 0, this.when); if (e) st.plan[s.day] = old; else this.when = S.planOf(st, s.day).filter(x => x.k === 'n' && !S.locked(s, s.day, x)).sort((a, b) => Math.abs(a.at - this.when) - Math.abs(b.at - this.when))[0].at; this.act(e, `Steht im Sendeplan: Nachrichten um ${S.clock(this.when)} Uhr.`); }, !late && (!future || future.at !== this.when), 46));
     const days = next ? S.habitDays(st, s.day, next.at) : 0, h = st.habit;
     this.add(text(next ? `Heute um ${S.clock(next.at)} im Plan.${days ? ` Stammpublikum: ${days} ${days === 1 ? 'Tag' : 'Tage'} in Folge, +${days * 8} %.` : ''}` : `Noch nicht im Sendeplan.${h && s.day - h.day <= 1 ? ` Stammzeit ist ${S.clock(h.at)}.` : ' Immer zur gleichen Zeit senden bringt Stammpublikum.'}`, X, 612, 22, PAPER));
+    if (this.slab) this.add(this.slab); // on top of everything else
   }
   private npcRight(who: string) { this.busts[who] ??= [0, 1, 2].map(m => tex(150, 200, c => bust(c, CAST[who], m))); this.faces = this.busts[who]; const f = this.face = new Sprite(this.faces[0]); f.scale.set(2); f.position.set(930, 194); const m = new Graphics().rect(880, 0, 400, 524).fill(0xffffff); f.mask = m; this.add(m, f, bubble(this.said, 890, 14, 376)); }
   private spine(n: Container, id: number, fresh: number, w: number, h: number, on = false, start = '') { // start replaces the episode while sorting by it
@@ -182,19 +182,20 @@ export class Rooms {
     n.addChild(text(p.title, 10, tall ? 3 : 4, 23, INK, { max: info ? w - 98 - info.width : w - 90 })); if (tall) n.addChild(text(`${S.GENRES[p.genre].name}, ${p.len} Minuten`, 10, 23, 20, INK));
   }
   /** Left edge and width of a minute in the news bar */
-  private static BAR = { x: 40, y: 548, m: 53 };
+  private static BAR = { x: 40, y: 548, m: 53 }; private static OUT = -1;
   /** Drag a report along the bar; returns true while it is being dragged. The others make room as soon as it is closer to another position. */
   private slideTo(x: number, y: number): boolean {
-    const sl = this.slide!, s = this.g.s, st = s.stations[0], { x: X, m: M } = Rooms.BAR, len = (id: number) => s.wire.find(r => r.id === id)?.len ?? 0;
+    const sl = this.slide!, s = this.g.s, st = s.stations[0], { x: X, y: Y, m: M } = Rooms.BAR, len = (id: number) => s.wire.find(r => r.id === id)?.len ?? 0;
     if (sl.to === null) { if (Math.hypot(x - sl.sx, y - sl.sy) < 11) return false; const e = S.newsLocked(s, st); if (e || !st.desk.includes(sl.id)) { this.slide = null; if (this.hold) this.release(); if (e) this.act(e, ''); return true; } sl.to = st.desk.indexOf(sl.id); if (this.hold) this.release(); this.hover(); sound.play('grab'); this.render(); }
-    sl.x = Math.max(X, Math.min(X + (S.newsUsed(s, st) - len(sl.id)) * M, x - sl.grip)); let left = X, to = 0, gap = Math.abs(sl.x - X);
-    st.desk.filter(id => id !== sl.id).forEach((id, i) => { left += len(id) * M; const d = Math.abs(sl.x - left); if (d < gap) { gap = d; to = i + 1; } });
-    if (to !== sl.to) { sl.to = to; this.render(); } else if (this.slab) this.slab.x = sl.x; return true;
+    const out = y < Y - 30; sl.x = out ? x - sl.grip : Math.max(X, Math.min(X + (S.newsUsed(s, st) - len(sl.id)) * M, x - sl.grip)); sl.y = out ? y - sl.lift : Y - 8; let left = X, to = 0, gap = Math.abs(sl.x - X);
+    if (out) to = Rooms.OUT; else st.desk.filter(id => id !== sl.id).forEach((id, i) => { left += len(id) * M; const d = Math.abs(sl.x - left); if (d < gap) { gap = d; to = i + 1; } });
+    if (to !== sl.to) { sl.to = to; this.render(); } else if (this.slab) this.slab.position.set(sl.x, sl.y); return true;
   }
-  /** Released: a short press takes the report out, after dragging it stays at its new position */
+  /** Released: a short press or pulling it off the bar takes the report out, otherwise it stays at its new position */
   private slideEnd() {
     const sl = this.slide!, s = this.g.s, st = s.stations[0], shown = this.hold?.shown; this.slide = null; if (this.hold) this.release();
     if (sl.to === null) { if (!shown) { sound.play('click'); this.act(S.toggleReport(s, st, sl.id), 'Raus damit!'); } return; }
+    if (sl.to === Rooms.OUT) { this.act(S.toggleReport(s, st, sl.id), 'Raus damit!'); return; }
     const lead = st.desk[0], same = st.desk.indexOf(sl.id) === sl.to, e = S.moveReport(s, st, sl.id, sl.to); if (same && !e) { this.render(); return; }
     this.act(e, st.desk[0] !== lead ? T.reply(s, 'lead') : this.said, 'clack');
   }
