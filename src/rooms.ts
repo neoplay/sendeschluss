@@ -78,13 +78,17 @@ export class Rooms {
     });
     this.root.on('pointerdown', e => { if (e.button === 2) { this.cancel(); return; } if (this.carry?.sticky) { this.drop(e); return; } if (e.pointerType === 'touch') { const q = e.getLocalPosition(this.root); this.hold = { x: q.x, y: q.y, t: this.t, item: this.under, shown: false }; this.under = null; } });
     this.root.on('pointerup', e => {
-      const h = this.hold; if (h) { this.release(); if (h.shown) return; if (h.item) { this.take(h.item.kind, h.item.id, h.x, h.y, null); this.carry!.sticky = true; return; } }
+      const h = this.hold; if (h) { this.release(); if (h.shown) return; if (h.item || this.id !== 'boerse') { this.pin(h.x, h.y); if (h.item) return; } }
       if (this.press) { this.pick = { day: this.date, at: this.press.x.at }; this.press = null; this.said = ''; this.render(); return; }
       const c = this.carry; if (!c || c.sticky) return; const q = e.getLocalPosition(this.root); if (Math.hypot(q.x - c.sx, q.y - c.sy) > 14) this.drop(e); else c.sticky = true;
     });
-    this.root.on('pointerleave', () => { this.mouse = { x: -1, y: -1 }; this.hover(); });
+    this.root.on('pointerleave', () => { if (this.pinned) return; this.mouse = { x: -1, y: -1 }; this.hover(); });
     this.root.on('pointerupoutside', () => { this.press = null; this.cancel(); }); addEventListener('pointercancel', () => this.cancel());
+    addEventListener('pointerdown', () => { this.unpinned = this.pinned; if (this.pinned) { this.pinned = ''; this.release(); } }, true);
   }
+  /** Angetipptes Kärtchen bleibt offen, bis man irgendwo anders tippt. Nochmal dieselbe Stelle schließt es nur. */
+  private pinned = ''; private unpinned = '';
+  private pin(x: number, y: number) { this.mouse = { x, y }; this.hover(); if (this.bubbleCard && this.tipKey !== this.unpinned) this.pinned = this.tipKey; else this.release(); }
   /** Finger ist weg oder zieht jetzt: Kärtchen schließen */
   private release() { this.hold = null; this.mouse = { x: -1, y: -1 }; this.hover(); }
   /** Beim Ziehen mit dem Finger liegt das Ziel ein Stück darüber, damit man es sieht */
@@ -311,7 +315,8 @@ export class Rooms {
   }
   /** Kärtchen neben den Mauszeiger setzen, ohne aus dem Bild zu ragen */
   private beside(n: Container, x: number, y: number, gap = 40) {
-    const b = n.children[0] as Graphics; if (input.touch) { const up = y - b.height - gap, side = up < 6; n.position.set(Math.max(8, Math.min(1272 - b.width, side ? (x > 640 ? x - b.width - 80 : x + 80) : x - b.width / 2)), Math.max(6, up)); return; } // über dem Finger, sonst daneben
+    const b = n.children[0] as Graphics; if (input.touch && !this.carry && this.id === 'programm' && x > 860) { n.position.set(850 - b.width, Math.max(6, Math.min(634 - b.height, y - b.height / 2))); return; } // neben dem Regal, damit die Nachbarn frei bleiben
+    if (input.touch) { const up = y - b.height - gap, side = up < 6; n.position.set(Math.max(8, Math.min(1272 - b.width, side ? (x > 640 ? x - b.width - 80 : x + 80) : x - b.width / 2)), Math.max(6, up)); return; } // über dem Finger, sonst daneben
     n.position.set(x + 14 + b.width > 1272 ? x - b.width - 8 : x + 14, Math.min(y + 12, 634 - b.height)); }
   /** Zeigt das Kärtchen zu dem, was unter der Maus liegt */
   private hover() {
@@ -332,7 +337,7 @@ export class Rooms {
     if (at !== null) for (const b of this.spans(at, len)) this.ghost.rect(b.x, b.y, b.w - 1, PH - 6).fill({ color: 0xffffff, alpha: 0.25 }).stroke({ width: 3, color: 0xffffff });
     (c.node.getChildByLabel('zeit') as any).text = at === null ? `${len} Minuten` : `${S.clock(at)} bis ${S.clock(at + len)}`;
   }
-  cancel() { const c = this.carry; this.ghost.clear(); this.press = null; this.under = null; if (this.hold) this.release(); if (!c) return; c.node.destroy({ children: true }); this.carry = null; if (c.from) { S.place(this.g.s, this.g.s.stations[0], this.date, c.kind, c.id, c.from.at); this.g.changed(); } }
+  cancel() { const c = this.carry; this.ghost.clear(); this.press = null; this.under = null; if (this.hold || this.pinned) { this.pinned = ''; this.release(); } if (!c) return; c.node.destroy({ children: true }); this.carry = null; if (c.from) { S.place(this.g.s, this.g.s.stations[0], this.date, c.kind, c.id, c.from.at); this.g.changed(); } }
   private drop(e: FederatedPointerEvent) {
     const c = this.carry!, q = e.getLocalPosition(this.root), at = this.minuteAt(q.x, q.y - this.lift(e)), s = this.g.s, st = s.stations[0], from = c.from; c.from = null; this.cancel();
     if (at !== null) { const err = S.place(s, st, this.date, c.kind, c.id, at); this.said = err ?? ''; sound.play(err ? 'fehler' : 'klack'); if (err && from) S.place(s, st, this.date, c.kind, c.id, from.at); } this.g.changed();

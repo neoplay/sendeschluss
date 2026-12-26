@@ -41,7 +41,7 @@ Gemacht für den Computer. Auf Tablets im Querformat geht es auch mit dem Finger
 | Raum betreten | Enter oder Klick | antippen |
 | Einplanen | Kassette oder Spot ziehen | ziehen |
 | Aus dem Plan nehmen | Rechtsklick oder herausziehen | herausziehen |
-| Erklärung anzeigen | mit der Maus darüberfahren | halten |
+| Infos zu einer Kassette | mit der Maus darüberfahren | antippen oder halten |
 | Raum verlassen | Esc | Knopf „Raus“ |
 | Pause | Esc | Pausenknopf oben rechts |
 | Vollbild | F | in den Optionen |
