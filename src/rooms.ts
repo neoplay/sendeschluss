@@ -14,8 +14,10 @@ import * as records from './records';
 
 export interface Host { s: S.State; world: World; changed(): void; close(): void; sleep(until: number): void; papers(): void; records(): void }
 interface Carry { kind: S.Kind; id: number; from: Item | null; node: Container; sx: number; sy: number; sticky: boolean; key?: string; guess?: { at: number; r: S.Rating } | null }
-/** Sort orders for the tapes in the planning office */
-const SORTS = {
+/** start returns the best start time of a programme in this city */
+type Sort = readonly [string, (a: S.Owned, b: S.Owned, start: (id: number) => number) => number];
+/** Sort orders for the tapes, shared by planning and selling */
+const SHARED_SORTS = {
   strong: ['Stärkste zuerst', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[b.id].quality * b.fresh - S.PROGRAMMES[a.id].quality * a.fresh],
   qual: ['Qualität', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[b.id].quality - S.PROGRAMMES[a.id].quality],
   fresh: ['Aktualität', (a: S.Owned, b: S.Owned) => b.fresh - a.fresh || S.PROGRAMMES[b.id].quality - S.PROGRAMMES[a.id].quality],
@@ -23,14 +25,16 @@ const SORTS = {
   long: ['Längste zuerst', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[b.id].len - S.PROGRAMMES[a.id].len],
   short: ['Kürzeste zuerst', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[a.id].len - S.PROGRAMMES[b.id].len],
   title: ['Titel A bis Z', (a: S.Owned, b: S.Owned) => S.PROGRAMMES[a.id].title.localeCompare(S.PROGRAMMES[b.id].title, 'de')],
-} as const satisfies Record<string, readonly [string, (a: S.Owned, b: S.Owned) => number]>;
+} satisfies Record<string, Sort>;
+/** Planning office: additionally by best start time, the strongest first within the same time */
+const { strong, ...OTHERS } = SHARED_SORTS, SORTS = { strong, start: ['Beste Startzeit', (a, b, start) => start(a.id) - start(b.id) || strong[1](a, b)], ...OTHERS } satisfies Record<string, Sort>;
 /** When selling, also by proceeds and with the weakest first */
 const SELL_SORTS = {
   pricey: ['Höchster Erlös', (a: S.Owned, b: S.Owned) => S.resale(b) - S.resale(a)],
   cheap: ['Niedrigster Erlös', (a: S.Owned, b: S.Owned) => S.resale(a) - S.resale(b)],
-  weak: ['Schwächste zuerst', (a: S.Owned, b: S.Owned) => SORTS.strong[1](b, a)],
-  ...SORTS,
-} as const;
+  weak: ['Schwächste zuerst', (a: S.Owned, b: S.Owned) => SHARED_SORTS.strong[1](b, a)],
+  ...SHARED_SORTS,
+} satisfies Record<string, Sort>;
 const PX = 92, PY = 98, PH = 73, CELL = 61; // grid of the schedule
 const num = (c: string) => parseInt(c.slice(1), 16), cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '.' : s);
 const k = (n: number) => Math.round(n) + ' Tsd.';
@@ -124,7 +128,7 @@ export class Rooms {
 
   r_exchange() {
     const s = this.g.s, st = s.stations[0], sell = this.mode === 'sell'; this.npc('rollo', 500, 384);
-    const all = sell ? [...st.library].sort(SELL_SORTS[this.sellSort][1]).map(o => o.id) : s.market;
+    const all = sell ? [...st.library].sort((a, b) => SELL_SORTS[this.sellSort][1](a, b)).map(o => o.id) : s.market;
     const own = (id: number) => st.library.find(o => o.id === id), price = (id: number) => (sell ? S.resale(own(id)!) : S.PROGRAMMES[id].price);
     this.pager(all.length, 8, 734, 473, 206, { x: 414, y: 28, w: 846, h: 485 }); if (sell) this.add(button('Sortieren', 1118, 473, 142, () => this.toggleMenu('sort'), true, 36));
     all.slice(this.page * 8, this.page * 8 + 8).forEach((id, i) => {
@@ -165,9 +169,9 @@ export class Rooms {
     this.add(text(next ? `Heute um ${S.clock(next.at)} im Plan.${days ? ` Stammpublikum: ${days} ${days === 1 ? 'Tag' : 'Tage'} in Folge, +${days * 8} %.` : ''}` : `Noch nicht im Sendeplan.${h && s.day - h.day <= 1 ? ` Stammzeit ist ${S.clock(h.at)}.` : ' Immer zur gleichen Zeit senden bringt Stammpublikum.'}`, X, 612, 22, PAPER));
   }
   private npcRight(who: string) { this.busts[who] ??= [0, 1, 2].map(m => tex(150, 200, c => bust(c, CAST[who], m))); this.faces = this.busts[who]; const f = this.face = new Sprite(this.faces[0]); f.scale.set(2); f.position.set(930, 194); const m = new Graphics().rect(880, 0, 400, 524).fill(0xffffff); f.mask = m; this.add(m, f, bubble(this.said, 890, 14, 376)); }
-  private spine(n: Container, id: number, fresh: number, w: number, h: number, on = false) {
+  private spine(n: Container, id: number, fresh: number, w: number, h: number, on = false, start = '') { // start replaces the episode while sorting by it
     const p = S.PROGRAMMES[id], tall = h > 40; n.addChild(bevel(new Graphics(), 0, 0, w, h, num(S.GENRES[p.genre].color), on ? 0xffffff : 0xfff0d8, on ? 0xffffff : 0x59324f, 3).rect(w - 66, 10, 52, 6).fill(INK).rect(w - 66, 10, 52 * p.quality / 100, 6).fill(PAPER).rect(w - 66, h - 15, 52, 6).fill(INK).rect(w - 66, h - 15, 52 * fresh, 6).fill(0x7cc576));
-    const info = tall ? null : text(`${p.eps > 1 ? `${(this.g.s.stations[0].library.find(o => o.id === id)?.ep ?? 0) + 1}/${p.eps}  ` : ''}${p.len} Min`, w - 76, 4, 22, INK, { right: true }); if (info) n.addChild(info);
+    const info = tall ? null : text(`${start ? `${start}  ` : p.eps > 1 ? `${(this.g.s.stations[0].library.find(o => o.id === id)?.ep ?? 0) + 1}/${p.eps}  ` : ''}${p.len} Min`, w - 76, 4, 22, INK, { right: true }); if (info) n.addChild(info);
     n.addChild(text(p.title, 10, tall ? 3 : 4, 23, INK, { max: info ? w - 98 - info.width : w - 90 })); if (tall) n.addChild(text(`${S.GENRES[p.genre].name}, ${p.len} Minuten`, 10, 23, 20, INK));
   }
   private offer(o: S.Offer): string { return `ab ${k(o.min)} ${o.group < 0 ? 'Zuschauer' : S.GROUPS[o.group].name}`; }
@@ -202,7 +206,7 @@ export class Rooms {
   /** Drop-down menu below the buttons; clicking elsewhere closes it */
   private drawMenu() {
     if (!this.menu) return; const lib = this.g.s.stations[0].library, isF = this.menu === 'filter', shop = this.id === 'exchange', sorts = shop ? SELL_SORTS : SORTS;
-    const rows = isF ? ['', 'single', 'series', ...Object.keys(S.GENRES)].map(f => ({ id: f, name: this.filterName(f), n: lib.filter(o => this.fits(o, f)).length })).filter(r => r.n || !r.id || r.id === this.filter) : (Object.keys(sorts) as (keyof typeof SELL_SORTS)[]).map(id => ({ id, name: SELL_SORTS[id][0], n: -1 }));
+    const rows = isF ? ['', 'single', 'series', ...Object.keys(S.GENRES)].map(f => ({ id: f, name: this.filterName(f), n: lib.filter(o => this.fits(o, f)).length })).filter(r => r.n || !r.id || r.id === this.filter) : Object.entries(sorts).map(([id, q]) => ({ id, name: q[0] as string, n: -1 }));
     const close = hot(new Graphics().rect(0, 0, 1280, 640).fill({ color: INK, alpha: 0.001 }), e => { e.stopPropagation(); this.menu = ''; this.render(); }), w = 258, x = shop ? 1002 : 998, y = shop ? 469 - rows.length * 34 - 12 : 108, box = new Container(); close.cursor = 'default'; box.position.set(x, y);
     box.addChild(bevel(new Graphics(), 0, 0, w, rows.length * 34 + 12, 0xf1e6cf, 0xffffff, 0x8d7c6a, 3));
     rows.forEach((r, i) => {
@@ -265,12 +269,15 @@ export class Rooms {
       if (!on) hot(n, e => { if (this.carry) return; e.stopPropagation(); this.shelf = id; this.menu = ''; this.page = 0; this.render(); }); this.add(n);
     });
   }
+  private starts = new Map<string, number>();
+  /** Best start time, remembered because it depends only on the city and the number of rivals */
+  private startOf = (id: number) => { const s = this.g.s, key = `${s.seed}/${s.stations.length}/${id}`; let v = this.starts.get(key); if (v === undefined) this.starts.set(key, v = S.bestStart(s, id)); return v; };
   private tapeShelf(s: S.State, st: S.Station) {
-    const per = 10, lib = st.library.filter(o => this.fits(o, this.filter)).sort(SORTS[this.sort][1]); this.pager(lib.length, per, 872, 572, 230, { x: 860, y: 110, w: 400, h: 450 });
+    const per = 10, lib = st.library.filter(o => this.fits(o, this.filter)).sort((a, b) => SORTS[this.sort][1](a, b, this.startOf)); this.pager(lib.length, per, 872, 572, 230, { x: 860, y: 110, w: 400, h: 450 });
     this.add(button(this.filter ? this.filterName(this.filter) : 'Filter', 872, 72, 188, () => this.toggleMenu('filter'), true, 34), button('Sortieren', 1068, 72, 188, () => this.toggleMenu('sort'), true, 34));
     const nn = new Container(), full = S.newsUsed(s, st); nn.addChild(bevel(new Graphics(), 0, 0, 384, 34, 0xff9a7a, 0xfff0d8, 0x59324f, 3), text(S.NEWS, 10, 4, 23, INK), text(`${full}/15 gefüllt  15 Min`, 374, 4, 22, INK, { right: true })); nn.position.set(872, 114); this.add(nn); this.grab(nn, 'n', 0);
     if (!lib.length) this.add(text('Keine Kassette passt zum Filter.', 876, 162, 24, 0xe3c5d6));
-    lib.slice(this.page * per, this.page * per + per).forEach((o, i) => { const n = new Container(); this.spine(n, o.id, o.fresh, 384, 34); n.position.set(872, 155 + i * 41); this.add(n); this.grab(n, 'p', o.id); });
+    lib.slice(this.page * per, this.page * per + per).forEach((o, i) => { const n = new Container(); this.spine(n, o.id, o.fresh, 384, 34, false, this.sort === 'start' ? S.clock(this.startOf(o.id)) : ''); n.position.set(872, 155 + i * 41); this.add(n); this.grab(n, 'p', o.id); });
   }
   /** Contracts as notes like on the board of the ad agency; once everything is scheduled the note fades */
   private spotShelf(s: S.State, st: S.Station) {
