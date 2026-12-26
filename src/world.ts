@@ -22,6 +22,8 @@ export const ROOMS: Room[] = [
 /** The roof has no walls, only Toni and the transmitter mast. */
 export const ROOF: Room = { id: 'roof', name: 'Sendemast', f: 4, x: 590, hot: 98, who: 'toni' };
 export const floorY = (f: number) => TOP + (4 - f) * FLOOR - 4;
+/** Minutes a buyer needs from the door to a counter at normal speed */
+const WAY = 10;
 type Dir = 1 | -1;
 /** Someone in the house. walk: walking, queue: lift is taken, call: has called it, lift: stands in the cabin */
 export interface Person { who: string; x: number; f: number; face: Dir; mode: 'walk' | 'queue' | 'call' | 'lift'; step: number; moving: boolean; wish: number | null; goal: { f: number; x: number; act?: () => void } | null; turn?: number }
@@ -190,7 +192,7 @@ export class World {
   /** Done standing around: first an errand that is due, then the detour, otherwise home */
   private onward(s: S.State, i: number): Person['goal'] {
     const e = S.ERRANDS[s.errands[i]], trip = this.trips[i]; this.words[i] = '';
-    if (e && s.minute >= e.from + S.delay(s, i) && s.minute < 1070) { this.trips[i] = null; return this.errand(s, i); }
+    if (e && s.minute >= this.leaves(e) + S.delay(s, i) && s.minute < 1070) { this.trips[i] = null; return this.errand(s, i); }
     if (trip) { trip.on = true; return { ...this.spot(trip.room, i), act: () => { this.trips[i] = null; this.words[i] = trip.line; this.rivalWait[i] = 4; } }; }
     return { f: 0, x: 940, act: () => { this.rivals[i] = null; } };
   }
@@ -198,6 +200,9 @@ export class World {
   /** Move the view up (negative) or down; it stays there until the character moves. */
   peek(by: number) { const base = this.camBase(); this.look = Math.max(-base, Math.min(WH - VH - base, this.look + by)); }
   private camBase() { const y = this.p.mode === 'lift' ? floorY(0) - this.lift.y * FLOOR : floorY(this.p.f); return Math.max(0, Math.min(WH - VH, y - 190)); }
+  /** Game speed relative to normal. Walking takes more minutes on a faster clock, so buyers leave earlier and arrive at the same time of day. */
+  pace = 1;
+  private leaves(e: { from: number }) { return e.from - Math.round(WAY * (this.pace - 1)); }
   /** ax, ay: key axes (-1, 0, 1). Calculates in small steps so that fast-forwarding is correct too. */
   update(dt: number, simDt: number, s: S.State, ax: number, ay: number, active: boolean): boolean {
     let changed = false;
@@ -218,7 +223,7 @@ export class World {
     s.errands.forEach((n, i) => {
       const e = S.ERRANDS[n], r = this.rivals[i];
       if (!r) {
-        if (!e || s.minute < e.from + S.delay(s, i) || s.minute >= 1070) return;
+        if (!e || s.minute < this.leaves(e) + S.delay(s, i) || s.minute >= 1070) return;
 this.rivals[i] = this.visitor(s, i); return;
       }
       this.move(r, dt, 0, 0, true);

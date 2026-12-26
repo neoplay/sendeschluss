@@ -27,7 +27,7 @@ Herzlichen Glückwunsch, du leitest jetzt einen Fernsehsender! Vier Stockwerke, 
 - 🏆 **Ein Finale mit Sonderausgabe:** Das Funkblatt kürt Sieger, größten Erfolg und größten Flop und verleiht dir einen Ehrentitel. Manche davon möchte man nicht geschenkt.
 - 🎲 **Startcodes:** Gleicher Code, gleiche Stadt, gleiche Kassetten. Neuladen hilft also nicht, wir haben es versucht.
 
-Drei Schwierigkeitsgrade, 10 Tage, 30 Tage oder endlos. Bitte bleiben Sie dran.
+Drei Schwierigkeitsgrade, zwei Geschwindigkeiten, 10 Tage, 30 Tage oder endlos. Bitte bleiben Sie dran.
 
 ## Spielen
 

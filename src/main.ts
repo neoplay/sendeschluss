@@ -21,6 +21,8 @@ declare const VERSION: string; // from package.json, see scripts/build.mjs
 const W = 1280, H = 720;
 /** Game minutes per second. Characters and the lift always move in real time in the house, however fast the clock runs. */
 const TEMPO = { house: 1.5, room: 0.75, nap: 60 };
+/** Selectable game speeds. Like the sound levels the choice belongs to the browser, not to the saved game. */
+const SPEEDS = [{ name: 'Normal', house: 1.5, room: 0.75 }, { name: 'Schnell', house: 2, room: 1 }], SPEED_KEY = 'sendeschluss-speed';
 const newCode = () => 1 + Math.floor(Math.random() * 999_999); // only the start code itself is truly random
 const fresh = (level = 1, rivals = [0], code = newCode(), days = 10, name = 'Kanal Kurbel') => S.newGame(code, level, rivals, days, name);
 
@@ -112,15 +114,20 @@ async function boot(d: { s?: S.State }) {
   /** Sheet on top of the title screen or pause menu */
   let sheet: '' | 'options' | 'help' | 'paper' | 'records' | 'small' = tiny() ? 'small' : '';
   function open(which: typeof sheet) { sheet = which; drawTop(); }
+  let speed = 0;
+  /** Only the clock changes: characters keep their walking speed, the rivals' buyers set out earlier instead */
+  function setSpeed(i: number, keep = true) { speed = i; TEMPO.house = SPEEDS[i].house; TEMPO.room = SPEEDS[i].room; world.pace = TEMPO.house / SPEEDS[0].house; if (keep) try { localStorage.setItem(SPEED_KEY, String(i)); } catch { /* carry on without saving */ } }
+  try { const i = Number(localStorage.getItem(SPEED_KEY)); if (SPEEDS[i]) setSpeed(i, false); } catch { /* storage is blocked, stay on normal */ }
   function options() {
     const on = !!document.fullscreenElement;
-    top.addChild(shade(0.86), text('OPTIONEN', 640, 96, 72, YOU, { title: true, center: true }), button('Zurück (Esc)', 500, 560, 280, () => open('')));
-    const row = (i: number, label: string) => top.addChild(bevel(new Graphics(), 340, 210 + i * 104, 600, 92, 0x3a2544, 0x6d4a78, 0x24122f), text(label, 370, 242 + i * 104, 32, PAPER));
-    row(0, 'Vollbild'); top.addChild(button(on ? 'An (F)' : 'Aus (F)', 760, 234, 150, full));
+    top.addChild(shade(0.86), text('OPTIONEN', 640, 96, 72, YOU, { title: true, center: true }), button('Zurück (Esc)', 500, 580, 280, () => open('')));
+    const row = (i: number, label: string) => top.addChild(bevel(new Graphics(), 340, 190 + i * 92, 600, 82, 0x3a2544, 0x6d4a78, 0x24122f), text(label, 370, 212 + i * 92, 32, PAPER));
+    row(0, 'Vollbild'); top.addChild(button(on ? 'An (F)' : 'Aus (F)', 760, 209, 150, full));
+    row(1, 'Spieltempo'); SPEEDS.forEach((q, i) => top.addChild(tab(button(q.name, 624 + i * 148, 301, 138, () => { setSpeed(i); drawTop(); }), i === speed)));
     (['music', 'sounds'] as const).forEach((k, i) => {
-      const y = 314 + i * 104, v = sound.level[k], set = (by: number) => { sound.change(k, by); drawTop(); }, bars = new Graphics(); row(i + 1, k === 'music' ? 'Musik' : 'Töne');
-      for (let n = 0; n < 5; n++) bars.rect(664 + n * 34, y + 60 - (14 + n * 7), 26, 14 + n * 7).fill(n < v ? YOU : 0x54305a);
-      top.addChild(button('-', 596, y + 24, 50, () => set(-1), v > 0), bars, button('+', 860, y + 24, 50, () => set(1), v < 5));
+      const y = 374 + i * 92, v = sound.level[k], set = (by: number) => { sound.change(k, by); drawTop(); }, bars = new Graphics(); row(i + 2, k === 'music' ? 'Musik' : 'Töne');
+      for (let n = 0; n < 5; n++) bars.rect(664 + n * 34, y + 62 - (14 + n * 7), 26, 14 + n * 7).fill(n < v ? YOU : 0x54305a);
+      top.addChild(button('-', 596, y + 19, 50, () => set(-1), v > 0), bars, button('+', 860, y + 19, 50, () => set(1), v < 5));
     });
   }
   /** Friendly notice on phones, large enough to read */
