@@ -60,6 +60,8 @@ export class Rooms {
   private mouse = { x: -1, y: -1 }; private bubbleCard: Container | null = null; private tipKey = ''; private spots: { x: number; y: number; w: number; h: number; kind: S.Kind; id: number; key?: string; make?: () => Container }[] = [];
   /** A finger is down: item is the tape below it, shown means the card is open */
   private hold: { x: number; y: number; t: number; item: { kind: S.Kind; id: number } | null; shown: boolean } | null = null; private under: { kind: S.Kind; id: number } | null = null;
+  /** What a tap does once the finger is lifted; holding shows the card instead */
+  private later: (() => void) | null = null; private wait = (run: () => void) => { this.later = run; };
   private said = ''; private talk = 0; private t = 0; private sel = -1; private page = 0; private gossip: string[] | null = null;
   constructor(private g: Host) {
     this.root.visible = false; this.root.addChild(this.body, this.over); this.root.eventMode = 'static'; this.root.hitArea = new Rectangle(0, 0, 1280, 640); // a fixed area also catches taps that end before the new picture is drawn
@@ -76,7 +78,7 @@ export class Rooms {
     });
     this.root.on('pointerdown', e => { if (e.button === 2) { this.cancel(); return; } if (this.carry?.sticky) { this.drop(e); return; } if (e.pointerType === 'touch') { const q = e.getLocalPosition(this.root); this.hold = { x: q.x, y: q.y, t: this.t, item: this.under, shown: false }; this.under = null; } });
     this.root.on('pointerup', e => {
-      const h = this.hold; if (h) { this.release(); if (h.shown) return; this.pin(h.x, h.y); if (h.item) return; }
+      const h = this.hold, run = this.later; this.later = null; if (h) { this.release(); if (h.shown) return; if (run) { const q = e.getLocalPosition(this.root); if (Math.hypot(q.x - h.x, q.y - h.y) < 11) run(); return; } this.pin(h.x, h.y); if (h.item) return; }
       if (this.press) { this.pick = { day: this.date, at: this.press.x.at }; this.press = null; this.said = ''; this.render(); return; }
       const c = this.carry; if (!c || c.sticky) return; const q = e.getLocalPosition(this.root); if (Math.hypot(q.x - c.sx, q.y - c.sy) > 14) this.drop(e); else c.sticky = true;
     });
@@ -144,12 +146,12 @@ export class Rooms {
       const y = 74 + i * 32, own = st.clips.includes(r.id), on = st.desk.includes(r.id), tp = S.topicOf(r), n = new Container(), f = S.reportFresh(r, s.minute, st.aired[r.id] ?? 0), top = tp.groups.indexOf(Math.max(...tp.groups));
       n.addChild(new Graphics().rect(0, 0, 808, 30).fill(on ? 0x3d5a2f : own ? 0x2f4a42 : 0x1b3029).rect(0, 0, 8, 30).fill(num(tp.color)).rect(530, 10, 80, 10).fill(INK).rect(530, 10, 80 * r.power / 100, 10).fill(0x5a6f66).rect(530, 10, 80 * r.power / 100 * f, 10).fill(num(tp.color)),
         text(S.clock(r.at), 16, 4, 21, G), text(S.REPORTS[r.text][0], 72, 4, 21, PAPER, { max: 418 }), this.who(top, 498, 5, 1.4), text(`${r.len} Min`, 634, 4, 21, PAPER), text(on ? 'in Sendung' : own ? 'gekauft' : S.euro(r.price), 800, 4, 21, on ? YOU : own ? G : st.cash < r.price ? 0xff9d93 : PAPER, { right: true }));
-      n.position.set(38, y); hot(n, () => { const e = own ? null : S.buyReport(s, st, r.id), e2 = e ?? S.toggleReport(s, st, r.id); this.act(e2, e2 ? '' : T.reply(s, on ? 'out' : f < 0.5 ? 'stale' : r.power > 75 ? 'scoop' : 'report')); }); this.add(n);
+      n.position.set(38, y); hot(n, () => { const e = own ? null : S.buyReport(s, st, r.id), e2 = e ?? S.toggleReport(s, st, r.id); this.act(e2, e2 ? '' : T.reply(s, on ? 'out' : f < 0.5 ? 'stale' : r.power > 75 ? 'scoop' : 'report')); }, this.wait); this.add(n); this.reportTip(r, 38, y, 808, 30);
     });
     // The 15 minutes of airtime
     const X = 40, Y = 548, M = 53, used = S.newsUsed(s, st), plan = S.planOf(st, s.day).filter(x => x.k === 'n'), next = plan.find(x => x.at > s.minute) ?? plan[plan.length - 1]; let m = 0;
     this.add(text(`${S.NEWS}: ${used} von 15 Minuten gefüllt`, X, 506, 27, YOU)); const bar = new Graphics(); this.add(bar); for (let i = 0; i < 15; i++) bar.rect(X + i * M, Y, M - 2, 56).fill(0x5f3320);
-    st.desk.forEach((id, i) => { const r = s.wire.find(q => q.id === id)!, n = new Container(), w = r.len * M - 2; n.addChild(bevel(new Graphics(), 0, 0, w, 56, num(S.topicOf(r).color), 0xfff0d8, 0x59324f, 3), text(S.REPORTS[r.text][0], 8, 4, 19, INK, { w: w - 14, lines: i ? 2 : 1 }), text(i ? '' : 'Aufmacher', w - 8, 33, 18, INK, { right: true })); n.position.set(X + m * M, Y); m += r.len; hot(n, () => this.act(S.toggleReport(s, st, id), 'Raus damit!')); this.add(n); });
+    st.desk.forEach((id, i) => { const r = s.wire.find(q => q.id === id)!, n = new Container(), w = r.len * M - 2; n.addChild(bevel(new Graphics(), 0, 0, w, 56, num(S.topicOf(r).color), 0xfff0d8, 0x59324f, 3), text(S.REPORTS[r.text][0], 8, 4, 19, INK, { w: w - 14, lines: i ? 2 : 1 }), text(i ? '' : 'Aufmacher', w - 8, 33, 18, INK, { right: true })); n.position.set(X + m * M, Y); m += r.len; hot(n, () => this.act(S.toggleReport(s, st, id), 'Raus damit!'), this.wait); this.add(n); this.reportTip(r, n.x, Y, w, 56); });
     // Choose a time and schedule it right away
     const future = plan.find(x => !S.locked(s, s.day, x)); this.when ||= future?.at ?? (st.habit && s.day - st.habit.day <= 1 ? st.habit.at : 1185); this.when = Math.max(S.earliest(s, s.day), Math.min(S.LAST_START, this.when));
     const go = (by: number) => { this.when += by; this.render(); }, late = S.earliest(s, s.day) > S.LAST_START;
@@ -163,6 +165,11 @@ export class Rooms {
     const p = S.PROGRAMMES[id], tall = h > 40; n.addChild(bevel(new Graphics(), 0, 0, w, h, num(S.GENRES[p.genre].color), on ? 0xffffff : 0xfff0d8, on ? 0xffffff : 0x59324f, 3).rect(w - 66, 10, 52, 6).fill(INK).rect(w - 66, 10, 52 * p.quality / 100, 6).fill(PAPER).rect(w - 66, h - 15, 52, 6).fill(INK).rect(w - 66, h - 15, 52 * fresh, 6).fill(0x7cc576));
     const info = tall ? null : text(`${start ? `${start}  ` : p.eps > 1 ? `${(this.g.s.stations[0].library.find(o => o.id === id)?.ep ?? 0) + 1}/${p.eps}  ` : ''}${p.len} Min`, w - 76, 4, 22, INK, { right: true }); if (info) n.addChild(info);
     n.addChild(text(p.title, 10, tall ? 3 : 4, 23, INK, { max: info ? w - 98 - info.width : w - 90 })); if (tall) n.addChild(text(`${S.GENRES[p.genre].name}, ${p.len} Minuten`, 10, 23, 20, INK));
+  }
+  /** Card of a report: topic, who cares most, pull now and when it was fresh */
+  private reportTip(r: S.Report, x: number, y: number, w: number, h: number) {
+    const s = this.g.s, tp = S.topicOf(r), n = s.stations[0].aired[r.id] ?? 0, now = Math.round(r.power * S.reportFresh(r, s.minute, n)), top = tp.groups.indexOf(Math.max(...tp.groups));
+    this.spots.push({ x, y, w, h, kind: 'p', id: -1, key: `report${r.id}/${y}`, make: () => this.facts(S.REPORTS[r.text][0], [`${tp.name}, vor allem für ${S.GROUPS[top].name}`, now < r.power ? `Zugkraft ${now}, frisch waren es ${r.power}` : `Zugkraft ${now}, ganz frisch`, ...(n ? [n > 1 ? `Schon ${n}-mal gesendet, jedes Mal halbiert` : 'Schon gesendet, das halbiert die Zugkraft'] : [])], num(tp.color), 560) });
   }
   /** Four faces with bars; v between 0 and 1 */
   private crowd(x: number, y: number, v: number[], w = 56, label?: string[], z = 2) { v.forEach((q, g) => { const X = x + g * (w + 44); this.add(this.who(g, X, y, z), new Graphics().rect(X + 32, y + 4, w, 9).fill(INK).rect(X + 32, y + 4, Math.max(2, Math.min(1, q) * w), 9).fill(GROUP_COLOR[g])); if (label) this.add(text(label[g], X + 32, y + 13, 18, PAPER)); }); }
@@ -345,7 +352,7 @@ export class Rooms {
     if (at !== null) for (const b of this.spans(at, len)) this.ghost.rect(b.x, b.y, b.w - 1, PH - 6).fill({ color: 0xffffff, alpha: 0.25 }).stroke({ width: 3, color: 0xffffff });
     (c.node.getChildByLabel('time') as any).text = at === null ? `${len} Minuten` : `${S.clock(at)} bis ${S.clock(at + len)}`;
   }
-  cancel() { const c = this.carry; this.ghost.clear(); this.press = null; this.under = null; if (this.hold || this.pinned) { this.pinned = ''; this.release(); } if (!c) return; c.node.destroy({ children: true }); this.carry = null; if (c.from) { S.place(this.g.s, this.g.s.stations[0], this.date, c.kind, c.id, c.from.at, { mid: c.from.mid }); this.g.changed(); } }
+  cancel() { const c = this.carry; this.ghost.clear(); this.press = null; this.under = null; this.later = null; if (this.hold || this.pinned) { this.pinned = ''; this.release(); } if (!c) return; c.node.destroy({ children: true }); this.carry = null; if (c.from) { S.place(this.g.s, this.g.s.stations[0], this.date, c.kind, c.id, c.from.at, { mid: c.from.mid }); this.g.changed(); } }
   private drop(e: FederatedPointerEvent) {
     const c = this.carry!, q = e.getLocalPosition(this.root), at = this.minuteAt(q.x, q.y - this.lift(e)), s = this.g.s, st = s.stations[0], from = c.from; c.from = null; this.cancel();
     if (at !== null) { const err = S.place(s, st, this.date, c.kind, c.id, at, { mid: from?.mid }); this.said = err ?? ''; sound.play(err ? 'error' : 'clack'); if (err && from) S.place(s, st, this.date, c.kind, c.id, from.at, { mid: from.mid }); } this.g.changed();
@@ -433,8 +440,8 @@ export class Rooms {
     this.add(text('Tag', 422, 432, 20, G, { right: true }));
   }
   /** Plain card with a heading and lines */
-  private facts(title: string, lines: string[], col: number): Container {
-    const n = new Container(), back = new Graphics(), all = [text(title, 12, 6, 24, INK, { max: 380 }), ...lines.map((l, i) => text(l, 12, 31 + i * 22, 21, INK, { max: 380 }))]; n.eventMode = 'none'; n.addChild(back, ...all); bevel(back, 0, 0, Math.max(150, ...all.map(l => l.width)) + 26, 40 + lines.length * 22, col, 0xffffff, 0x59324f, 3); return n;
+  private facts(title: string, lines: string[], col: number, max = 380): Container {
+    const n = new Container(), back = new Graphics(), all = [text(title, 12, 6, 24, INK, { max }), ...lines.map((l, i) => text(l, 12, 31 + i * 22, 21, INK, { max: 380 }))]; n.eventMode = 'none'; n.addChild(back, ...all); bevel(back, 0, 0, Math.max(150, ...all.map(l => l.width)) + 26, 40 + lines.length * 22, col, 0xffffff, 0x59324f, 3); return n;
   }
   r_canteen() {
     this.npc('loeffel', 452, 400); this.add(text('HEUTE', 960, 62, 36, PAPER, { center: true, title: true }));

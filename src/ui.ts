@@ -19,9 +19,10 @@ export function fit(t: Text, s: string, o: { max?: number; lines?: number }) {
 export function bevel(g: Graphics, x: number, y: number, w: number, h: number, base: number, hi: number, lo: number, e = 4) {
   return g.rect(x, y, w, h).fill(INK).rect(x + 2, y + 2, w - 4, h - 4).fill(lo).rect(x + 2, y + 2, w - 4 - e, h - 4 - e).fill(hi).rect(x + 2 + e, y + 2 + e, w - 4 - 2 * e, h - 4 - 2 * e).fill(base);
 }
-export function hot(n: Container, fn: (e: FederatedPointerEvent) => void) {
+/** Clickable area. later: receives the action of a finger instead of running it at once, for things that explain themselves while held */
+export function hot(n: Container, fn: (e: FederatedPointerEvent) => void, later?: (run: () => void) => void) {
   n.eventMode = 'static'; n.cursor = 'point'; n.on('pointerover', () => { if (!input.touch) n.alpha = 0.86; }); n.on('pointerout', () => { n.alpha = 1; });
-  n.on('pointerdown', e => { if (e.button === 0) { sound.play('click'); fn(e); } }); return n;
+  n.on('pointerdown', e => { if (e.button !== 0) return; const run = () => { sound.play('click'); fn(e); }; if (later && e.pointerType === 'touch') later(run); else run(); }); return n;
 }
 export function button(label: string, x: number, y: number, w: number, fn: () => void, on = true, h = 44): Container {
   const [, name, key] = /^(.*?)(?: \((Esc|F)\))?$/.exec(label)!; // keyboard shortcut in brackets: small and right-aligned
