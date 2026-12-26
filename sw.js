@@ -1,9 +1,9 @@
-// Service Worker: macht Sendeschluss installierbar und offline spielbar.
-// BUILD und FILES (Datei → Prüfsumme) setzt scripts/build.mjs ein, jeder andere Stand bekommt so von selbst einen neuen Speicher.
-const BUILD = '0.2.0-11951bcf', FILES = {"LIZENZEN.txt":"sha256-zyrmAzK2kshaBZXawN1eDfXaddoewgkL8ojI8mBFnC0=","game.js":"sha256-SipEJ6Qn95dqojimXaaCTnQfcebKdAwy40vkjGasoWg=","icons/apple-touch-icon.png":"sha256-RiVneR5STm2VEuSXoqly+xJbkSlR9F+uHq92w82dprY=","icons/icon-192.png":"sha256-+gTSmywWzh373GDnRm8PdG5qMuZ+4GJ3+7M7jHsjygI=","icons/icon-512.png":"sha256-e24Pl8IZnmN7PkQWvzrzmBRijugr6aZMS8vilkocGnM=","icons/maskable-192.png":"sha256-tU4KI4ibCzlRGTtj2WMpdh0aEo4qDqxL2PzQEFVFyzY=","icons/maskable-512.png":"sha256-XBBSAfwQCnYPS5jytTTFIyopAdh/gDvrFBklr81xzlg=","index.html":"sha256-WOOQ7XAwlxp9a4d2yWYdqvk1H8xQgEaD1BEzVt8/AtQ=","manifest.webmanifest":"sha256-cmCMCMmPniM1zoRiSnFdT+SeSaQiwnJjeIE2Dnl3ukc="};
+// Service worker: makes Sendeschluss installable and playable offline.
+// BUILD and FILES (file → checksum) are filled in by scripts/build.mjs, so every different build gets a new cache by itself.
+const BUILD = '0.3.0-2abd584c', FILES = {"LICENSES.txt":"sha256-zyrmAzK2kshaBZXawN1eDfXaddoewgkL8ojI8mBFnC0=","game.js":"sha256-ROGp8aSjD+WONBr3Xxili/wxw/C/fSfqBNRezrT2XCc=","icons/apple-touch-icon.png":"sha256-uZw8epTDgjkcf2TfHDPqEmWdWks6WSLT82pQ30fq1Rw=","icons/icon-192.png":"sha256-ULDEj85pFqKk4H9ouY094+PFtEWGDkJBNB0GBOVpIvs=","icons/icon-512.png":"sha256-dR4tO+k3WcUnuZSwjPTSAyRuzon2eprX3UyulLIpxIU=","icons/maskable-192.png":"sha256-1IvBqdjOJK/4zqlnOwNINPJrZIjfSRgQ4SOL6MxMN28=","icons/maskable-512.png":"sha256-ElHqK+r7JqVdlq+WZggf0fbaXdX1pbFS8fsKnwk/8ng=","index.html":"sha256-MCHl2guYZx7NNKqK6H6do+QjQSr5b4uhVl8astXTM4I=","manifest.webmanifest":"sha256-cmCMCMmPniM1zoRiSnFdT+SeSaQiwnJjeIE2Dnl3ukc="};
 const PREFIX = 'sendeschluss-', CACHE = PREFIX + BUILD, at = f => new URL(f, self.registration.scope).href;
 
-/** Holt fehlende Dateien. Die Prüfsumme verhindert, dass sich alte und neue Dateien mischen, die Adresse umgeht den Zwischenspeicher von GitHub. */
+/** Fetches missing files. The checksum keeps old and new files from mixing, the address bypasses GitHub's cache. */
 async function fill() {
   const c = await caches.open(CACHE);
   await Promise.all(Object.entries(FILES).map(async ([f, sum]) => {
@@ -13,10 +13,10 @@ async function fill() {
   }));
 }
 self.addEventListener('install', e => e.waitUntil(fill().then(() => self.skipWaiting())));
-// Nur eigene alte Speicher löschen: Unter derselben Adresse liegen noch andere Spiele
+// Only delete our own old caches: other games live under the same address
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith(PREFIX) && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
-// Die Seite meldet sich bei jedem Start. Hat jemand den Speicher geleert, wird er wieder gefüllt.
-self.addEventListener('message', e => { if (e.data === 'auffrischen') e.waitUntil(fill().catch(() => {})); });
+// The page checks in on every start. If someone cleared the storage, it is filled again.
+self.addEventListener('message', e => { if (e.data === 'refresh') e.waitUntil(fill().catch(() => {})); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || u.searchParams.has('v')) return;
   const f = u.origin + u.pathname === self.registration.scope ? at('index.html') : u.origin + u.pathname; if (!Object.keys(FILES).some(n => at(n) === f)) return;
