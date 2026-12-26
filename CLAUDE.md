@@ -3,7 +3,7 @@
 Sendeschluss ist eine TV-Sender-Simulation in Pixelgrafik für den Browser. Aufbau und Befehle stehen in der `README.md`. Dieses Repository ist öffentlich: nichts Privates hineinschreiben, auch nicht in Commits.
 
 ## Zusammenarbeit
-- Deutsch und per Du, verständlich für jemanden, der nicht programmiert. Kurz erklären, was sich im Spiel ändert, statt Code zu beschreiben.
+- Deutsch und per Du. Kurz erklären, was sich im Spiel ändert, statt Code zu beschreiben.
 - Bei „Vorschlag“, „erst zeigen“ oder „was meinst du“ nichts bauen, sondern Möglichkeiten mit einer klaren Empfehlung nennen und warten. Ist der Auftrag klar: umsetzen, testen, committen.
 - Ehrlich berichten: was geprüft ist, was nicht (Ton und echte Geräte lassen sich hier nicht prüfen) und was Zufall sein kann.
 - Fragen zum Spiel im Code nachsehen oder messen, nicht aus dem Gedächtnis beantworten.
@@ -27,6 +27,7 @@ Sendeschluss ist eine TV-Sender-Simulation in Pixelgrafik für den Browser. Aufb
 - Kurz genug für die Sprechblase, mit mehreren Varianten, Antworten nie zweimal hintereinander gleich. Regeln und Hinweise dagegen eindeutig und immer gleich. Schreibweise mit ß und „deutschen Anführungszeichen“.
 
 ## Regeln und Technik
+- Dateinamen, Variablen, Funktionen und Kommentare im Code sind auf Englisch. Texte im Spiel bleiben deutsch.
 - `sim.ts` rechnet ohne Grafik, alles andere zeigt an. Neue Regeln gehören dorthin und bekommen eine Prüfung in `test/balance.ts`.
 - Zufall mit Einfluss aufs Spiel kommt immer aus dem Startcode (`dice`). Neuladen darf nie einen Vorteil bringen.
 - Gegner spielen nach denselben Regeln und Preisen wie der Spieler und kennen seinen heutigen Plan nicht.
@@ -37,9 +38,6 @@ Sendeschluss ist eine TV-Sender-Simulation in Pixelgrafik für den Browser. Aufb
 - Mindestens 300 Partien je Zeile und mit anderen Startcodes bestätigen (`--ab 3000`). Unterschiede von wenigen Punkten sind meist Zufall.
 - Richtwerte auf 10 Tagen für Tele Tusch, TV Zickzack und beide: Normal rund 72, 86 und 70 % Siege, Schwer rund 30, 52 und 16 %, Leicht fast immer.
 - Die Schwierigkeit nie ungefragt erhöhen. Nachgestellt wird zuerst über den Zuschuss der Gegner (`sponsor` in `LEVELS`).
-
-## Bewusst verworfen, nicht erneut vorschlagen
-Hausbote, Zufallsereignisse, Partien ohne Gegner, Pflichtabstand zwischen Spots, seitliches Wischen in Listen, eigene Handyfassung. Eigenproduktionen sind auf unbestimmte Zeit vertagt.
 
 ## Praktisches
 - Den Layout-Test allein laufen lassen, neben anderen Tests überschreitet er sein Zeitlimit.
