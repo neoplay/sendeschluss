@@ -25,6 +25,7 @@ Herzlichen Glückwunsch, du leitest jetzt einen Fernsehsender! Vier Stockwerke, 
 - 🏙️ **Jede Stadt tickt anders:** Doktor Prozent hat nachgezählt, wer bei dir was mag und wann vor dem Fernseher sitzt. Dreimal.
 - 🍲 **Eine Kantine:** Der Koch lauscht nie. Er weiß nur zufällig, was die Konkurrenz vorhat.
 - 🏆 **Ein Finale mit Sonderausgabe:** Das Funkblatt kürt Sieger, größten Erfolg und größten Flop und verleiht dir einen Ehrentitel. Manche davon möchte man nicht geschenkt.
+- 🛋️ **Die Familie vor dem Fernseher:** Ein Klick auf einen Sender, und du sitzt mit im Wohnzimmer. Wer jubelt, wer gähnt, und wer ist schon wieder in der Küche?
 - 🎲 **Startcodes:** Gleicher Code, gleiche Stadt, gleiche Kassetten. Neuladen hilft also nicht, wir haben es versucht.
 
 Drei Schwierigkeitsgrade, zwei Geschwindigkeiten, 10 Tage, 30 Tage oder endlos. Bitte bleiben Sie dran.
@@ -77,6 +78,7 @@ Danach läuft das Spiel auf `http://localhost:8080`. `npm run build` legt es fer
 | `src/art.ts`, `src/detail.ts`, `src/shows.ts` | Pixelgrafik, im Code gemalt |
 | `src/sound.ts` | Musik und Geräusche |
 | `src/save.ts` | Spielstand laden, prüfen und sichern |
+| `src/family.ts` | Wohnzimmer mit der Familie |
 | `src/records.ts` | Bestenliste |
 | `src/pwa.ts`, `src/pwa/` | installierbare App: Manifest, Icons, Service Worker |
 | `src/touch.ts` | Erkennung von Finger und Maus |

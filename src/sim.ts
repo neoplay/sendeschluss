@@ -299,6 +299,12 @@ function settle(s: State, air: Air, mine: number[], others: number[][], m: numbe
   const groups = air.shares.map((x, g) => x * awake(s, g, m) * reach);
   return { shares: [...air.shares], groups, viewers: groups.reduce((a, b) => a + b, 0) };
 }
+/** How a group feels about what a station is showing, from the share of the group that watches it. With two rivals everyone's share is smaller. asleep: hardly anyone of the group is still up. */
+export type Mood = 'great' | 'content' | 'bored' | 'away' | 'asleep';
+export function moodOf(s: State, st: Station, g: number): Mood {
+  if (awake(s, g, s.minute) < cityOf(s).size[g] * 0.16) return 'asleep';
+  const v = (st.now?.shares[g] ?? 0) / (s.stations.length > 2 ? 0.75 : 1); return v >= 0.44 ? 'great' : v >= 0.28 ? 'content' : v >= 0.13 ? 'bored' : 'away';
+}
 /** Wear per broadcast: new episodes cost little, single films and the end of a season cost half */
 const wear = (eps: number, ep: number) => (ep >= eps - 1 ? AIR_LOSS : 0.93);
 const NEW = { fresh: 1, ep: 0, fans: 0, last: 0 };

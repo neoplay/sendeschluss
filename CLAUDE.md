@@ -11,7 +11,7 @@ Sendeschluss ist eine TV-Sender-Simulation in Pixelgrafik für den Browser. Aufb
 ## Spielgefühl
 - Ein PC-Spiel mit festem 16:9-Bild (1280 × 720, im Ganzen skaliert), keine App-Optik, keine Webseite, kein responsives Layout. Tablets im Querformat gehen mit dem Finger, Handys bekommen nur einen Hinweis.
 - Es gibt nur Tasten, die das Spiel auch anzeigt. Kürzel stehen klein und rechtsbündig auf den gelben Knöpfen, bei Touch gar nicht.
-- Ruhige Oberfläche: keine erklärenden Texte, wo Tooltip oder Hilfe reichen, keine zwei Wege zur selben Funktion, kein Knopf ohne Nutzen in der aktuellen Ansicht. Die Leiste unten ist reine Anzeige.
+- Ruhige Oberfläche: keine erklärenden Texte, wo Tooltip oder Hilfe reichen, keine zwei Wege zur selben Funktion, kein Knopf ohne Nutzen in der aktuellen Ansicht. Die Leiste unten ist Anzeige, nur ihre Fernseher öffnen abends die Familienansicht.
 - Der Ton ist warmherzig und trocken-witzig, nie gemein.
 
 ## Grafik und Bedienung
@@ -41,7 +41,7 @@ Sendeschluss ist eine TV-Sender-Simulation in Pixelgrafik für den Browser. Aufb
 - Die Schwierigkeit nie ungefragt erhöhen. Nachgestellt wird zuerst über den Zuschuss der Gegner (`sponsor` in `LEVELS`).
 
 ## Praktisches
-- Den Layout-Test allein laufen lassen, neben anderen Tests überschreitet er sein Zeitlimit.
+- Den Layout-Test allein laufen lassen, neben anderen Tests überschreitet er sein Zeitlimit. Von den übrigen Browsertests höchstens zwei gleichzeitig starten.
 - Im Browser stellt `window.sendeschluss` (`S`, `g`, `world`, `rooms`, `begin` ...) jede Situation direkt her, praktisch für Tests und Bildschirmfotos.
 - Gibt es einen privaten Vorschau-Link, wird er nach jedem Feature aktualisiert. Er steht nicht hier, sondern kommt aus dem Gespräch.
 

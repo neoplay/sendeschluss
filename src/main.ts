@@ -14,7 +14,7 @@ import { Rooms, type Host } from './rooms';
 import { COLORS, INK, PAPER, YOU, bevel, button, fit as fitText, hot, tab, text } from './ui';
 import { CAST, R, box, bust, disc, tex } from './art';
 import { createCursor } from './cursor';
-import { GROUP_COLOR, groupFaces } from './detail';
+import { Family } from './family';
 
 const NAME = /^[\p{L}\p{N} .!&-]$/u; // characters allowed in the station name
 declare const VERSION: string; // from package.json, see scripts/build.mjs
@@ -59,16 +59,19 @@ async function boot(d: { s?: S.State }) {
     papers() { issue = g.s.papers.length - 1; if (issue >= 0) { sound.play('paper'); open('paper'); } },
   };
   const rooms = new Rooms(g), note = new Container(); view.addChild(world.root, note, rooms.root); stage.addChild(view, hud);
+  const family = new Family(world, () => g.s, () => family.hide()); view.addChild(family.root);
+  /** Look into the living room of a station, another click on the same TV closes it again */
+  function watch(i: number) { if (mode !== 'game' || until || sheet || g.s.phase !== 'run' || !g.s.stations[i].now) return; if (family.open && family.station === i) { family.hide(); return; } rooms.cancel(); family.show(i); }
   // Pause button for fingers, top right in the house
   const pad = new Container(); pad.position.set(1204, 14); pad.addChild(bevel(new Graphics(), 0, 0, 62, 62, 0xffd23f, 0xfff0a0, 0xb87a14).rect(20, 16, 8, 30).rect(34, 16, 8, 30).fill(INK)); hot(pad, e => { e.stopPropagation(); pause(); }); pad.visible = false; stage.addChild(pad, top);
   world.onRoom = id => { if (!until) rooms.enter(id); };
 
   // ---------- Console at the bottom ----------
-  const clock = text('12:00', 66, 6, 42, 0xff7a5c, { center: true }), day = text('', 204, 14, 21, 0x9be08f, { right: true }), dayB = text('', 204, 32, 21, 0x9be08f, { right: true }), cash = text('', 110, 47, 26, 0x9be08f, { center: true }), news = text('', 954, 13, 21, PAPER, { w: 306 }), bars = new Graphics(), panels = new Container();
-  hud.eventMode = 'static'; hud.hitArea = new Rectangle(0, 0, W, 80); // display only: catches clicks so nothing behind it reacts
-  hud.position.set(0, 640); hud.addChild(panels, clock, day, dayB, cash, news, bars);
-  // Live monitors: one screen per station with picture, title, time left, rating and audience groups
-  interface Monitor { x: number; chars: number; barX: number; barStep: number; rest: ReturnType<typeof text>; title: ReturnType<typeof text>; num: ReturnType<typeof text> }
+  const clock = text('12:00', 66, 6, 42, 0xff7a5c, { center: true }), day = text('', 204, 14, 21, 0x9be08f, { right: true }), dayB = text('', 204, 32, 21, 0x9be08f, { right: true }), cash = text('', 110, 47, 26, 0x9be08f, { center: true }), news = text('', 954, 13, 21, PAPER, { w: 306 }), panels = new Container();
+  hud.eventMode = 'static'; hud.hitArea = new Rectangle(0, 0, W, 80); // catches clicks so nothing behind it reacts, only the TV sets do something
+  hud.position.set(0, 640); hud.addChild(panels, clock, day, dayB, cash, news);
+  // Live monitors: one screen per station with picture, title, time left and rating. During the evening a click shows the family in front of it.
+  interface Monitor { x: number; chars: number; set: Container; rest: ReturnType<typeof text>; title: ReturnType<typeof text>; num: ReturnType<typeof text> }
   let mon: Monitor[] = [];
   function buildHud() {
     const n = g.s.stations.length, small = n > 2, gap = small ? 242 : 362; panels.removeChildren().forEach(q => q.destroy({ children: true }));
@@ -79,9 +82,11 @@ async function boot(d: { s?: S.State }) {
     })); desk.scale.set(2); panels.addChild(desk);
     mon = g.s.stations.map((st, i) => {
       const x = 226 + i * gap, pic = new Sprite(world.lives[S.slotOf(st)]), col = COLORS[S.slotOf(st)]; pic.position.set(x + 2, 13);
-      const o: Monitor = { x, chars: small ? 13 : 26, barX: x + (small ? 184 : 230), barStep: small ? 11 : 33, rest: text('', x + gap - 22, 10, 19, 0x9be08f, { right: true }), title: text('', x + 110, 26, 22, PAPER), num: text('', x + 110, 48, 27, col) };
+      const o: Monitor = { x, chars: small ? 13 : 26, set: new Container(), rest: text('', x + gap - 22, 10, 19, 0x9be08f, { right: true }), title: text('', x + 110, 26, 22, PAPER), num: text('', x + 110, 48, 27, col) };
       panels.addChild(pic, text(small ? st.name.trim().split(' ').pop()!.toUpperCase().slice(0, 8) : st.name.toUpperCase(), x + 110, 10, 19, col), o.rest, o.title, o.num);
-      if (!small) S.GROUPS.forEach((_, q) => { const f = new Sprite(groupFaces()[q]); f.scale.set(1.3); f.position.set(x + 210 + q * 33, 52); panels.addChild(f); });
+      // The whole panel is the button, a little sofa shows that somebody is at home
+      const sofa = new Sprite(tex(20, 11, c => { R(c, '#1c0d26', 1, 0, 18, 9); R(c, '#1c0d26', 0, 3, 20, 7); R(c, '#d0708a', 2, 1, 16, 5); R(c, '#b04a64', 1, 4, 3, 5); R(c, '#b04a64', 16, 4, 3, 5); R(c, '#dc829a', 4, 6, 12, 3); R(c, '#1c0d26', 2, 10, 2, 1); R(c, '#1c0d26', 16, 10, 2, 1); R(c, '#1c0d26', 10, 1, 1, 7); }));
+      sofa.scale.set(2); sofa.position.set(x + gap - 64, 48); o.set.addChild(new Graphics().rect(x - 6, 8, gap - 10, 68).fill({ color: 0xffffff, alpha: 0.001 }), sofa); o.set.visible = false; hot(o.set, () => watch(i)); panels.addChild(o.set);
       return o;
     });
   }
@@ -95,8 +100,8 @@ async function boot(d: { s?: S.State }) {
     });
   };
   function drawHud() {
-    const [a] = g.s.stations; setClock(); day.text = `Tag ${g.s.day}`; dayB.text = g.s.days ? `von ${g.s.days}` : ''; drawGoal(); cash.text = S.euro(a.cash); cash.style.fill = a.cash < 0 ? 0xff7a5c : 0x9be08f; fitText(news, g.s.news[0] ?? '', { lines: 3 }); bars.clear();
-    g.s.stations.forEach((st, n) => { mon[n].num.text = st.now ? `${Math.round(st.now.viewers)}${mon.length > 2 ? '' : ' Tsd.'}` : '---'; S.GROUPS.forEach((_, i2) => { const v = st.now?.shares[i2] ?? 0, x = mon[n].barX + i2 * mon[n].barStep; bars.rect(x, 48, 8, 22).fill(0x2b3440).rect(x, 70 - v * 22, 8, v * 22).fill(GROUP_COLOR[i2]); }); });
+    const [a] = g.s.stations; setClock(); day.text = `Tag ${g.s.day}`; dayB.text = g.s.days ? `von ${g.s.days}` : ''; drawGoal(); cash.text = S.euro(a.cash); cash.style.fill = a.cash < 0 ? 0xff7a5c : 0x9be08f; fitText(news, g.s.news[0] ?? '', { lines: 3 });
+    g.s.stations.forEach((st, n) => { mon[n].num.text = st.now ? `${Math.round(st.now.viewers)}${mon.length > 2 ? '' : ' Tsd.'}` : '---'; mon[n].set.visible = !!st.now && g.s.phase === 'run'; });
   }
   /** Note at the top left of the house: the daily goal and its current progress */
   let noteKey = '';
@@ -150,7 +155,7 @@ async function boot(d: { s?: S.State }) {
   }
   let escAt = 0;
   /** Esc: leave the room first, otherwise toggle pause */
-  function escape() { if (performance.now() - escAt < 250) return; escAt = performance.now(); if (sheet) { open(''); return; } if (mode === 'title') return; if (mode === 'game' && rooms.open && !until && g.s.phase === 'run') g.close(); else pause(); }
+  function escape() { if (performance.now() - escAt < 250) return; escAt = performance.now(); if (sheet) { open(''); return; } if (mode === 'title') return; if (mode === 'game' && family.open) { family.hide(); return; } if (mode === 'game' && rooms.open && !until && g.s.phase === 'run') g.close(); else pause(); }
   function drawTop() {
     top.removeChildren().forEach(n => n.destroy({ children: true })); hud.visible = mode !== 'title'; view.y = mode === 'title' ? 40 : 0; const s = g.s;
     if (sheet) { if (sheet === 'help') help(); else if (sheet === 'paper') archive(); else if (sheet === 'records') bestList(); else if (sheet === 'small') small(); else options(); return; }
@@ -263,7 +268,7 @@ async function boot(d: { s?: S.State }) {
 
   // ---------- Fingers: swipe to look around, on-screen keyboard for name and start code ----------
   watchInput(() => { drawTop(); if (rooms.open) rooms.render(); });
-  let swipe: { id: number; y: number; on: boolean } | null = null; const inHouse = () => mode === 'game' && g.s.phase === 'run' && !rooms.open && !until && !sheet;
+  let swipe: { id: number; y: number; on: boolean } | null = null; const inHouse = () => mode === 'game' && g.s.phase === 'run' && !rooms.open && !until && !sheet && !family.open;
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !swipe && inHouse()) swipe = { id: e.pointerId, y: e.clientY, on: false }; }, true);
   addEventListener('pointermove', e => {
     if (!swipe || e.pointerId !== swipe.id) return; const d = (e.clientY - swipe.y) / stage.scale.y; if (!swipe.on && Math.abs(d) < 16) return;
@@ -296,21 +301,21 @@ async function boot(d: { s?: S.State }) {
     }
     if (key === 'escape') { escape(); return; }
     if (mode === 'pause' || g.s.phase !== 'run' || until) return;
-    if (rooms.open) return;
+    if (rooms.open || family.open) return;
     if (/^[0-4]$/.test(key)) world.press(Number(key));
     else if (key === 'enter') { const n = world.near(); if (n) { world.p.goal = null; rooms.enter(n.id); } }
   });
-  addEventListener('wheel', e => { e.preventDefault(); if (mode === 'game' && g.s.phase === 'run' && rooms.open && !until && !sheet && e.deltaY) rooms.wheel(Math.sign(e.deltaY)); if (mode === 'game' && g.s.phase === 'run' && !rooms.open && !until) world.peek(Math.sign(e.deltaY) * Math.min(60, Math.abs(e.deltaY) * 0.5)); }, { passive: false });
+  addEventListener('wheel', e => { e.preventDefault(); if (mode === 'game' && g.s.phase === 'run' && rooms.open && !family.open && !until && !sheet && e.deltaY) rooms.wheel(Math.sign(e.deltaY)); if (mode === 'game' && g.s.phase === 'run' && !rooms.open && !family.open && !until) world.peek(Math.sign(e.deltaY) * Math.min(60, Math.abs(e.deltaY) * 0.5)); }, { passive: false });
   addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
   const axis = (a: string[], b: string[]) => Number(b.some(k => down.has(k))) - Number(a.some(k => down.has(k)));
   app.ticker.add(tk => {
     const dt = Math.min(0.1, tk.deltaMS / 1000); t += dt; const s = g.s, run = mode === 'game' && s.phase === 'run' && sheet !== 'paper' && sheet !== 'records'; rain();
     const ax = axis(['ArrowLeft'], ['ArrowRight']), ay = axis(['ArrowDown'], ['ArrowUp']);
-    const rate = until ? TEMPO.nap : rooms.open ? TEMPO.room : TEMPO.house;
+    const rate = until ? TEMPO.nap : rooms.open || family.open ? TEMPO.room : TEMPO.house;
     world.silent = !!until; sound.mood(mode === 'title' ? 'title' : s.phase !== 'run' ? 'paper' : s.minute >= S.OPEN ? 'evening' : 'day', mode === 'pause' || !!until || !!sheet && sheet !== 'paper' && sheet !== 'records' && mode !== 'title');
-    if (mode !== 'pause' && world.update(dt, run ? dt * rate / TEMPO.house : 0, s, run ? ax : 0, run ? ay : 0, run && !rooms.open && !until)) g.changed();
+    if (mode !== 'pause' && world.update(dt, run ? dt * rate / TEMPO.house : 0, s, run ? ax : 0, run ? ay : 0, run && !rooms.open && !family.open && !until)) g.changed();
     if (run && !moved && (world.p.moving || world.p.mode !== 'walk' || rooms.open)) { moved = true; drawTop(); drawGoal(); }
-    rooms.update(dt); pad.visible = input.touch && inHouse();
+    rooms.update(dt); if (family.open && (mode === 'title' || s.phase !== 'run')) family.hide(); if (mode !== 'pause') family.update(dt); pad.visible = input.touch && inHouse();
     if (run && moved) {
       acc += dt * rate; let ch = false;
       while (acc >= 1 && s.phase === 'run') { acc--; ch = S.tick(s, true) || ch; if (s.minute === S.OPEN) sound.play('gong'); if (until && s.minute >= until) { until = 0; acc = 0; ch = true; drawTop(); if (rooms.open) rooms.render(); break; } }
@@ -322,7 +327,7 @@ async function boot(d: { s?: S.State }) {
   setInterval(() => { if (mode === 'game' && moved && g.s.phase === 'run') save(); }, 1000); addEventListener('pagehide', save); document.addEventListener('visibilitychange', save);
   const h = (window as any).claude?.hot; h?.snapshot?.(() => { if (mode === 'title') return {}; if (g.s.phase === 'run') g.s.house = world.store(); return { s: g.s }; });
   const pointer = createCursor(app, pointerLayer);
-  (window as any).sendeschluss = { TEMPO, morning, sound, SONGS, Synth, S, sheet: open, top, hud, note, pointer, g, world, rooms, stage, begin };
+  (window as any).sendeschluss = { TEMPO, morning, sound, SONGS, Synth, S, sheet: open, top, hud, note, pointer, g, world, rooms, family, stage, begin };
 }
 const hotApi = (window as any).claude?.hot;
 /** Last safety net: if the game does not start, the save may be the cause. Reload without it, otherwise show an explanation instead of a black screen. */
