@@ -107,6 +107,8 @@ export function dice(s: { seed: number }, ...why: (string | number)[]): () => nu
   return () => { h = (h + 0x6d2b79f5) | 0; let x = Math.imul(h ^ (h >>> 15), 1 | h); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 }
 const shuffled = (n: number, r: () => number) => { const a = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/** Everything that came in minus everything that went out during a day, exactly the change of the bank balance */
+export const balanceOf = (l: Station['dayLog']) => l.ads + l.bonus - l.costs - l.penalties - l.bought - l.built;
 const emptyLog = () => ({ ads: 0, costs: 0, penalties: 0, bought: 0, built: 0, bonus: 0 });
 const say = (s: State, t: string) => { s.news.unshift(t); s.news.length = Math.min(s.news.length, 12); };
 export const planOf = (st: Station, day: number): Item[] => (st.plan[day] ??= []);
