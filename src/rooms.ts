@@ -95,7 +95,9 @@ export class Rooms {
   /** When dragging with a finger, the target lies a little above it so it stays visible */
   private lift(e: FederatedPointerEvent) { return e.pointerType === 'touch' && !this.carry?.sticky ? 60 : 0; }
   get open() { return this.root.visible; }
-  enter(id: string) { this.id = id; this.sel = -1; this.page = 0; this.mode = ''; this.when = 0; this.day = 0; this.pick = null; this.menu = ''; this.labDay = 0; this.gossip = null; this.root.visible = true; this.eggs.enter(id, () => !this.carry && this.sel !== -7); sound.play('in'); this.say(this.hello()); this.render(); }
+  /** Contracts signed during this visit, until you leave they can go back to the board */
+  private inked: number[] = [];
+  enter(id: string) { this.id = id; this.inked = []; this.sel = -1; this.page = 0; this.mode = ''; this.when = 0; this.day = 0; this.pick = null; this.menu = ''; this.labDay = 0; this.gossip = null; this.root.visible = true; this.eggs.enter(id, () => !this.carry && this.sel !== -7); sound.play('in'); this.say(this.hello()); this.render(); }
   leave() { this.cancel(); this.eggs.clear(); this.spots = []; this.hover(); if (this.open) sound.play('out'); this.root.visible = false; this.id = ''; }
   private say(t: string) { this.said = t; this.talk = Math.min(3, t.length / 28); }
   private act(err: string | null, ok: string, sfx: Sfx = 'ok') { sound.play(err ? 'error' : sfx); this.say(err ?? ok); this.g.changed(); }
@@ -184,10 +186,11 @@ export class Rooms {
       const n = new Container(), W = 222; n.position.set(332 + (i % 4) * 232, 42 + Math.floor(i / 4) * 198);
       n.addChild(new Graphics().rect(4, 5, W, 186).fill(0x8a5a34).rect(0, 0, W, 186).fill(PAPER).rect(0, 0, W, 6).fill([0xe8736a, 0xf7b84b, 0x7cc576, 0x79b8e0, 0xf08bb8][i % 5]).rect(W / 2 - 5, -5, 10, 10).fill(0xd6455d),
         text(o.brand, 10, 13, 24, INK, { w: W - 16, lines: 2 }), text(this.offer(o), 10, 58, 21, 0x59324f, { w: W - 16 }), text(`${o.spots} Spots, ${o.days} Tage`, 10, 78, 21, 0x59324f), text(`Strafe ${S.euro(o.penalty)}`, 10, 97, 21, 0xb03a48), text(`${S.euro(S.payFor(st, o))}/Spot`, 10, 116, 25, INK),
-        button('Unterschreiben', 8, 144, W - 16, () => this.act(S.sign(s, st, o.id), `Abgemacht! ${o.brand} freut sich. Im Programmbüro Spots einplanen.`, 'pen'), st.contracts.length < S.MAX_CONTRACTS, 36)); if (o.group >= 0) n.addChild(this.who(o.group, W - 38, 108)); this.add(n);
+        button('Unterschreiben', 8, 144, W - 16, () => { const e = S.sign(s, st, o.id); if (!e) this.inked.push(o.id); this.act(e, `Abgemacht! ${o.brand} freut sich. Im Programmbüro Spots einplanen.`, 'pen'); }, st.contracts.length < S.MAX_CONTRACTS, 36)); if (o.group >= 0) n.addChild(this.who(o.group, W - 38, 108)); this.add(n);
     });
     this.add(text(`Deine Verträge, ${st.contracts.length} von ${S.MAX_CONTRACTS}`, 24, 470, 30, INK));
-    st.contracts.forEach((c, i) => { const x = 24 + i * 270; this.add(new Graphics().rect(x + 4, 508, 258, 116).fill(0xcbbfc4).rect(x, 504, 258, 116).fill(YOU), text(c.brand, x + 10, 510, 24, INK, { max: 238 }), text(this.offer(c), x + 10, 534, 21, INK), text(`noch ${c.left} ${c.left === 1 ? 'Spot' : 'Spots'} bis Tag ${c.due}`, x + 10, 554, 21, this.dueColor(c, INK)), text(`${S.plannedSpots(s, st, c.id)} eingeplant`, x + 10, 574, 21, INK), text(`${S.euro(c.pay)}/Spot`, x + 10, 593, 24, INK)); if (c.group >= 0) this.add(this.who(c.group, x + 220, 584)); });
+    st.contracts.forEach((c, i) => { const x = 24 + i * 270, back = this.inked.includes(c.id); this.add(new Graphics().rect(x + 4, 508, 258, 116).fill(0xcbbfc4).rect(x, 504, 258, 116).fill(YOU), text(c.brand, x + 10, 510, 24, INK, { max: 238 }), text(this.offer(c), x + 10, 534, 21, INK), text(`noch ${c.left} ${c.left === 1 ? 'Spot' : 'Spots'} bis Tag ${c.due}`, x + 10, 554, 21, this.dueColor(c, INK)), text(`${S.plannedSpots(s, st, c.id)} eingeplant`, x + 10, 574, 21, INK), text(`${S.euro(c.pay)}/Spot`, x + 10, 593, 24, INK)); if (c.group >= 0) this.add(this.who(c.group, x + 220, back ? 538 : 584));
+      if (back) { this.add(button('Zurück', x + 152, 574, 100, () => { const e = S.unsign(s, st, c.id); if (!e) this.inked = this.inked.filter(id => id !== c.id); this.act(e, e ? '' : T.reply(s, 'unsign'), 'pen'); }, true, 40)); this.spots.push({ x: x + 152, y: 574, w: 100, h: 40, kind: 'p', id: -1, key: `unsign${c.id}`, make: () => this.facts('Zurück ans Brett', ['Geht nur, solange du hier bist.'], 0xf1e6cf) }); } });
     if (!st.contracts.length) this.add(text('Noch keine. Such dir oben etwas aus, das deine Quote schafft.', 24, 520, 26, 0x59324f));
   }
   // ---------- Filtering and sorting tapes ----------

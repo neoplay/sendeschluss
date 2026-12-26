@@ -107,6 +107,7 @@ export function greeting(s: S.State, room: string): string {
 export const REPLIES = {
   bought: ['Gute Wahl! Liegt schon im Programmbüro.', 'Eingepackt! Wartet im Programmbüro.', 'Verkauft! Die Kassette ist schon oben.'],
   sold: ['Abgemacht, das Geld ist auf deinem Konto.', 'Hand drauf! Das Geld ist unterwegs.', 'Danke! Ich finde schon einen Dummen.'],
+  unsign: ['Zerrissen. Nie passiert.', 'Gut. Hängt wieder.', 'Kalte Füße? Kommt vor.'],
   toSell: ['Zeig mal, was du loswerden willst.', 'Ausmisten? Ich hole die Lupe.', 'Na, was drückt im Regal?'],
   toBuy: ['Zurück zur Neuware!', 'Jetzt aber wieder die guten Sachen!', 'So, und nun wird eingekauft.'],
   scoop: ['Das ist ein Knaller! Ab in die Sendung.', 'Ha! Das wird Stadtgespräch!'],

@@ -138,6 +138,9 @@ if (only === '0') { builds = false; report('Normal ohne Ausbau', 'good', 1, [0])
 { const g = S.newGame(3), q = g.stations[0], [a, b] = q.library.map(o => o.id); q.plan = {}; S.place(g, q, 1, 'p', a, 1080); S.place(g, q, 2, 'p', b, 1200); const cash = q.cash;
   assert.equal(S.sell(g, q, a), 'Der Titel steht noch im Sendeplan.'); assert.equal(S.sell(g, q, b), 'Der Titel steht noch im Sendeplan.'); assert.equal(q.cash, cash); while (g.minute < 1085) S.tick(g); assert.equal(S.sell(g, q, a), 'Der Titel läuft gerade.');
   g.minute = 1080 + S.PROGRAMMES[a].len; assert.equal(S.sell(g, q, a), null); S.remove(g, q, 2, S.planOf(q, 2)[0]); assert.equal(S.sell(g, q, b), null); }
+// A signature can be undone without a trace, but not once a spot is scheduled
+{ const g = S.newGame(3, 1, [0, 1]), q = g.stations[0], before = JSON.stringify([g.offers, g.signed, q.contracts, q.cash]); q.up.ads = 2; for (const k of [0, 3, 6]) { const id = g.offers[k].id; assert.equal(S.sign(g, q, id), null); assert.equal(S.unsign(g, q, id), null); assert.equal(JSON.stringify([g.offers, g.signed, q.contracts, q.cash]), before, 'alles wie vorher'); }
+  const id = g.offers[0].id; S.sign(g, q, id); q.plan = {}; S.place(g, q, 1, 'w', id, 1200); assert(S.unsign(g, q, id)); assert.equal(q.contracts.length, 1); }
 // Older saves: longer films must not overlap anything or run twice
 { const g = S.newGame(3), q = g.stations[0], film = S.PROGRAMMES.find(p => p.title === 'Titanickel')!, next = S.PROGRAMMES.find(p => p.eps > 1)!, own = (id: number) => ({ id, fresh: 1, ep: 0 });
   for (const minute of [1000, 1220, 1290]) { const o: any = structuredClone(g); Object.assign(o, { v: 2, minute }); o.stations[0].library = [own(film.id), own(next.id)]; o.stations[0].plan = { 1: [{ k: 'p', id: film.id, at: 1180 }, { k: 'p', id: next.id, at: 1275 }], 2: [{ k: 'p', id: film.id, at: 1200 }, { k: 'p', id: next.id, at: 1295 }] };

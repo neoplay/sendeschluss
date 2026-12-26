@@ -470,6 +470,12 @@ export function sign(s: State, st: Station, offer: number): string | null {
   s.offers = s.offers.filter(q => q !== o); s.signed.push(o.id); st.contracts.push({ ...o, pay: payFor(st, o), left: o.spots, due: s.day + o.days - 1 });
   return null;
 }
+/** Undoes a signature as if it had never happened: the offer returns to its old place on the board. The room only allows this during the visit in which it was signed. */
+export function unsign(s: State, st: Station, contract: number): string | null {
+  const c = st.contracts.find(q => q.id === contract); if (!c) return 'Diesen Vertrag gibt es nicht mehr.';
+  if (c.left < c.spots || plannedSpots(s, st, c.id)) return 'Für diesen Vertrag sind schon Spots eingeplant.';
+  st.contracts = st.contracts.filter(q => q !== c); s.signed = s.signed.filter(id => id !== c.id); s.offers = [...s.offers, makeOffer(s, c.id - OFFER_ID)].sort((a, b) => a.id - b.id); return null;
+}
 
 /** With more stations the audience is split, so advertisers ask for fewer viewers. */
 const crowding = (s: State) => (s.stations.length > 2 ? 0.75 : 1);
