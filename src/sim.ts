@@ -282,12 +282,14 @@ function aiNews(s: State, me: number, noise: number) {
   for (const r of [...score.keys()].sort((a, b) => score.get(b)! - score.get(a)!)) if (r.len <= NEWS_LEN - newsUsed(s, st) && st.cash > 40_000 && !buyReport(s, st, r.id)) toggleReport(s, st, r.id);
 }
 
+/** What is left of the pull during the first, second, third and any further spot in a row. From the third one people do not wait any longer but switch over at once (ZAP instead of INERTIA). */
+const SPOT_PULL = [0.8, 0.45, 0.12, 0.03], ZAP = 0.6;
 /** Pull of a station in the current 5-minute step. Spots lose viewers, several in a row lose more and more. */
 function pull(plan: Item[], air: Air | null, m: number, worth: (x: Item, g: number, lead: number) => number, jit: () => number): { attr: number[]; air: Air } {
   const a: Air = air ?? { shares: [], lead: GROUPS.map(() => 0.3), base: GROUPS.map(() => 0.02), at: -1, ads: 0, jit: 1 }, x = itemAt(plan, m);
   if (!x) { a.at = -1; a.ads = 0; a.base = GROUPS.map(() => 0.02); return { attr: a.base, air: a }; }
   const isNew = a.at !== x.at; a.at = x.at;
-  if (x.k === 'w') { if (isNew) a.ads++; const f = [0.8, 0.5, 0.25][Math.min(2, a.ads - 1)]; return { attr: a.base.map(b => b * f), air: a }; }
+  if (x.k === 'w') { if (isNew) a.ads++; const f = SPOT_PULL[Math.min(SPOT_PULL.length, a.ads) - 1]; return { attr: a.base.map(b => b * f), air: a }; }
   if (isNew) { a.ads = 0; a.jit = jit(); if (a.shares.length) a.lead = [...a.shares]; }
   a.base = GROUPS.map((_, g) => worth(x, g, a.lead[g]) * a.jit);
   return { attr: a.base, air: a };
@@ -295,7 +297,7 @@ function pull(plan: Item[], air: Air | null, m: number, worth: (x: Item, g: numb
 /** Market share = own attractiveness / (all stations + "TV off"). Viewers switch slowly: whoever starts earlier already has them. */
 function settle(s: State, air: Air, mine: number[], others: number[][], m: number, reach: number): Rating {
   const goal = mine.map((x, g) => x ** 1.4 / (x ** 1.4 + others.reduce((n, o) => n + o[g] ** 1.4, 0) + OFF));
-  air.shares = air.shares.length ? air.shares.map((x, g) => x + (goal[g] - x) * INERTIA) : goal;
+  air.shares = air.shares.length ? air.shares.map((x, g) => x + (goal[g] - x) * (air.ads > 2 ? ZAP : INERTIA)) : goal;
   const groups = air.shares.map((x, g) => x * awake(s, g, m) * reach);
   return { shares: [...air.shares], groups, viewers: groups.reduce((a, b) => a + b, 0) };
 }
@@ -360,6 +362,9 @@ export function remove(s: State, st: Station, day: number, x: Item): boolean {
   if (locked(s, day, x)) return false;
   st.plan[day] = planOf(st, day).filter(o => o !== x); return true;
 }
+/** The same spot twice without anything in between: cannot be scheduled and is not paid if it happens by taking out what was in between. A pause does not count, the next day does. */
+export function doubled(plan: Item[], x: Item): boolean { const before = plan[plan.indexOf(x) - 1]; return x.k === 'w' && before?.k === 'w' && before.id === x.id; }
+export const TWICE = 'Denselben Spot zweimal nacheinander will keiner sehen. Dazwischen muss etwas anderes laufen.';
 export function plannedSpots(s: State, st: Station, contract: number): number {
   return Object.entries(st.plan).reduce((n, [d, plan]) => n + (+d < s.day ? 0 : plan.filter(x => x.k === 'w' && x.id === contract && x.paid === undefined).length), 0);
 }
@@ -386,7 +391,8 @@ export function place(s: State, st: Station, day: number, k: Kind, id: number, w
     x.at = free; free = endOf(x);
     if (x.at > LAST_START) return 'Das passt nicht: Ein späterer Programmpunkt würde erst nach 23:55 beginnen.';
   }
-  plan.push(out.item = { k, id, at }); plan.sort((a, b) => a.at - b.at); st.plan[day] = plan;
+  const item: Item = { k, id, at }; plan.push(item); plan.sort((a, b) => a.at - b.at); const next = plan[plan.indexOf(item) + 1];
+  if (doubled(plan, item) || (k === 'w' && next && doubled(plan, next))) return TWICE; out.item = item; st.plan[day] = plan;
   return null;
 }
 /** What if? Schedules on trial and returns the actual start time with a forecast, then restores the old schedule. */
@@ -394,6 +400,8 @@ export function preview(s: State, st: Station, day: number, k: Kind, id: number,
   const old = planOf(st, day), out: { item?: Item } = {}; if (place(s, st, day, k, id, want, out)) return null;
   const r = forecast(s, st, day).get(out.item!); st.plan[day] = old; return r ? { at: out.item!.at, r } : null;
 }
+/** Why something cannot be scheduled there, null if it can; the schedule stays as it is */
+export function refusal(s: State, st: Station, day: number, k: Kind, id: number, want: number): string | null { const old = planOf(st, day), err = place(s, st, day, k, id, want); st.plan[day] = old; return err; }
 /** Moves an item by minutes; what follows is pushed back if necessary. */
 export function shift(s: State, st: Station, day: number, x: Item, by: number): string | null {
   if (locked(s, day, x)) return 'Das läuft schon oder ist vorbei.';
@@ -573,9 +581,9 @@ function onAir(s: State, m: number) {
         continue;
       }
       const c = st.contracts.find(q => q.id === x.id); if (!c) continue;
-      const ok = reached(c, st.now!) >= c.min; x.brand = c.brand; x.paid = ok ? c.pay : 0;
+      const twice = doubled(planOf(st, s.day), x), ok = !twice && reached(c, st.now!) >= c.min; x.brand = c.brand; x.paid = ok ? c.pay : 0;
       if (ok) { c.left--; st.cash += c.pay; st.dayLog.ads += c.pay; if (i === 0) s.stats.spots++; }
-      if (i === 0) say(s, ok ? `${c.brand} zahlt ${euro(c.pay)}.` : `Zu wenig Zuschauer: ${c.brand} zahlt nicht.`);
+      if (i === 0) say(s, ok ? `${c.brand} zahlt ${euro(c.pay)}.` : twice ? `Zweimal derselbe Spot: ${c.brand} zahlt nicht.` : `Zu wenig Zuschauer: ${c.brand} zahlt nicht.`);
       if (c.left <= 0) { st.contracts = st.contracts.filter(q => q !== c); if (i === 0) say(s, `Vertrag mit ${c.brand} erfüllt.`); }
     }
   });
